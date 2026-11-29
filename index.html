@@ -224,19 +224,20 @@
   <p data-i18n="privacySec1Body">We use your account data strictly to authenticate your session and sync your study content across devices. We do not use your data for marketing.</p>
   
   <h2 data-i18n="privacySec2Title">2. How We Use Your Information</h2>
-  <p data-i18n="privacySec2Body">We use this information strictly to contact you regarding your inquiry about our institute. We do not use your data for unrelated marketing.</p>
+  <p data-i18n="privacySec2Body">We use your cloud-synced data for one purpose only: to sync your decks, notes, and test results across your devices. We do not use your data for marketing, profiling, or any other purpose.</p>
   
   <h2 data-i18n="privacySec3Title">3. Data Sharing and Disclosure</h2>
-  <p data-i18n="privacySec3Body">We do not sell, trade, or share your personal information with third parties.</p>
+  <p data-i18n="privacySec3Body">We do not sell, trade, or share your personal information or study content with anyone, except our hosting provider (Supabase), which stores cloud-synced data solely to provide the sync service and is bound by its own privacy obligations.</p>
   
   <h2 data-i18n="privacySec4Title">4. Data Security</h2>
-  <p data-i18n="privacySec4Body">We implement reasonable security measures to protect your information from unauthorized access.</p>
+  <p data-i18n="privacySec4Body">All connections to the cloud service are encrypted using HTTPS. Cloud accounts are invite-only, and each account can access only its own data — this is enforced at the database level using Row-Level Security, not just in the app code.</p>
+
+  <h2 data-i18n="privacySec5Title">5. Your Data, Your Control</h2>
+  <p data-i18n="privacySec5Body">Guest data never leaves your device and can be erased at any time by clearing your browser's storage. Cloud-synced data is deleted permanently when you request account deletion. Contact Us If you have questions about this policy, or want your cloud-synced data deleted, contact us at <a href="mailto:earth2mike2010@gmail.com">earth2mike2010@gmail.com</a>.</p>
   
   <!-- Reused existing key: contactUs ("Contact Us" / "Liên hệ chúng tôi") for header prefix -->
-  <h2><span data-i18n="contactUs">Contact Us</span></h2>
-  <p>
-    <span data-i18n="privacySec5Body">If you have questions about this policy or wish to have your information removed from our system, please contact us at </span><a href="mailto:email@placesaver.com">email@placesaver.com</a>.
-  </p>
+
+
 </div>
 
 
@@ -259,7 +260,7 @@
           <!-- Persistent footer links -->
           <div class="workspace-footer-link">
             <a href="#" id="privacy-link" class="privacy-link" data-i18n="privacyPolicy">Privacy Policy</a>
-            <!--a href="#" id="launcher-register" class="privacy-link" data-i18n="contactUs">Contact Us</a-->
+            <a href="#" id="launcher-register" class="privacy-link" data-i18n="contactUs">Contact Us</a>
           </div>
 
         </main>
