@@ -68,12 +68,13 @@ window.__LOCALES__.fr = {
   privacySec1Title: "1. Informations que nous collectons et stockons",
   privacySec1Body: "Nous ne collectons ni ne stockons aucune donnée personnelle ni aucun contenu des utilisateurs qui utilisent Vault Recall sans se connecter ; les données des invités restent uniquement sur votre appareil local. Si vous vous connectez avec un compte invité, vos paquets, notes et résultats de tests sont stockés exclusivement dans notre base de données afin de permettre la synchronisation entre vos appareils. Nous ne vendons, ne louons et ne partageons jamais vos informations personnelles ni votre contenu avec des tiers.",
   privacySec2Title: "2. Comment nous utilisons vos informations",
-  privacySec2Body: "Nous utilisons ces informations strictement pour vous contacter concernant votre demande à propos de notre institut. Nous n'utilisons pas vos données pour un marketing non lié.",
+  privacySec2Body: "Nous n'utilisons vos données synchronisées dans le cloud qu'à une seule fin : synchroniser vos jeux de cartes, vos notes et vos résultats de test sur vos appareils. Nous n'utilisons pas vos données à des fins de marketing, de profilage ou à toute autre fin.",
   privacySec3Title: "3. Partage et divulgation des données",
-  privacySec3Body: "Nous ne vendons, n'échangeons ni ne partageons vos informations personnelles avec des tiers.",
+  privacySec3Body: "Nous ne vendons, n'échangeons ni ne partageons vos informations personnelles ou votre contenu d'étude avec personne, à l'exception de notre fournisseur d'hébergement (Supabase), qui stocke les données synchronisées dans le cloud uniquement pour fournir le service de synchronisation et qui est lié par ses propres obligations de confidentialité.",
   privacySec4Title: "4. Sécurité des données",
-  privacySec4Body: "Nous mettons en œuvre des mesures de sécurité raisonnables pour protéger vos informations contre tout accès non autorisé.",
-  privacySec5Body: "Si vous avez des questions sur cette politique ou si vous souhaitez que vos informations soient supprimées de notre système, veuillez nous contacter à ",
+  privacySec4Body: "Toutes les connexions au service cloud sont chiffrées via HTTPS. Les comptes cloud sont accessibles sur invitation uniquement, et chaque compte ne peut accéder qu'à ses propres données — cela est appliqué au niveau de la base de données grâce à la Row-Level Security (RLS), et non seulement dans le code de l'application.",
+  privacySec5Title: "5. Vos données, sous votre contrôle",
+  privacySec5Body: "Les données des invités ne quittent jamais votre appareil et peuvent être effacées à tout moment en vidant le stockage de votre navigateur. Les données synchronisées dans le cloud sont définitivement supprimées lorsque vous demandez la suppression de votre compte. Si vous avez des questions concernant cette politique, ou si vous souhaitez supprimer vos données synchronisées dans le cloud, contactez-nous à l'adresse earth2mike2010@gmail.com",
 
   // Footer
   timer: "Minuteur",

@@ -68,12 +68,13 @@ window.__LOCALES__.vi = {
   privacySec1Title: "1. Thông tin chúng tôi thu thập và lưu trữ",
   privacySec1Body: "Chúng tôi không thu thập hoặc lưu trữ bất kỳ dữ liệu cá nhân hay nội dung nào từ người dùng sử dụng Vault Recall mà không đăng nhập; dữ liệu của khách chỉ được lưu trên thiết bị cục bộ của bạn. Nếu bạn đăng nhập bằng tài khoản được mời, các bộ thẻ, ghi chú và kết quả kiểm tra của bạn sẽ chỉ được lưu trữ trong cơ sở dữ liệu của chúng tôi để hỗ trợ đồng bộ hóa giữa các thiết bị. Chúng tôi không bao giờ bán, cho thuê hoặc chia sẻ thông tin cá nhân hay nội dung của bạn cho bên thứ ba.",
   privacySec2Title: "2. Cách chúng tôi sử dụng thông tin của bạn",
-  privacySec2Body: "Chúng tôi sử dụng thông tin này hoàn toàn để liên hệ với bạn liên quan đến thắc mắc của bạn về học viện của chúng tôi. Chúng tôi không sử dụng dữ liệu của bạn cho các hoạt động tiếp thị không liên quan.",
+  privacySec2Body: "Chúng tôi chỉ sử dụng dữ liệu đồng bộ hóa trên đám mây của bạn cho một mục đích duy nhất: để đồng bộ hóa các bộ thẻ, ghi chú và kết quả kiểm tra của bạn trên nhiều thiết bị. Chúng tôi không sử dụng dữ liệu của bạn cho tiếp thị, lập hồ sơ người dùng, hay bất kỳ mục đích nào khác.",
   privacySec3Title: "3. Chia sẻ và tiết lộ dữ liệu",
-  privacySec3Body: "Chúng tôi không bán, trao đổi hoặc chia sẻ thông tin cá nhân của bạn với bên thứ ba.",
+  privacySec3Body: "Chúng tôi không bán, trao đổi hoặc chia sẻ thông tin cá nhân hay nội dung học tập của bạn với bất kỳ ai, ngoại trừ nhà cung cấp dịch vụ lưu trữ (Supabase), đơn vị chỉ lưu trữ dữ liệu đồng bộ hóa trên đám mây nhằm cung cấp dịch vụ đồng bộ và phải tuân thủ các nghĩa vụ bảo mật của riêng họ.",
   privacySec4Title: "4. Bảo mật dữ liệu",
-  privacySec4Body: "Chúng tôi thực hiện các biện pháp bảo mật hợp lý để bảo vệ thông tin của bạn khỏi bị truy cập trái phép.",
-  privacySec5Body: "Nếu bạn có thắc mắc về chính sách này hoặc muốn xóa thông tin của mình khỏi hệ thống của chúng tôi, vui lòng liên hệ với chúng tôi tại ",
+  privacySec4Body: "Mọi kết nối đến dịch vụ đám mây đều được mã hóa bằng HTTPS. Tài khoản đám mây chỉ dành cho khách được mời, và mỗi tài khoản chỉ có thể truy cập dữ liệu của chính mình — điều này được thực thi ở cấp cơ sở dữ liệu bằng Row-Level Security (RLS), không chỉ trong mã nguồn ứng dụng.",
+  privacySec5Title: "5. Dữ liệu của bạn, quyền kiểm soát của bạn",
+  privacySec5Body: "Dữ liệu của khách không bao giờ rời khỏi thiết bị của bạn và có thể bị xóa bất cứ lúc nào bằng cách xóa bộ nhớ của trình duyệt. Dữ liệu đồng bộ hóa trên đám mây sẽ bị xóa vĩnh viễn khi bạn yêu cầu xóa tài khoản. Nếu bạn có thắc mắc về chính sách này, hoặc muốn xóa dữ liệu đồng bộ hóa trên đám mây của mình, vui lòng liên hệ với chúng tôi qua email earth2mike2010@gmail.com.",
 
   // Footer
   timer: "Đồng hồ",

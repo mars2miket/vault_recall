@@ -68,12 +68,13 @@ window.__LOCALES__.en = {
   privacySec1Title: "1. Information We Collect and Store",
   privacySec1Body: "We do not collect or store any personal data or content from users who use Vault Recall without signing in; guest data remains solely on your local device. If you sign in with an invited account, your decks, notes, and test results are stored exclusively in our database to enable cross-device syncing. We never sell, rent, or share your personal information or content with third parties.",
   privacySec2Title: "2. How We Use Your Information",
-  privacySec2Body: "We use this information strictly to contact you regarding your inquiry about our institute. We do not use your data for unrelated marketing.",
+  privacySec2Body: "We use your cloud-synced data for one purpose only: to sync your decks, notes, and test results across your devices. We do not use your data for marketing, profiling, or any other purpose.",
   privacySec3Title: "3. Data Sharing and Disclosure",
-  privacySec3Body: "We do not sell, trade, or share your personal information with third parties.",
+  privacySec3Body: "We do not sell, trade, or share your personal information or study content with anyone, except our hosting provider (Supabase), which stores cloud-synced data solely to provide the sync service and is bound by its own privacy obligations.",
   privacySec4Title: "4. Data Security",
-  privacySec4Body: "We implement reasonable security measures to protect your information from unauthorized access.",
-  privacySec5Body: "If you have questions about this policy or wish to have your information removed from our system, please contact us at ",
+  privacySec4Body: "All connections to the cloud service are encrypted using HTTPS. Cloud accounts are invite-only, and each account can access only its own data — this is enforced at the database level using Row-Level Security, not just in the app code.",
+  privacySec5Title: "5. Your Data, Your Control",
+  privacySec5Body: "Guest data never leaves your device and can be erased at any time by clearing your browser's storage. Cloud-synced data is deleted permanently when you request account deletion. Contact Us If you have questions about this policy, or want your cloud-synced data deleted, contact us at earth2mike2010@gmail.com.",
 
   // Footer
   timer: "Timer",
