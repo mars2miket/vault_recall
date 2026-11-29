@@ -1398,8 +1398,8 @@ input:focus {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  padding: 4px 10px;
-  margin-bottom: 12px;
+  padding: 6px 10px;
+  margin-bottom: 2px;
   border-radius: 6px;
   font-size: 12px;
   font-weight: 700;
@@ -1472,4 +1472,8 @@ input:focus {
     right: 12px;
     max-width: none;
   }
+}
+
+#account-email {
+  margin-bottom: 10px;
 }
