@@ -65,8 +65,8 @@ window.__LOCALES__.vi = {
 
   // Privacy Workspace
   privacyLastUpdated: "Cập nhật lần cuối: Tháng 11 năm 2026",
-  privacySec1Title: "1. Thông tin chúng tôi thu thập",
-  privacySec1Body: "Chúng tôi chỉ thu thập tên và địa chỉ email của bạn khi bạn tự nguyện gửi qua biểu mẫu liên hệ của chúng tôi.",
+  privacySec1Title: "1. Thông tin chúng tôi thu thập và lưu trữ",
+  privacySec1Body: "Chúng tôi không thu thập hoặc lưu trữ bất kỳ dữ liệu cá nhân hay nội dung nào từ người dùng sử dụng Vault Recall mà không đăng nhập; dữ liệu của khách chỉ được lưu trên thiết bị cục bộ của bạn. Nếu bạn đăng nhập bằng tài khoản được mời, các bộ thẻ, ghi chú và kết quả kiểm tra của bạn sẽ chỉ được lưu trữ trong cơ sở dữ liệu của chúng tôi để hỗ trợ đồng bộ hóa giữa các thiết bị. Chúng tôi không bao giờ bán, cho thuê hoặc chia sẻ thông tin cá nhân hay nội dung của bạn cho bên thứ ba.",
   privacySec2Title: "2. Cách chúng tôi sử dụng thông tin của bạn",
   privacySec2Body: "Chúng tôi sử dụng thông tin này hoàn toàn để liên hệ với bạn liên quan đến thắc mắc của bạn về học viện của chúng tôi. Chúng tôi không sử dụng dữ liệu của bạn cho các hoạt động tiếp thị không liên quan.",
   privacySec3Title: "3. Chia sẻ và tiết lộ dữ liệu",
@@ -237,4 +237,14 @@ window.__LOCALES__.vi = {
   qbankLoadErr: "Không thể tải ngân hàng câu hỏi.",
   qbankNone: "Không tìm thấy danh mục.",
   qbankSelect: "Chọn một danh mục.",
+
+    // Cloud Sync & Auth
+  cloudSignIn: "Đăng nhập Cloud",
+  cloudSignInDesc: "Đăng nhập bằng tài khoản được cấp quyền để đồng bộ bộ thẻ, ghi chú và kết quả kiểm tra.",
+  cloudEmailPlaceholder: "Email",
+  cloudPasswordPlaceholder: "Mật khẩu",
+  storageLocal: "Lưu trữ: Cục bộ",
+  storageCloud: "Lưu trữ: Đám mây",
+  cloudSignInFailed: "Đăng nhập thất bại.",
+
 };

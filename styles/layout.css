@@ -241,3 +241,8 @@
   flex-shrink: 0;
   z-index: var(--z-sticky);
 }
+
+/* Hide stale local content while initial cloud hydration runs */
+html.cloud-loading .input-workspace > *:not(.workspace-footer-link) {
+  visibility: hidden;
+}

@@ -65,8 +65,8 @@ window.__LOCALES__.en = {
 
   // Privacy Workspace
   privacyLastUpdated: "Last updated: November 2026",
-  privacySec1Title: "1. Information We Collect",
-  privacySec1Body: "We only collect your name and email address when you voluntarily submit them through our contact form.",
+  privacySec1Title: "1. Information We Collect and Store",
+  privacySec1Body: "We do not collect or store any personal data or content from users who use Vault Recall without signing in; guest data remains solely on your local device. If you sign in with an invited account, your decks, notes, and test results are stored exclusively in our database to enable cross-device syncing. We never sell, rent, or share your personal information or content with third parties.",
   privacySec2Title: "2. How We Use Your Information",
   privacySec2Body: "We use this information strictly to contact you regarding your inquiry about our institute. We do not use your data for unrelated marketing.",
   privacySec3Title: "3. Data Sharing and Disclosure",
@@ -237,4 +237,14 @@ window.__LOCALES__.en = {
   qbankLoadErr: "Could not load the question bank.",
   qbankNone: "No categories found.",
   qbankSelect: "Select a category.",
+
+    // Cloud Sync & Auth
+  cloudSignIn: "Cloud Sign In",
+  cloudSignInDesc: "Sign in with your invite-only account to sync decks, notes, and test results.",
+  cloudEmailPlaceholder: "Email",
+  cloudPasswordPlaceholder: "Password",
+  storageLocal: "Storage: Local",
+  storageCloud: "Storage: Cloud",
+  cloudSignInFailed: "Sign in failed.",
+
 };

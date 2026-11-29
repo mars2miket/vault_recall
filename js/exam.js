@@ -183,7 +183,7 @@
   function wrongPoolFor(item) {
     var valid = {}, seen = {}, pool = [];
     validAnswers(item).forEach(function (x) { valid[norm(x)] = true; });
-    
+
     if (!reverse && typeof window.qbankWrongFor === 'function') {
       var curated = window.qbankWrongFor(item.prompt);
       if (curated) {
@@ -191,7 +191,7 @@
         if (curated.length) return curated;
       }
     }
-    
+
     (window.getState().rows || []).forEach(function (r) {
       var a = (r.a || '').trim(), b = (r.b || '').trim();
       if (!a || !b) return;
@@ -218,7 +218,7 @@
 
   function skipCurrent() {
     var nb = document.getElementById('exam-next-btn');
-    if (!currentItem || !nb || !nb.disabled) return; 
+    if (!currentItem || !nb || !nb.disabled) return;
     var entry = { prompt: currentItem.prompt, answer: currentItem.answer,
                   answers: validAnswers(currentItem), rev: reverse, skipped: true };
     skipped.push(entry);
@@ -285,7 +285,7 @@
   function renderExamShell() {
     if (!viewer) return;
     var topbar = viewer.querySelector('.exam-topbar');
-    viewer.innerHTML = '';
+    viewer.replaceChildren();
     if (topbar) viewer.appendChild(topbar);
 
     var wrap = document.createElement('div');
@@ -297,21 +297,24 @@
     return viewer ? viewer.querySelector('.exam-question-wrapper') : null;
   }
 
-    // ─── Render question ─────────────────────────────────────────────────────
+  // ─── Render question ─────────────────────────────────────────────────────
   function renderQuestion() {
     var wrap = getWrapper();
     if (!wrap) {
       renderExamShell();
       wrap = getWrapper();
     }
-    wrap.innerHTML = '';
+    wrap.replaceChildren();
 
     wrap.appendChild(buildModeRow());
     wrap.appendChild(buildDirectionBtn());
 
     var prompt = document.createElement('div');
     prompt.className = 'prompt-line';
-    prompt.innerHTML = '<strong>' + t('examPrompt') + ': </strong>' + escapeHtml(currentItem.prompt);
+    var promptLabel = document.createElement('strong');
+    promptLabel.textContent = t('examPrompt') + ': ';
+    prompt.appendChild(promptLabel);
+    prompt.appendChild(document.createTextNode(currentItem.prompt));
     wrap.appendChild(prompt);
 
     var body = document.createElement('div');
@@ -324,20 +327,20 @@
 
     var nextRow = document.createElement('div');
     nextRow.className = 'next-row';
-    
+
     var nextBtn = document.createElement('button');
     nextBtn.className = 'answer-btn primary';
     nextBtn.id = 'exam-next-btn';
     nextBtn.textContent = t('examNext') + ' →';
     nextBtn.disabled = true;
     nextBtn.addEventListener('click', function () { nextQuestion(); });
-    
+
     var skipBtn = document.createElement('button');
     skipBtn.className = 'answer-btn';
     skipBtn.id = 'exam-skip-btn';
     skipBtn.textContent = t('examSkip');
     skipBtn.addEventListener('click', skipCurrent);
-    
+
     nextRow.appendChild(skipBtn);
     nextRow.appendChild(nextBtn);
     wrap.appendChild(nextRow);
@@ -530,9 +533,17 @@
   }
 
   function showFeedback(el, correct, expected) {
-    el.innerHTML = correct
-      ? '<span class="ok">' + t('examCorrect') + '</span>'
-      : '<span class="bad">' + t('examIncorrect') + '</span> <strong>' + escapeHtml(expected) + '</strong>';
+    el.replaceChildren();
+    var span = document.createElement('span');
+    span.className = correct ? 'ok' : 'bad';
+    span.textContent = correct ? t('examCorrect') : t('examIncorrect');
+    el.appendChild(span);
+    if (!correct) {
+      el.appendChild(document.createTextNode(' '));
+      var strong = document.createElement('strong');
+      strong.textContent = expected;
+      el.appendChild(strong);
+    }
   }
 
   function recordMiss() {
@@ -556,6 +567,18 @@
       modes: modesUsed.slice()
     }, false);
 
+    if (window.cloudSync && window.cloudSync.isAuthenticated()) {
+      var _total = answered + skipped.length;
+      window.cloudSync.saveTestResult({
+        test_title: listName,
+        test_mode: (modesUsed.length ? modesUsed : [mode]).join(','),
+        correct_count: correct,
+        total_questions: _total,
+        score_pct: _total > 0 ? Math.round((correct / _total) * 100) : 0,
+        missed_items: missed.map(function (m) { return { prompt: m.prompt, answer: m.answer }; })
+      });
+    }
+
     renderCompleteCard();
     saveExam();
   }
@@ -563,7 +586,7 @@
   function renderCompleteCard() {
     var wrap = getWrapper();
     if (!wrap) return;
-    wrap.innerHTML = '';
+    wrap.replaceChildren();
 
     var total = answered + skipped.length;
     var pct = total > 0 ? Math.round((correct / total) * 100) : 0;
@@ -595,12 +618,32 @@
 
     var ring = document.createElement('div');
     ring.className = 'score-ring ' + ringClass;
-    ring.innerHTML =
-      '<svg viewBox="0 0 120 120" aria-hidden="true">' +
-        '<circle class="ring-bg" cx="60" cy="60" r="' + R + '"></circle>' +
-        '<circle class="ring-fg" cx="60" cy="60" r="' + R + '" ' +
-          'stroke-dasharray="' + C + '" stroke-dashoffset="' + C + '"></circle>' +
-      '</svg><div class="ring-text"><span class="ring-pct">0%</span></div>';
+    var svgNS = 'http://www.w3.org/2000/svg';
+    var svg = document.createElementNS(svgNS, 'svg');
+    svg.setAttribute('viewBox', '0 0 120 120');
+    svg.setAttribute('aria-hidden', 'true');
+    var bgCircle = document.createElementNS(svgNS, 'circle');
+    bgCircle.setAttribute('class', 'ring-bg');
+    bgCircle.setAttribute('cx', '60');
+    bgCircle.setAttribute('cy', '60');
+    bgCircle.setAttribute('r', String(R));
+    svg.appendChild(bgCircle);
+    var fgCircle = document.createElementNS(svgNS, 'circle');
+    fgCircle.setAttribute('class', 'ring-fg');
+    fgCircle.setAttribute('cx', '60');
+    fgCircle.setAttribute('cy', '60');
+    fgCircle.setAttribute('r', String(R));
+    fgCircle.setAttribute('stroke-dasharray', String(C));
+    fgCircle.setAttribute('stroke-dashoffset', String(C));
+    svg.appendChild(fgCircle);
+    ring.appendChild(svg);
+    var ringText = document.createElement('div');
+    ringText.className = 'ring-text';
+    var ringPct = document.createElement('span');
+    ringPct.className = 'ring-pct';
+    ringPct.textContent = '0%';
+    ringText.appendChild(ringPct);
+    ring.appendChild(ringText);
     card.appendChild(ring);
 
     var ringSub = document.createElement('p');
@@ -617,8 +660,12 @@
      .forEach(function (x) {
       var tile = document.createElement('div');
       tile.className = 'stat-tile ' + x.cls;
-      tile.innerHTML = '<strong>' + x.n + '</strong><span></span>';
-      tile.querySelector('span').textContent = x.label;
+      var strong = document.createElement('strong');
+      strong.textContent = String(x.n);
+      tile.appendChild(strong);
+      var span = document.createElement('span');
+      span.textContent = x.label;
+      tile.appendChild(span);
       tiles.appendChild(tile);
     });
     card.appendChild(tiles);
@@ -795,7 +842,7 @@
     if (!picker) return;
     var state = window.getState();
     var names = Object.keys(state.lists || {});
-    picker.innerHTML = '';
+    picker.replaceChildren();
     names.forEach(function (name) {
       var op = document.createElement('option');
       op.value = name;
@@ -838,14 +885,7 @@
     }
   }
 
-  // ─── Helpers ─────────────────────────────────────────────────────────────
-  function escapeHtml(str) {
-    var d = document.createElement('div');
-    d.textContent = str;
-    return d.innerHTML;
-  }
-
-    // Re-render exam UI when language changes mid-test
+  // Re-render exam UI when language changes mid-test
   window.addEventListener('language-changed', refreshExamLanguage);
 
   window.initExam = initExam;

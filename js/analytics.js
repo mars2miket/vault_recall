@@ -43,42 +43,84 @@
   function renderDashboard(rawText) {
     var data = parseResults(rawText);
 
+    container.replaceChildren();
+
     if (data.totalSessions === 0) {
-      container.innerHTML =
-        '<div class="empty-state"><p>' + i18n('analyticsEmpty', 'No analytics test data found. Complete an exam to see dashboard!') + '</p></div>';
+      var empty = document.createElement('div');
+      empty.className = 'empty-state';
+      var p = document.createElement('p');
+      p.textContent = i18n('analyticsEmpty', 'No analytics test data found. Complete an exam to see dashboard!');
+      empty.appendChild(p);
+      container.appendChild(empty);
       return;
     }
 
-    var html = '<div class="analytics-summary-grid">';
-    html += '<div class="stat-card"><h3>' + i18n('analyticsTotalTests', 'Total Tests') + '</h3>' +
-            '<p class="stat-number">' + data.totalSessions + '</p></div>';
+    var summaryGrid = document.createElement('div');
+    summaryGrid.className = 'analytics-summary-grid';
+
+    var totalCard = document.createElement('div');
+    totalCard.className = 'stat-card';
+    var totalH = document.createElement('h3');
+    totalH.textContent = i18n('analyticsTotalTests', 'Total Tests');
+    totalCard.appendChild(totalH);
+    var totalP = document.createElement('p');
+    totalP.className = 'stat-number';
+    totalP.textContent = String(data.totalSessions);
+    totalCard.appendChild(totalP);
+    summaryGrid.appendChild(totalCard);
 
     var avgAccuracy = data.totalQuestions > 0
       ? Math.round((data.totalCorrect / data.totalQuestions) * 100)
       : 0;
-    html += '<div class="stat-card"><h3>' + i18n('analyticsAvgAccuracy', 'Average Accuracy') + '</h3>' +
-            '<p class="stat-number">' + avgAccuracy + '%</p></div>';
-    html += '</div>';
 
-    html += '<div class="stat-card trouble-list-card"><h3>' + i18n('analyticsTopMissed', 'Top 5 Missed Items') + '</h3>';
+    var accCard = document.createElement('div');
+    accCard.className = 'stat-card';
+    var accH = document.createElement('h3');
+    accH.textContent = i18n('analyticsAvgAccuracy', 'Average Accuracy');
+    accCard.appendChild(accH);
+    var accP = document.createElement('p');
+    accP.className = 'stat-number';
+    accP.textContent = avgAccuracy + '%';
+    accCard.appendChild(accP);
+    summaryGrid.appendChild(accCard);
+
+    container.appendChild(summaryGrid);
+
+    var missedCard = document.createElement('div');
+    missedCard.className = 'stat-card trouble-list-card';
+    var missedH = document.createElement('h3');
+    missedH.textContent = i18n('analyticsTopMissed', 'Top 5 Missed Items');
+    missedCard.appendChild(missedH);
+
     if (data.missedTracker.length === 0) {
-      html += '<p class="success-message">' + i18n('analyticsPerfect', 'Perfect score! No missed items tracked.') + '</p>';
+      var successP = document.createElement('p');
+      successP.className = 'success-message';
+      successP.textContent = i18n('analyticsPerfect', 'Perfect score! No missed items tracked.');
+      missedCard.appendChild(successP);
     } else {
-      html += '<ul>';
+      var ul = document.createElement('ul');
       data.missedTracker.slice(0, 5).forEach(function (item) {
-        html += '<li><span class="missed-word-text">' + escapeHTML(item.word) + '</span> ' +
-                '<span class="missed-count">(' + item.count + 'x)</span></li>';
+        var li = document.createElement('li');
+        var wordSpan = document.createElement('span');
+        wordSpan.className = 'missed-word-text';
+        wordSpan.textContent = item.word;
+        li.appendChild(wordSpan);
+        li.appendChild(document.createTextNode(' '));
+        var countSpan = document.createElement('span');
+        countSpan.className = 'missed-count';
+        countSpan.textContent = '(' + item.count + 'x)';
+        li.appendChild(countSpan);
+        ul.appendChild(li);
       });
-      html += '</ul>';
+      missedCard.appendChild(ul);
     }
-    html += '</div>';
 
-    container.innerHTML = html;
+    container.appendChild(missedCard);
   }
 
   function parseResults(text) {
     if (!text) return { totalSessions: 0, totalCorrect: 0, totalQuestions: 0, missedTracker: [] };
-    
+
     var logs = text.split('---');
     var totalSessions = 0, totalCorrect = 0, totalQuestions = 0;
     var missedCounts = {};
@@ -113,13 +155,6 @@
       .sort(function (a, b) { return b.count - a.count; });
 
     return { totalSessions, totalCorrect, totalQuestions, missedTracker };
-  }
-
-  function escapeHTML(str) {
-    return String(str)
-      .replace(/&/g, '&amp;')
-      .replace(/</g, '&lt;')
-      .replace(/>/g, '&gt;');
   }
 
   window.initAnalytics = initAnalytics;

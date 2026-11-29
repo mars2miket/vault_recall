@@ -1,24 +1,59 @@
 (function () {
   'use strict';
 
+  var SESSION_KEY = 'vault-recall:supabase-auth'; // matches storageKey in supabase-client.js
+  var LOADING_CLASS = 'cloud-loading';
+  var LOADING_FAILSAFE_MS = 20000;
+
+  // ─── Cloud loading state ────────────────────────────────────────────────
+  // If a saved session exists, hold the UI until cloud data is applied so
+  // stale local data never flashes. cloud-sync.js calls __endCloudLoading__
+  // on success, failure, or when no session is found.
+  function hasSavedSession() {
+    try { return !!window.localStorage.getItem(SESSION_KEY); } catch (e) { return false; }
+  }
+
+  window.__endCloudLoading__ = function () {
+    document.documentElement.classList.remove(LOADING_CLASS);
+  };
+
+  function startCloudLoading() {
+    if (!hasSavedSession()) return;
+    document.documentElement.classList.add(LOADING_CLASS);
+    window.addEventListener('cloud-hydrated', window.__endCloudLoading__);
+    setTimeout(window.__endCloudLoading__, LOADING_FAILSAFE_MS); // never stay stuck
+  }
+
   function boot() {
     var initOrder = [
-      'initModal', 
-      'initNav', 
-      'initGrid', 
-      'initSorting',       // <-- Added
-      'initDuplicates',    // <-- Added
-      'initLists', 
-      'initQbank', 
-      'initNotes', 
-      'initSpeech', 
-      'initExam', 
-      'initAnalytics', 
-      'initWorkspaceToggle', 
+      'initModal',
+      'initNav',
+      'initGrid',
+      'initSorting',
+      'initDuplicates',
+      'initLists',
+      'initQbank',
+      'initNotes',
+      'initWorkspaceToggle',
+      'initCloudSync',
+      'initSpeech',
+      'initExam',
+      'initAnalytics',
       'initOnboarding'
     ];
 
-        // 1. Hydrate state from storage
+    // Cloud-owned state keys — when authenticated, cloud-sync.js owns persistence.
+    var CLOUD_OWNED_KEYS = { rows: 1, lists: 1, notes: 1 };
+
+    startCloudLoading();
+
+    // Capture saved active IDs before any init can overwrite them
+    if (window.storage) {
+      window.__bootActiveList = window.storage.get('activeList', null);
+      window.__bootActiveNote = window.storage.get('activeNote', null);
+    }
+
+    // 1. Hydrate state from storage
     if (window.storage && window.setState) {
       var saved = {
         theme: window.storage.get('theme', 'dark'),
@@ -57,20 +92,29 @@
       };
 
       window.subscribe(function (state, prev) {
+        var isCloudAuth = !!(window.cloudSync && typeof window.cloudSync.isAuthenticated === 'function' && window.cloudSync.isAuthenticated());
+        var isCloudLoading = document.documentElement.classList.contains(LOADING_CLASS);
+
         Object.keys(PERSISTED_KEYS).forEach(function (stateKey) {
           if (state[stateKey] !== prev[stateKey]) {
+            if (isCloudAuth && CLOUD_OWNED_KEYS[stateKey]) {
+              return; // skip localStorage write; cloud-sync.js owns this key
+            }
+            if (isCloudLoading && (stateKey === 'activeList' || stateKey === 'activeNote')) {
+              return; // do not overwrite saved active deck/note while cloud is loading
+            }
             window.storage.set(PERSISTED_KEYS[stateKey], state[stateKey]);
           }
         });
       });
     }
-    
+
     initOrder.forEach(function (fn) {
       if (typeof window[fn] === 'function') {
-        try { 
-          window[fn](); 
-        } catch (e) { 
-          console.error('[Boot]', fn, 'failed:', e); 
+        try {
+          window[fn]();
+        } catch (e) {
+          console.error('[Boot]', fn, 'failed:', e);
         }
       } else {
         console.warn('[Boot] Missing init function:', fn);

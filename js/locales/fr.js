@@ -65,8 +65,8 @@ window.__LOCALES__.fr = {
 
   // Privacy Workspace
   privacyLastUpdated: "Dernière mise à jour : Novembre 2026",
-  privacySec1Title: "1. Informations que nous collectons",
-  privacySec1Body: "Nous collectons uniquement votre nom et votre adresse e-mail lorsque vous les soumettez volontairement via notre formulaire de contact.",
+  privacySec1Title: "1. Informations que nous collectons et stockons",
+  privacySec1Body: "Nous ne collectons ni ne stockons aucune donnée personnelle ni aucun contenu des utilisateurs qui utilisent Vault Recall sans se connecter ; les données des invités restent uniquement sur votre appareil local. Si vous vous connectez avec un compte invité, vos paquets, notes et résultats de tests sont stockés exclusivement dans notre base de données afin de permettre la synchronisation entre vos appareils. Nous ne vendons, ne louons et ne partageons jamais vos informations personnelles ni votre contenu avec des tiers.",
   privacySec2Title: "2. Comment nous utilisons vos informations",
   privacySec2Body: "Nous utilisons ces informations strictement pour vous contacter concernant votre demande à propos de notre institut. Nous n'utilisons pas vos données pour un marketing non lié.",
   privacySec3Title: "3. Partage et divulgation des données",
@@ -237,4 +237,14 @@ window.__LOCALES__.fr = {
   qbankLoadErr: "Impossible de charger la banque de questions.",
   qbankNone: "Aucune catégorie trouvée.",
   qbankSelect: "Sélectionnez une catégorie.",
+
+    // Cloud Sync & Auth
+  cloudSignIn: "Connexion Cloud",
+  cloudSignInDesc: "Connectez-vous avec votre compte sur invitation pour synchroniser vos paquets, notes et résultats.",
+  cloudEmailPlaceholder: "Adresse e-mail",
+  cloudPasswordPlaceholder: "Mot de passe",
+  storageLocal: "Stockage : Local",
+  storageCloud: "Stockage : Cloud",
+  cloudSignInFailed: "Échec de la connexion.",
+
 };

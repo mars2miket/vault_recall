@@ -45,8 +45,13 @@
     window.addEventListener('orientationchange', function () { setTimeout(clampNoteHeight, 200); });
     setTimeout(clampNoteHeight, 0);
 
-    // Bootstrap: modeled exactly after the safe lists.js pattern
+    // Bootstrap: modeled exactly after the safe lists.js pattern (skip while cloud hydration is pending)
     var st = window.getState();
+    var savedActiveNote = window.storage.get('activeNote', null);
+    if (document.documentElement.classList.contains('cloud-loading')) {
+      // Cloud hydration will populate notes and restore __bootActiveNote
+    } else
+
     if (Object.keys(st.notes || {}).length === 0) {
       var defaultNote = '__DEFAULT_NOTE__';
       var seededNotes = {};
@@ -56,6 +61,10 @@
         activeNote: defaultNote,
         noteActive: false
       });
+    } else if (savedActiveNote && savedActiveNote in st.notes) {
+      if (st.activeNote !== savedActiveNote) {
+        window.setState({ activeNote: savedActiveNote });
+      }
     } else if (!st.activeNote || !(st.activeNote in st.notes)) {
       var first = Object.keys(st.notes)[0];
       window.setState({ activeNote: first });
