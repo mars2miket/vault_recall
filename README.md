@@ -26,7 +26,7 @@ I defined the requirements, set the boundaries, and managed the architecture and
 ---
 
 ## 3. Quality Assurance, UAT & Automated CI/CD
-I acted as the lead tester and QA architect, combining structured manual UAT across desktop and mobile browsers with an automated end-to-end testing pipeline.
+I acted as the lead tester combining structured manual UAT across desktop and mobile browsers with an automated end-to-end testing pipeline.
 
 ### Automated E2E Testing & CI/CD Pipeline
 * **Playwright E2E Suite (`tests/ai-feedback.spec.js`):** Built headless browser tests that verify offline-first quiz execution, `localStorage` persistence, mocked Edge Function JSON contracts, and graceful HTTP `429` rate-limit degradation.
