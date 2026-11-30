@@ -1477,3 +1477,69 @@ input:focus {
 #account-email {
   margin-bottom: 10px;
 }
+
+/* ==========================================================================
+   AI QUICK REVIEW CARD
+   ========================================================================== */
+#ai-feedback-container {
+  margin: 16px 0 20px;
+  text-align: left;
+}
+
+.ai-status-note {
+  font-size: 13px;
+  color: var(--text-muted);
+  text-align: center;
+  margin: 12px 0;
+  font-style: italic;
+}
+
+.ai-review-card {
+  background: var(--bg-surface-2);
+  border: 1px solid var(--accent-mid);
+  border-radius: 10px;
+  padding: 14px 16px;
+}
+
+.ai-review-header {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 12px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  color: var(--accent-light);
+  margin-bottom: 10px;
+}
+
+.ai-tip-banner {
+  background: var(--accent-soft);
+  border-left: 3px solid var(--accent-mid);
+  border-radius: 6px;
+  padding: 10px 12px;
+  font-size: 14px;
+  line-height: 1.45;
+  color: var(--text-primary);
+  margin-bottom: 12px;
+}
+
+.ai-tip-banner strong {
+  color: var(--accent-light);
+}
+
+.ai-explanations-list {
+  margin: 0;
+  padding-left: 18px;
+  font-size: 13.5px;
+  line-height: 1.5;
+  color: var(--text-primary);
+}
+
+.ai-explanations-list li {
+  margin-bottom: 6px;
+}
+
+.ai-explanations-list li:last-child {
+  margin-bottom: 0;
+}
