@@ -449,7 +449,7 @@
 
   async function upsertNoteNow(title, content) {
     if (!client || !currentUser || !title || title === RESULTS_KEY) return;
-    if (title.length > 200 || (content || '').length > 15000) {
+    if (title.length > 200 || (content || '').length > 100000) {
       showSyncBanner(t('cloudSyncNoteTooLong'), true);
       return;
     }
