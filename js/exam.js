@@ -28,6 +28,8 @@
   var active = false;
   var examComplete = false;
   var servedItems = {};
+  var aiFeedback = null;
+
 
   var EXAM_KEY = 'examSession';
 
@@ -76,8 +78,10 @@
         deck: deck, currentItem: currentItem, mode: mode, modesUsed: modesUsed,
         skipped: skipped, totalCount: totalCount, reverse: reverse,
         counter: counter, correct: correct, answered: answered,
-        missed: missed, listName: listName, servedItems: servedItems
+        missed: missed, listName: listName, servedItems: servedItems,
+        aiFeedback: aiFeedback
       }));
+
     } catch (err) {}
   }
 
@@ -104,6 +108,7 @@
     missed = s.missed || [];
     listName = s.listName || null;
     servedItems = s.servedItems || {};
+    aiFeedback = s.aiFeedback || null;
     active = !!s.active;
     examComplete = !!s.complete;
 
@@ -144,6 +149,7 @@
     missed = [];
     modesUsed = [mode];
     servedItems = {};
+    aiFeedback = null;
     active = true;
     examComplete = false;
 
@@ -435,7 +441,7 @@
         });
         if (!isRight) {
           btn.classList.add('wrong');
-          recordMiss();
+          recordMiss(opt);
         } else {
           correct++;
         }
@@ -479,7 +485,7 @@
         });
         if (!isCorrect) {
           btn.classList.add('wrong');
-          recordMiss();
+          recordMiss(entry.val ? t('examTrue') : t('examFalse'));
         } else {
           correct++;
         }
@@ -511,9 +517,10 @@
       submit.disabled = true;
 
       if (!isCorrect) {
-        recordMiss();
+        recordMiss(input.value.trim());
         submit.classList.add('wrong');
       } else {
+
         correct++;
       }
       answered++;
@@ -546,9 +553,10 @@
     }
   }
 
-  function recordMiss() {
+  function recordMiss(pickedVal) {
     var entry = { prompt: currentItem.prompt, answer: currentItem.answer,
-                  answers: validAnswers(currentItem), rev: reverse };
+                  answers: validAnswers(currentItem), rev: reverse,
+                  picked: pickedVal || '' };
     missed.push(entry);
     addToMissedList(entry);
   }
@@ -557,6 +565,10 @@
   function completeExam() {
     active = false;
     examComplete = true;
+    aiFeedback = null;
+
+    var total = answered + skipped.length;
+    var recordId = String(Date.now());
 
     writeResultsToNote({
       listName: listName,
@@ -568,19 +580,152 @@
     }, false);
 
     if (window.cloudSync && window.cloudSync.isAuthenticated()) {
-      var _total = answered + skipped.length;
       window.cloudSync.saveTestResult({
         test_title: listName,
         test_mode: (modesUsed.length ? modesUsed : [mode]).join(','),
         correct_count: correct,
-        total_questions: _total,
-        score_pct: _total > 0 ? Math.round((correct / _total) * 100) : 0,
+        total_questions: total,
+        score_pct: total > 0 ? Math.round((correct / total) * 100) : 0,
         missed_items: missed.map(function (m) { return { prompt: m.prompt, answer: m.answer }; })
       });
     }
 
     renderCompleteCard();
     saveExam();
+    requestAIFeedback(recordId, total);
+  }
+
+  async function requestAIFeedback(recordId, total) {
+    var box = document.getElementById('ai-feedback-container');
+    if (!box) return;
+
+    var isOnline = typeof navigator !== 'undefined' ? navigator.onLine : true;
+    var isAuthed = !!(window.cloudSync && window.cloudSync.isAuthenticated());
+
+    if (!isOnline || !isAuthed) {
+      renderAIStatus(box, 'Sign in & connect online for AI Quick Review.');
+      return;
+    }
+    if (missed.length === 0 || total < 3) return;
+
+    renderAIStatus(box, 'Generating AI Quick Review...');
+
+    var cfg = window.__VAULT_SUPABASE_CONFIG__;
+    if (!cfg || !cfg.url || !window.supabaseClient) {
+      box.replaceChildren();
+      return;
+    }
+
+    var controller = new AbortController();
+    var timer = setTimeout(function () { controller.abort(); }, 7000);
+
+    try {
+      var sessRes = await window.supabaseClient.auth.getSession();
+      var token = sessRes && sessRes.data && sessRes.data.session && sessRes.data.session.access_token;
+      if (!token) {
+        clearTimeout(timer);
+        renderAIStatus(box, 'Sign in & connect online for AI Quick Review.');
+        return;
+      }
+
+      var lang = String((window.getState() && window.getState().lang) || 'en').toUpperCase();
+      var payload = {
+        language: lang,
+        totalQuestions: total,
+        missedItems: missed.slice(0, 5).map(function (m) {
+          return {
+            q: String(m.prompt || '').slice(0, 120),
+            correct: String(m.answer || '').slice(0, 120),
+            picked: String(m.picked || (m.skipped ? 'Skipped' : '')).slice(0, 120)
+          };
+        })
+      };
+
+      var res = await fetch(cfg.url + '/functions/v1/analyze-test', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          'Authorization': 'Bearer ' + token,
+          'apikey': cfg.anonKey
+        },
+        signal: controller.signal,
+        body: JSON.stringify(payload)
+      });
+      clearTimeout(timer);
+
+      if (!res.ok) {
+        box.replaceChildren();
+        return;
+      }
+
+      var data = await res.json();
+      if (!data || !data.available || !data.tip) {
+        box.replaceChildren();
+        return;
+      }
+
+      aiFeedback = {
+        id: recordId,
+        title: listName || 'Untitled',
+        date: formatDate(new Date()),
+        tip: data.tip,
+        explanations: Array.isArray(data.explanations) ? data.explanations : []
+      };
+
+      var history = window.storage.get('aiFeedbackHistory', []);
+      if (!Array.isArray(history)) history = [];
+      history.unshift(aiFeedback);
+      window.storage.set('aiFeedbackHistory', history.slice(0, 30));
+
+      renderAICard(box, aiFeedback);
+      saveExam();
+    } catch (e) {
+      clearTimeout(timer);
+      box.replaceChildren();
+    }
+  }
+
+  function renderAIStatus(box, msg) {
+    box.replaceChildren();
+    var p = document.createElement('p');
+    p.className = 'ai-status-note';
+    p.textContent = msg;
+    box.appendChild(p);
+  }
+
+  function renderAICard(box, fb) {
+    box.replaceChildren();
+    var card = document.createElement('div');
+    card.className = 'ai-review-card';
+
+    var hdr = document.createElement('div');
+    hdr.className = 'ai-review-header';
+    hdr.textContent = 'AI Quick Review';
+    card.appendChild(hdr);
+
+    var tip = document.createElement('div');
+    tip.className = 'ai-tip-banner';
+    var strong = document.createElement('strong');
+    strong.textContent = 'Study Tip: ';
+    tip.appendChild(strong);
+    tip.appendChild(document.createTextNode(fb.tip));
+    card.appendChild(tip);
+
+    if (fb.explanations && fb.explanations.length > 0) {
+      var ol = document.createElement('ol');
+      ol.className = 'ai-explanations-list';
+      fb.explanations.forEach(function (item) {
+        var li = document.createElement('li');
+        var qBold = document.createElement('strong');
+        qBold.textContent = (item.q || '') + ': ';
+        li.appendChild(qBold);
+        li.appendChild(document.createTextNode(item.note || ''));
+        ol.appendChild(li);
+      });
+      card.appendChild(ol);
+    }
+
+    box.appendChild(card);
   }
 
   function renderCompleteCard() {
@@ -696,6 +841,19 @@
       perfect.className = 'perfect-msg';
       perfect.textContent = t('resultPerfect');
       card.appendChild(perfect);
+    }
+
+    var aiBox = document.createElement('div');
+    aiBox.id = 'ai-feedback-container';
+    card.appendChild(aiBox);
+    if (aiFeedback) {
+      renderAICard(aiBox, aiFeedback);
+    } else if (missed.length > 0 && total >= 3) {
+      var isOnline = typeof navigator !== 'undefined' ? navigator.onLine : true;
+      var isAuthed = !!(window.cloudSync && window.cloudSync.isAuthenticated());
+      if (!isOnline || !isAuthed) {
+        renderAIStatus(aiBox, 'Sign in & connect online for AI Quick Review.');
+      }
     }
 
     var actions = document.createElement('div');

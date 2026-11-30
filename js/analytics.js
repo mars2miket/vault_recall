@@ -116,6 +116,42 @@
     }
 
     container.appendChild(missedCard);
+
+    var cachedReviews = (window.storage && window.storage.get('aiFeedbackHistory', [])) || [];
+    if (Array.isArray(cachedReviews) && cachedReviews.length > 0) {
+      var latest = cachedReviews[0];
+      var aiCard = document.createElement('div');
+      aiCard.className = 'stat-card trouble-list-card';
+      aiCard.style.marginTop = '1rem';
+
+      var aiH = document.createElement('h3');
+      aiH.textContent = 'Latest AI Quick Review — ' + (latest.title || '');
+      aiCard.appendChild(aiH);
+
+      var tipDiv = document.createElement('div');
+      tipDiv.className = 'ai-tip-banner';
+      var tipStrong = document.createElement('strong');
+      tipStrong.textContent = 'Study Tip: ';
+      tipDiv.appendChild(tipStrong);
+      tipDiv.appendChild(document.createTextNode(latest.tip || ''));
+      aiCard.appendChild(tipDiv);
+
+      if (Array.isArray(latest.explanations) && latest.explanations.length > 0) {
+        var ol = document.createElement('ol');
+        ol.className = 'ai-explanations-list';
+        latest.explanations.forEach(function (item) {
+          var li = document.createElement('li');
+          var qB = document.createElement('strong');
+          qB.textContent = (item.q || '') + ': ';
+          li.appendChild(qB);
+          li.appendChild(document.createTextNode(item.note || ''));
+          ol.appendChild(li);
+        });
+        aiCard.appendChild(ol);
+      }
+
+      container.appendChild(aiCard);
+    }
   }
 
   function parseResults(text) {
