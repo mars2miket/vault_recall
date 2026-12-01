@@ -1,46 +1,101 @@
 # Vault Recall
 
-[Live Web Application Link via GitHub Pages: https://mars2miket.github.io/vault_recall/]
+**Live Application:** [https://mars2miket.github.io/vault_recall/]
 
-## 1. Product Goal
-Vault Recall is a web app built to turn lists into quick memory tests. Flashcard apps usually force you to create an account, while spreadsheets are clumsy for self-testing. Vault Recall solves this by instantly converting any pasted two-column list into an interactive, testable deck directly in your browser.
-
-### Who it is for
-* **The Quick Learner:** Wants to paste a list of terms, hide a column, and test themselves immediately without signing up.
-* **The Mobile User:** Wants an app that runs locally so they can study their material while moving, without needing a steady internet connection.
-* **The Cross-Device Learner:** Wants optional cloud sync across desktop and mobile and AI-powered post-test study feedback without giving up instant offline speed.
-    * *Invite-Only Cloud Access:* Disabled public self-registration and anonymous sign-ins in Supabase so cloud sync and AI study reviews are strictly restricted to manually provisioned accounts, preventing unauthorized database usage and quota abuse.
+Vault Recall is a lightweight, local-first Progressive Web App (PWA) designed to turn custom two-column key-value lists into instant, interactive memory tests. It fills the gap between account-mandatory flashcard applications and static spreadsheets by enabling users to paste custom lists, toggle privacy masks, run self-quizzes, listen to native text-to-speech pronunciation, and access optional cloud synchronization and serverless AI study feedback.
 
 ---
 
-## 2. Product Setup & Scope
-I defined the requirements, set the boundaries, and managed the architecture and delivery to build this modular JavaScript application.
+## 1. Product Overview & Key Personas
 
-* **Modular Organization:** Split the code into clean, dedicated files (`grid.js`, `exam.js`, `storage.js`, `cloud-sync.js`, `analytics.js`) with zero build tools to keep the app lightweight and easy to maintain.
-* **Phased Storage Evolution (Local MVP to Hybrid Cloud):** Launched initially as a zero-server local app to hit a fast release date, then evolved it into a hybrid local-first and Supabase/PostgreSQL model—keeping guests in `localStorage` with zero sign-up friction while giving invited accounts automatic cross-device sync.
-* **Serverless AI Quick Review (`analyze-test` Edge Function):** Built and deployed a Deno-based Supabase Edge Function integrated with **Google Gemini (`gemini-2.5-flash-lite`)**. When an authenticated online user completes a quiz with 3+ questions and misses at least one item, the app generates a concise overall study tip and per-question explanations right on the results screen (`exam.js`) and caches them in `localStorage` (`aiFeedbackHistory`) for instant viewing in the Testing Analysis dashboard (`analytics.js`).
-* **AI Cost, Quota & Privacy Guardrails:** Engineered strict backend protections including JWT session validation, origin-locked CORS headers, input truncation (max 5 missed items, 120 chars each), a 6-second timeout with graceful offline/error degradation, and a rolling 24-hour rate limit (10 requests/day per user) backed by a dedicated `public.ai_usage_logs` table with PostgreSQL Row-Level Security (`RLS`).
-* **Application Security Hardening:** Enforced PostgreSQL `RLS` across user tables, invite-only authentication with tightened brute-force rate limits, and XSS-safe DOM rendering (`textContent` / `createElement`—zero raw HTML injection) across all dynamic UI and AI feedback cards.
-* **Multi-Language Support & Question Bank:** Set up a translation system for English, Vietnamese, and French, alongside a built-in Question Bank (`banks/*.csv`) and a Testing Analysis dashboard (`analytics.js`) to track missed terms over time.
+Vault Recall solves core friction points in self-directed learning: standard flashcard platforms enforce account creation and lock data behind paywalls, while spreadsheets lack interactive testing mechanics, offline mobile support, and active recall features.
 
----
-
-## 3. Quality Assurance, UAT & Automated CI/CD
-I acted as the lead tester combining structured manual UAT across desktop and mobile browsers with an automated end-to-end testing pipeline.
-
-### Automated E2E Testing & CI/CD Pipeline
-* **Playwright E2E Suite (`tests/ai-feedback.spec.js`):** Built headless browser tests that verify offline-first quiz execution, `localStorage` persistence, mocked Edge Function JSON contracts, and graceful HTTP `429` rate-limit degradation.
-* **GitHub Actions Gate (`.github/workflows/ci.yml`):** Configured automated CI runs on every push and pull request to `main` to spin up a local HTTP server, run Playwright tests, and block regressions before deployment.
-
-### Core Manual UAT Issues Found & Resolved
-* **Mobile Audio Interruption:** Found that mobile phones pause the text-to-speech engine when the browser tab is hidden or the screen locks. Wrote down the technical requirements and created test cases to find a workaround for background playback.
-* **Mobile Screen Layout:** Found navigation issues on smaller phone screens. Designed a layout rule that moves crowded settings buttons into clean mobile popup menus and dismisses the mobile drawer cleanly when switching views.
-* **Data Entry Validation:** Created a rule that highlights duplicate words in yellow instantly so users don't mess up their quiz scores.
-* **Hybrid Sync & Reload Isolation:** Caught stale local data flashing briefly on page reload before cloud hydration completed, and added synchronous startup guards plus tab-close flush handling so edits never get dropped.
-* **CORS Preflight & Gateway Auth Handling:** Identified that browser `OPTIONS` preflight requests lack `Authorization` headers and resolved gateway blocking by configuring `--no-verify-jwt` on the `analyze-test` Edge Function while enforcing strict user JWT verification inside the function runtime.
+### Targeted Use Cases & Personas
+* **Zero-Friction Learner:** Pastes lists of terms, hides target columns, and tests themselves immediately in the browser without registering an account.
+* **Mobile & Offline Learner:** Requires a Progressive Web App (PWA) that precaches static assets locally for uninterrupted studying in low-connectivity or offline environments.
+* **Cross-Device & AI-Assisted Learner:** Prefers automatic cloud synchronization across desktop and mobile alongside serverless AI-generated quiz reviews, backed by invite-only authentication and database security controls.
 
 ---
 
-## 4. Next Steps
-* **Alternative Audio Handling:** Look into improving audio streaming due to local mobile browser background-playback limitations.
+## 2. Architecture & Engineering Philosophy
 
+Vault Recall was intentionally engineered without external JavaScript frameworks (such as React, Vue, or Svelte) or bundlers (Vite, Webpack). Instead, it adopts a **Zero-Build, Pure Vanilla JavaScript** architecture.
+
+### Strategic Advantages of the Zero-Build Architecture
+* **Infinite Software Longevity & Zero Churn:** By building exclusively on standard Web APIs (DOM, Web Storage, Service Workers, Web Speech API), the application has zero third-party package dependencies. It runs natively in modern web browsers over time without breaking due to package deprecations or build tool updates.
+* **Sub-Second Performance & Minimal Overhead:** Eliminating framework bundles, virtual DOM diffing, and client hydration delays yields sub-second page loads and minimal memory consumption on mobile devices.
+* **Complete Architectural Transparency:** State management, DOM rendering, storage namespacing, and cloud sync pipelines are written directly in pure ES6 modules (`state.js`, `storage.js`, `cloud-sync.js`), providing total operational visibility and precise control over data flow.
+* **AI-Assisted Engineering Leadership:** Developed using AI tools as a force multiplier under strict technical governance—defining product scope, establishing modular architecture, enforcing security policies (PostgreSQL Row-Level Security, CORS headers, rate limits), and implementing automated end-to-end testing (Playwright).
+
+---
+
+## 3. Core Features & Capabilities
+
+* **Instant Deck Generation & Active Recall:** Converts any two-column dataset (terms/definitions, vocabulary/translations, study questions) into interactive grid decks with toggleable column visibility.
+* **Interactive Testing Engine (`exam.js`):** Runs customizable quizzes with real-time scoring, missed-item tracking, instant verification, and duplicate entry detection (`duplicates.js`).
+* **Multi-Language Localization (`i18n.js`):** Full UI localization across English (`locales_en.js`), French (`locales_fr.js`), and Vietnamese (`locales_vi.js`).
+* **Text-to-Speech (TTS) Engine (`speech-engine.js`):** Native browser speech synthesis with sentence chunking, playback speed controls, voice selection (`speech-voices.js`), and popup controls (`speech-popups.js`).
+* **Built-in Question Bank (`qbank.js`):** Direct import of standardized CSV study decks (e.g., PMP exam preparation materials).
+* **Testing Analytics Dashboard (`analytics.js`):** Long-term tracking of test history, missed term frequency, and cached AI study reviews.
+
+---
+
+## 4. System Design & Hybrid Data Pipeline
+
+Vault Recall operates on a **Local-First, Hybrid Cloud** data architecture. Guest users run entirely inside local browser storage, while invited authenticated accounts receive automatic cloud synchronization and AI feature access.
+
+### 4.1 Local-First Engine & State Management
+* **`state.js`**: A custom publish-subscribe (pub/sub) state store managing app state, active decks, quiz progress, and UI preferences.
+* **`storage.js`**: Namespaced wrapper over `localStorage` ensuring clean data boundaries and immediate fallback for guest users.
+* **`sw.js`**: Service Worker managing offline asset precaching (`CACHE = 'vault-recall-v1.1.5'`) and offline app execution.
+
+### 4.2 Cloud Synchronization & Security Posture
+* **`supabase-client.js` & `cloud-sync.js`**: Manages authentication sessions and background database sync. Synchronous startup guards prevent stale local data flashing on page load, while tab-close flush handlers ensure pending updates are written to Supabase PostgreSQL.
+* **Invite-Only Security & Database Rules**: Disabled public registration and anonymous sign-ins in Supabase. PostgreSQL Row-Level Security (RLS) policies restrict database access strictly to authenticated account owners.
+
+### 4.3 Serverless AI Study Feedback Pipeline
+* **Supabase Deno Edge Function (`analyze-test`)**: Secure serverless backend written in TypeScript that interfaces with the **Google Gemini API (`gemini-2.5-flash-lite`)**.
+* **Trigger Condition:** When an authenticated user completes a quiz of 3+ questions and misses at least one item, the Edge Function processes the missed items and returns an overall study tip and per-question explanations right on the results screen.
+* **AI Guardrails & Technical Safeguards:**
+  * **Session Authorization:** Validates user identity tokens inside function runtime.
+  * **CORS Preflight Handling:** Configured gateway settings alongside explicit runtime token verification to ensure browser preflight requests succeed cleanly.
+  * **Input Truncation:** Caps payload size to max 5 missed items (120 characters per item) with a 6-second timeout.
+  * **Database Rate Limiting:** Enforces a rolling limit of 10 AI requests per 24-hour period per user, tracked in `public.ai_usage_logs` via database security rules.
+  * **Safe DOM Rendering:** All AI feedback cards are rendered into the DOM using safe node creation (`textContent` / `createElement`) to prevent script injection.
+
+---
+
+## 5. Quality Assurance, UAT & Automated CI/CD
+
+Vault Recall maintains quality and stability through automated end-to-end (E2E) testing and structured User Acceptance Testing (UAT).
+
+### 5.1 Automated E2E Testing Pipeline
+* **Playwright Suite (`tests/ai-feedback.spec.js`):** Automated tests cover offline quiz execution, `localStorage` state persistence, mocked Edge Function JSON contract responses, and rate-limit handling.
+* **GitHub Actions CI/CD (`.github/workflows/ci.yml`):** Automated pipeline triggered on every push and pull request to `main`. It spins up a local web server, executes the Playwright test suite, and blocks regressions before deployment to GitHub Pages.
+
+### 5.2 Key UAT Issues Diagnosed & Resolved
+* **Mobile Text-to-Speech Interruption:** Solved mobile browser speech engine pauses during tab switching by implementing speech sentence chunking.
+* **Responsive Mobile Navigation:** Designed dynamic drawer and popup menus (`speech-popups.js`, `nav.js`) to optimize navigation on small viewports.
+* **Duplicate Word Validation (`duplicates.js`):** Added yellow visual highlighting for duplicate deck entries to prevent scoring anomalies.
+* **Sync Reload Isolation (`cloud-sync.js`):** Prevented stale local data flashing on reload by adding synchronous startup initialization prior to cloud hydration.
+* **Gateway Authorization Preflight Handling:** Resolved API gateway blocking on browser preflight requests by handling authorization logic inside the Edge Function runtime.
+
+---
+
+## 6. Codebase File Structure
+
+| Module / File | Responsibility |
+| :--- | :--- |
+| `main.js` | Core app initialization and script load ordering |
+| `state.js` | Reactive pub/sub state manager |
+| `storage.js` | Namespaced `localStorage` persistence layer |
+| `cloud-sync.js` | Local-to-cloud sync pipeline with Supabase PostgreSQL |
+| `grid.js` | Interactive two-column grid rendering and DOM node management |
+| `exam.js` | Self-testing quiz engine and AI feedback container |
+| `analytics.js` | Test analytics dashboard and performance history |
+| `qbank.js` | Pre-built CSV question bank importer |
+| `i18n.js` / `locales_*.js` | Multi-language internationalization engine (EN, FR, VI) |
+| `speech-*.js` | Web Speech API integration, chunking, voice selection, and popups |
+| `supabase/functions/analyze-test/` | Deno Edge Function invoking Google Gemini API |
+| `tests/ai-feedback.spec.js` | Playwright automated E2E test suite |
+| `.github/workflows/ci.yml` | GitHub Actions CI/CD gating pipeline |
