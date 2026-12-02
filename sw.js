@@ -1,5 +1,5 @@
 // Bump CACHE when you want to force-refresh all cached files.
-var CACHE = 'vault-recall-v1.1.5';
+var CACHE = 'vault-recall-v1.1.6';
 var FILES = [
   './', 'index.html', 'manifest.json',
   'styles/components.css', 'styles/layout.css', 'styles/qbank.css',
@@ -17,7 +17,7 @@ var FILES = [
   'js/supabase-client.js', 'js/cloud-sync.js',
   
   'banks/AI.csv', 'banks/Business_Disciplines.csv', 'banks/Electric_Utility.csv',
-  'banks/Cybersecurity.csv', 'banks/Prosci.csv',
+  'banks/Cybersecurity.csv', 'banks/Prosci.csv', 'banks/PMP_2021.csv',
   'icons/icon-192.png', 'icons/icon-512.png'
 ];
 
@@ -45,10 +45,12 @@ self.addEventListener('fetch', function (e) {
   }
 
   // Question banks: network first so new questions arrive, cache as offline fallback
-  if (new URL(e.request.url).pathname.indexOf('Prosci') !== -1) {
+  if (new URL(e.request.url).pathname.indexOf('/banks/') !== -1) {
     e.respondWith(fetch(e.request).then(function (res) {
-      var copy = res.clone();
-      caches.open(CACHE).then(function (c) { c.put(e.request, copy); });
+      if (res && res.ok) {
+        var copy = res.clone();
+        caches.open(CACHE).then(function (c) { c.put(e.request, copy); });
+      }
       return res;
     }).catch(function () { return caches.match(e.request); }));
     return;
