@@ -262,4 +262,19 @@ cloudPasswordPlaceholder: "Password",
 storageLocal: "Storage: Local",
 storageCloud: "Storage: Cloud",
 cloudSignInFailed: "Sign in failed.",
+
+  // AI Quick Review
+  aiReviewTitle: "AI Quick Review",
+  aiStudyTip: "Study Tip",
+  aiSignInPrompt: "Sign in & connect online for AI Quick Review.",
+  aiGenerating: "Generating AI Quick Review...",
+  errNoTestableRows: "No testable rows. Fill both columns first.",
+  startTestDisabledHint: "Add at least one complete pair (Col A and Col B) to start a test.",
+  startTestChoiceHint: "Multiple choice needs 4 different answers — True/False will be used.",
+  aiLatestReviewTitle: "Latest AI Quick Review",
+  aiOriginalLanguage: "Shown in its original language.",
+  qbankBack: "Back",
+  qbankSearchFiles: "Search...",
+  untitled: "Untitled",
+
 };

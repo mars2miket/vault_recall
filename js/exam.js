@@ -5,8 +5,9 @@
 (function () {
   'use strict';
 
-  function t(key) {
-    return (window.__i18n__ && window.__i18n__.t) ? window.__i18n__.t(key) : key;
+  function t(key, fb) {
+    var v = (window.__i18n__ && window.__i18n__.t) ? window.__i18n__.t(key) : null;
+    return (v && v !== key) ? v : (fb || key);
   }
 
   var RESULTS_KEY = '__TEST_RESULTS__';
@@ -24,18 +25,40 @@
   var correct = 0;
   var answered = 0;
   var missed = [];
+  var listKey = null;
   var listName = null;
+  var deckHash = '';
   var active = false;
   var examComplete = false;
   var servedItems = {};
   var aiFeedback = null;
-
+  var currentAnswered = false;
+  var lastResult = null;
 
   var EXAM_KEY = 'examSession';
 
   // ─── DOM refs ────────────────────────────────────────────────────────────
-  var startBtn, backBtn, picker, viewer, grid, gridFooter, hintCard, counterStrip, counterWrap;
+  var startBtn, backBtn, picker, viewer, gridFooter, hintCard, counterStrip, counterWrap;
   var gridContainer, viewSwitch;
+
+  // ─── Hashing & validation ────────────────────────────────────────────────
+  function computeRowsHash(rows) {
+    var str = (rows || []).map(function (r) {
+      return norm(r.a) + '\t' + norm(r.b);
+    }).filter(function (line) {
+      return line !== '\t';
+    }).join('\n');
+    var h = 5381;
+    for (var i = 0; i < str.length; i++) {
+      h = ((h << 5) + h) ^ str.charCodeAt(i);
+    }
+    return (h >>> 0).toString(36);
+  }
+
+  function resolveListTitle(key) {
+    if (!key) return listName || t('untitled', 'Untitled');
+    return window.getDisplayName ? window.getDisplayName(key, 'lists') : key;
+  }
 
   // ─── Init ────────────────────────────────────────────────────────────────
   function initExam() {
@@ -53,12 +76,26 @@
     if (startBtn) startBtn.addEventListener('click', function () { startExam(); });
     if (backBtn)  backBtn.addEventListener('click', exitExam);
 
-    // Exit exam if the user switches away from Lists view
     window.subscribe(function (state, prev) {
+      // Exit exam if user switches away from Lists view
       if (state.viewMode !== prev.viewMode && state.viewMode !== 'lists' && active) {
         exitExam();
       }
-      // Sync mode/reverse from state if they change externally
+      // Invalidate saved/active quiz if the deck content actually changed.
+      // Compare key + content hash (not array reference) so a reload of the
+      // same deck — e.g. cloud hydration — does not exit a valid quiz.
+      var hasSession = active || examComplete || listKey !== null;
+      if (hasSession &&
+          (state.activeList !== listKey || computeRowsHash(state.rows || []) !== deckHash)) {
+        if (active || examComplete) {
+          exitExam();
+        } else {
+          clearExam();
+          listKey = null;
+          deckHash = '';
+        }
+      }
+      // Sync mode/reverse from state if changed externally
       if (state.examMode !== prev.examMode) {
         mode = state.examMode;
       }
@@ -74,14 +111,15 @@
   function saveExam() {
     try {
       window.storage.set(EXAM_KEY, JSON.stringify({
+        version: 2,
         active: active, complete: examComplete,
         deck: deck, currentItem: currentItem, mode: mode, modesUsed: modesUsed,
         skipped: skipped, totalCount: totalCount, reverse: reverse,
         counter: counter, correct: correct, answered: answered,
-        missed: missed, listName: listName, servedItems: servedItems,
-        aiFeedback: aiFeedback
+        missed: missed, listKey: listKey, listName: listName, deckHash: deckHash,
+        servedItems: servedItems, aiFeedback: aiFeedback,
+        currentAnswered: currentAnswered, lastResult: lastResult
       }));
-
     } catch (err) {}
   }
 
@@ -95,6 +133,14 @@
     if (typeof s === 'string') { try { s = JSON.parse(s); } catch (err2) { s = null; } }
     if (!s || (!s.active && !s.complete)) return;
 
+    // Validate session against active deck key and row content hash
+    var st = window.getState();
+    var currentHash = computeRowsHash(st.rows || []);
+    if (s.version !== 2 || !s.listKey || s.listKey !== st.activeList || s.deckHash !== currentHash) {
+      clearExam();
+      return;
+    }
+
     deck = s.deck || [];
     currentItem = s.currentItem || null;
     mode = s.mode || mode;
@@ -106,9 +152,13 @@
     correct = s.correct || 0;
     answered = s.answered || 0;
     missed = s.missed || [];
-    listName = s.listName || null;
+    listKey = s.listKey;
+    listName = resolveListTitle(listKey);
+    deckHash = s.deckHash;
     servedItems = s.servedItems || {};
     aiFeedback = s.aiFeedback || null;
+    currentAnswered = !!s.currentAnswered;
+    lastResult = s.lastResult || null;
     active = !!s.active;
     examComplete = !!s.complete;
 
@@ -116,6 +166,7 @@
     window.setState({ examMode: mode, examReverse: reverse });
 
     enterExamUI();
+    refreshPicker();
     renderExamShell();
     if (examComplete) {
       renderCompleteCard();
@@ -134,13 +185,17 @@
     deck = buildItems(rows, reverse);
 
     if (deck.length === 0) {
-      alert('No testable rows. Fill both columns first.');
+      var msg = t('errNoTestableRows', 'No testable rows. Fill both columns first.');
+      if (typeof window.showAlert === 'function') window.showAlert('', msg);
+      else alert(msg);
       return;
     }
 
     deck = shuffle(deck);
 
-    listName = window.getDisplayName ? window.getDisplayName(state.activeList, 'lists') : (state.activeList || 'Untitled');
+    listKey = state.activeList || null;
+    listName = resolveListTitle(listKey);
+    deckHash = computeRowsHash(rows);
     totalCount = deck.length;
     skipped = [];
     counter = 0;
@@ -150,11 +205,13 @@
     modesUsed = [mode];
     servedItems = {};
     aiFeedback = null;
+    currentAnswered = false;
+    lastResult = null;
     active = true;
     examComplete = false;
 
     enterExamUI();
-    window.setState({ viewMode: 'lists' }); // ensure we stay in lists view
+    window.setState({ viewMode: 'lists' });
     refreshPicker();
     renderExamShell();
 
@@ -191,10 +248,15 @@
     validAnswers(item).forEach(function (x) { valid[norm(x)] = true; });
 
     if (!reverse && typeof window.qbankWrongFor === 'function') {
-      var curated = window.qbankWrongFor(item.prompt);
+      var curated = window.qbankWrongFor(item.prompt, validAnswers(item));
       if (curated) {
-        curated = curated.filter(function (x) { return !valid[norm(x)]; });
-        if (curated.length) return curated;
+        curated.forEach(function (x) {
+          var k = norm(x);
+          if (!k || valid[k] || seen[k]) return;
+          seen[k] = true;
+          pool.push(String(x).trim());
+        });
+        if (pool.length) return pool;
       }
     }
 
@@ -203,7 +265,7 @@
       if (!a || !b) return;
       var ans = reverse ? a : b;
       var k = norm(ans);
-      if (valid[k] || seen[k]) return;
+      if (!k || valid[k] || seen[k]) return;
       seen[k] = true;
       pool.push(ans);
     });
@@ -245,6 +307,12 @@
 
   function exitExam() {
     active = false;
+    examComplete = false;
+    currentAnswered = false;
+    lastResult = null;
+    listKey = null;
+    listName = null;
+    deckHash = '';
     clearExam();
 
     if (gridContainer) gridContainer.classList.remove('exam-hidden');
@@ -274,6 +342,8 @@
     }
     currentItem = deck.pop();
     counter++;
+    currentAnswered = false;
+    lastResult = null;
     renderQuestion();
     updateCounter();
   }
@@ -281,10 +351,10 @@
   function updateCounter() {
     if (!counterStrip) return;
     counterStrip.textContent =
-      t('examQuestionLabel') + ' ' + counter + ' · ' +
-      correct + ' ' + t('examTallyCorrect') + ' / ' +
-      answered + ' ' + t('examTallyAnswered') + ' · ' + t('examTotal') + ': ' + (totalCount || 0) +
-      (skipped.length ? ' · ' + t('resultSkipped') + ': ' + skipped.length : '');
+      t('examQuestionLabel', 'Question') + ' ' + counter + ' · ' +
+      correct + ' ' + t('examTallyCorrect', 'correct') + ' / ' +
+      answered + ' ' + t('examTallyAnswered', 'answered') + ' · ' + t('examTotal', 'Total questions') + ': ' + (totalCount || 0) +
+      (skipped.length ? ' · ' + t('resultSkipped', 'Skipped') + ': ' + skipped.length : '');
   }
 
   // ─── Render shell ────────────────────────────────────────────────────────
@@ -312,19 +382,27 @@
     }
     wrap.replaceChildren();
 
-    wrap.appendChild(buildModeRow());
+    var wrongPool = wrongPoolFor(currentItem);
+    var canChoice = wrongPool.length >= 3;
+    // Per-question effective mode: fall back to True/False only for this
+    // question when the option pool is too small; the user's chosen mode
+    // (and state.examMode) stays untouched.
+    var effMode = (mode === 'choice' && !canChoice) ? 'tf' : mode;
+    if (modesUsed.indexOf(effMode) === -1) modesUsed.push(effMode);
+
+    wrap.appendChild(buildModeRow(canChoice, effMode));
     wrap.appendChild(buildDirectionBtn());
 
     var prompt = document.createElement('div');
     prompt.className = 'prompt-line';
     var promptLabel = document.createElement('strong');
-    promptLabel.textContent = t('examPrompt') + ': ';
+    promptLabel.textContent = t('examPrompt', 'Exam Prompt') + ': ';
     prompt.appendChild(promptLabel);
     prompt.appendChild(document.createTextNode(currentItem.prompt));
     wrap.appendChild(prompt);
 
     var body = document.createElement('div');
-    body.className = 'exam-body mode-' + mode;
+    body.className = 'exam-body mode-' + effMode;
     wrap.appendChild(body);
 
     var feedback = document.createElement('div');
@@ -337,41 +415,42 @@
     var nextBtn = document.createElement('button');
     nextBtn.className = 'answer-btn primary';
     nextBtn.id = 'exam-next-btn';
-    nextBtn.textContent = t('examNext') + ' →';
+    nextBtn.textContent = t('examNext', 'Next') + ' →';
     nextBtn.disabled = true;
     nextBtn.addEventListener('click', function () { nextQuestion(); });
 
     var skipBtn = document.createElement('button');
     skipBtn.className = 'answer-btn';
     skipBtn.id = 'exam-skip-btn';
-    skipBtn.textContent = t('examSkip');
+    skipBtn.textContent = t('examSkip', 'Skip');
     skipBtn.addEventListener('click', skipCurrent);
 
     nextRow.appendChild(skipBtn);
     nextRow.appendChild(nextBtn);
     wrap.appendChild(nextRow);
 
-    if (mode === 'tf') buildTF(body, feedback, nextBtn);
+    if (effMode === 'tf') buildTF(body, feedback, nextBtn);
     else buildChoice(body, feedback, nextBtn);
 
     saveExam();
   }
 
-  function buildModeRow() {
+  function buildModeRow(canChoice, effMode) {
     var row = document.createElement('div');
     row.className = 'mode-row';
 
     var modes = [
-      { id: 'choice', labelKey: 'examMultiChoice' },
-      { id: 'tf',     labelKey: 'examTF' }
+      { id: 'choice', labelKey: 'examMultiChoice', disabled: !canChoice },
+      { id: 'tf',     labelKey: 'examTF',          disabled: false }
     ];
 
     modes.forEach(function (m) {
       var b = document.createElement('button');
-      b.className = 'mode-btn' + (m.id === mode ? ' active' : '');
+      b.className = 'mode-btn' + (m.id === effMode ? ' active' : '');
       b.textContent = t(m.labelKey);
+      if (m.disabled) b.disabled = true;
       b.addEventListener('click', function () {
-        if (mode === m.id) return;
+        if (m.disabled || mode === m.id || currentAnswered) return;
         mode = m.id;
         window.setState({ examMode: mode });
         if (modesUsed.indexOf(mode) === -1) modesUsed.push(mode);
@@ -388,6 +467,7 @@
     btn.className = 'dir-btn';
     btn.textContent = reverse ? 'B → A' : 'A → B';
     btn.addEventListener('click', function () {
+      if (currentAnswered) return;
       reverse = !reverse;
       window.setState({ examReverse: reverse });
       var nb = document.getElementById('exam-next-btn');
@@ -427,14 +507,28 @@
     var valid = validAnswers(currentItem);
     var correctText = valid[Math.floor(Math.random() * valid.length)];
     var wrongPool = shuffle(wrongPoolFor(currentItem)).slice(0, 3);
-    var options = shuffle([correctText].concat(wrongPool));
+
+    // Deduplicate final options by normalized text
+    var seenOpt = {};
+    var uniqueOpts = [];
+    [correctText].concat(wrongPool).forEach(function (opt) {
+      var k = norm(opt);
+      if (!k || seenOpt[k]) return;
+      seenOpt[k] = true;
+      uniqueOpts.push(opt);
+    });
+
+    var options = shuffle(uniqueOpts);
 
     options.forEach(function (opt) {
       var btn = document.createElement('button');
       btn.className = 'answer-btn';
       btn.textContent = opt;
       btn.addEventListener('click', function () {
+        if (currentAnswered) return;
         var isRight = opt === correctText;
+        currentAnswered = true;
+        lastResult = { picked: opt, isRight: isRight, expected: currentItem.answer };
         body.querySelectorAll('.answer-btn').forEach(function (b) {
           b.disabled = true;
           if (b.textContent === correctText) b.classList.add('correct');
@@ -450,19 +544,34 @@
         markServed(currentItem);
         showFeedback(feedback, isRight, currentItem.answer);
         enableNext(nextBtn);
+        saveExam();
       });
       body.appendChild(btn);
     });
+
+    // Restore answered state on re-render (language switch / reload)
+    if (currentAnswered && lastResult) {
+      body.querySelectorAll('.answer-btn').forEach(function (b) {
+        b.disabled = true;
+        if (b.textContent === correctText) b.classList.add('correct');
+        if (!lastResult.isRight && b.textContent === lastResult.picked) b.classList.add('wrong');
+      });
+      showFeedback(feedback, lastResult.isRight, lastResult.expected);
+      enableNext(nextBtn);
+    }
   }
 
   function buildTF(body, feedback, nextBtn) {
     var valid = validAnswers(currentItem);
     var wrongPool = wrongPoolFor(currentItem);
 
-    var isTrue = wrongPool.length === 0 || Math.random() < 0.5;
-    var shown = isTrue
-      ? valid[Math.floor(Math.random() * valid.length)]
-      : wrongPool[Math.floor(Math.random() * wrongPool.length)];
+    var restoring = currentAnswered && lastResult && typeof lastResult.isTrue === 'boolean';
+    var isTrue = restoring ? lastResult.isTrue
+      : (wrongPool.length === 0 || Math.random() < 0.5);
+    var shown = restoring ? lastResult.shown
+      : (isTrue
+        ? valid[Math.floor(Math.random() * valid.length)]
+        : wrongPool[Math.floor(Math.random() * wrongPool.length)]);
 
     var statement = document.createElement('div');
     statement.className = 'tf-statement';
@@ -477,7 +586,10 @@
       btn.className = 'answer-btn';
       btn.textContent = t(entry.labelKey);
       btn.addEventListener('click', function () {
+        if (currentAnswered) return;
         var isCorrect = entry.val === isTrue;
+        currentAnswered = true;
+        lastResult = { picked: entry.val, isRight: isCorrect, isTrue: isTrue, shown: shown };
         body.querySelectorAll('.answer-btn').forEach(function (b) {
           b.disabled = true;
           var correctBtn = (b.textContent === t('examTrue')) === isTrue;
@@ -494,56 +606,29 @@
         markServed(currentItem);
         showFeedback(feedback, isCorrect, isTrue ? t('examTrue') : t('examFalse'));
         enableNext(nextBtn);
+        saveExam();
       });
       body.appendChild(btn);
     });
-  }
 
-  function buildType(body, feedback, nextBtn) {
-    var input = document.createElement('input');
-    input.type = 'text';
-    input.className = 'answer-input';
-    input.placeholder = t('examYourAnswer');
-    input.autocomplete = 'off';
-
-    var submit = document.createElement('button');
-    submit.className = 'answer-btn primary';
-    submit.textContent = t('examCheck');
-    submit.addEventListener('click', function () {
-      var given = input.value.trim().toLowerCase();
-      var isCorrect = validAnswers(currentItem).some(function (v) { return norm(v) === given; });
-
-      input.disabled = true;
-      submit.disabled = true;
-
-      if (!isCorrect) {
-        recordMiss(input.value.trim());
-        submit.classList.add('wrong');
-      } else {
-
-        correct++;
-      }
-      answered++;
-      updateCounter();
-      markServed(currentItem);
-      showFeedback(feedback, isCorrect, currentItem.answer);
+    // Restore answered state on re-render (language switch / reload)
+    if (restoring) {
+      body.querySelectorAll('.answer-btn').forEach(function (b) {
+        b.disabled = true;
+        var correctBtn = (b.textContent === t('examTrue')) === isTrue;
+        if (correctBtn) b.classList.add('correct');
+        if (!lastResult.isRight && !correctBtn) b.classList.add('wrong');
+      });
+      showFeedback(feedback, lastResult.isRight, isTrue ? t('examTrue') : t('examFalse'));
       enableNext(nextBtn);
-    });
-
-    input.addEventListener('keydown', function (e) {
-      if (e.key === 'Enter') { e.preventDefault(); submit.click(); }
-    });
-
-    body.appendChild(input);
-    body.appendChild(submit);
-    input.focus();
+    }
   }
 
   function showFeedback(el, correct, expected) {
     el.replaceChildren();
     var span = document.createElement('span');
     span.className = correct ? 'ok' : 'bad';
-    span.textContent = correct ? t('examCorrect') : t('examIncorrect');
+    span.textContent = correct ? t('examCorrect', 'Correct!') : t('examIncorrect', 'Incorrect. Expected:');
     el.appendChild(span);
     if (!correct) {
       el.appendChild(document.createTextNode(' '));
@@ -569,19 +654,20 @@
 
     var total = answered + skipped.length;
     var recordId = String(Date.now());
+    var currentTitle = resolveListTitle(listKey);
 
     writeResultsToNote({
-      listName: listName,
+      listName: currentTitle,
       correct: correct,
       answered: answered,
       missed: missed.slice(),
       skipped: skipped.slice(),
       modes: modesUsed.slice()
-    }, false);
+    });
 
     if (window.cloudSync && window.cloudSync.isAuthenticated()) {
       window.cloudSync.saveTestResult({
-        test_title: listName,
+        test_title: currentTitle,
         test_mode: (modesUsed.length ? modesUsed : [mode]).join(','),
         correct_count: correct,
         total_questions: total,
@@ -603,12 +689,12 @@
     var isAuthed = !!(window.cloudSync && window.cloudSync.isAuthenticated());
 
     if (!isOnline || !isAuthed) {
-      renderAIStatus(box, 'Sign in & connect online for AI Quick Review.');
+      renderAIStatus(box, t('aiSignInPrompt', 'Sign in & connect online for AI Quick Review.'));
       return;
     }
     if (missed.length === 0 || total < 3) return;
 
-    renderAIStatus(box, 'Generating AI Quick Review...');
+    renderAIStatus(box, t('aiGenerating', 'Generating AI Quick Review...'));
 
     var cfg = window.__VAULT_SUPABASE_CONFIG__;
     if (!cfg || !cfg.url || !window.supabaseClient) {
@@ -624,7 +710,7 @@
       var token = sessRes && sessRes.data && sessRes.data.session && sessRes.data.session.access_token;
       if (!token) {
         clearTimeout(timer);
-        renderAIStatus(box, 'Sign in & connect online for AI Quick Review.');
+        renderAIStatus(box, t('aiSignInPrompt', 'Sign in & connect online for AI Quick Review.'));
         return;
       }
 
@@ -666,7 +752,8 @@
 
       aiFeedback = {
         id: recordId,
-        title: listName || 'Untitled',
+        title: resolveListTitle(listKey),
+        lang: window.getState().lang || 'en',
         date: formatDate(new Date()),
         tip: data.tip,
         explanations: Array.isArray(data.explanations) ? data.explanations : []
@@ -700,13 +787,13 @@
 
     var hdr = document.createElement('div');
     hdr.className = 'ai-review-header';
-    hdr.textContent = 'AI Quick Review';
+    hdr.textContent = t('aiReviewTitle', 'AI Quick Review');
     card.appendChild(hdr);
 
     var tip = document.createElement('div');
     tip.className = 'ai-tip-banner';
     var strong = document.createElement('strong');
-    strong.textContent = 'Study Tip: ';
+    strong.textContent = t('aiStudyTip', 'Study Tip') + ': ';
     tip.appendChild(strong);
     tip.appendChild(document.createTextNode(fb.tip));
     card.appendChild(tip);
@@ -743,12 +830,12 @@
     card.className = 'exam-complete-card';
 
     var title = document.createElement('h3');
-    title.textContent = t('examComplete');
+    title.textContent = t('examComplete', 'Test complete.');
     card.appendChild(title);
 
     var sub = document.createElement('p');
     sub.className = 'result-title';
-    sub.textContent = listName || '';
+    sub.textContent = resolveListTitle(listKey);
     card.appendChild(sub);
 
     var chips = document.createElement('div');
@@ -793,15 +880,15 @@
 
     var ringSub = document.createElement('p');
     ringSub.className = 'ring-sub';
-    ringSub.textContent = correct + ' / ' + total + ' ' + t('examTallyCorrect');
+    ringSub.textContent = correct + ' / ' + total + ' ' + t('examTallyCorrect', 'correct');
     card.appendChild(ringSub);
 
     var tiles = document.createElement('div');
     tiles.className = 'stat-tiles';
     [
-      { n: correct,    label: t('tileCorrect'),   cls: 'tile-good' },
-      { n: wrongCount, label: t('tileIncorrect'), cls: 'tile-bad' }
-    ].concat(skipped.length ? [{ n: skipped.length, label: t('resultSkipped'), cls: 'tile-skip' }] : [])
+      { n: correct,    label: t('tileCorrect', 'Correct'),     cls: 'tile-good' },
+      { n: wrongCount, label: t('tileIncorrect', 'Incorrect'), cls: 'tile-bad' }
+    ].concat(skipped.length ? [{ n: skipped.length, label: t('resultSkipped', 'Skipped'), cls: 'tile-skip' }] : [])
      .forEach(function (x) {
       var tile = document.createElement('div');
       tile.className = 'stat-tile ' + x.cls;
@@ -817,7 +904,7 @@
 
     if (missed.length > 0) {
       var h = document.createElement('h4');
-      h.textContent = t('examMissed');
+      h.textContent = t('examMissed', 'Missed items');
       card.appendChild(h);
 
       var ul = document.createElement('ul');
@@ -830,7 +917,7 @@
         if (m.skipped) {
           var badge = document.createElement('em');
           badge.className = 'skip-badge';
-          badge.textContent = t('resultSkipped');
+          badge.textContent = t('resultSkipped', 'Skipped');
           li.appendChild(badge);
         }
         ul.appendChild(li);
@@ -839,7 +926,7 @@
     } else if (total > 0) {
       var perfect = document.createElement('p');
       perfect.className = 'perfect-msg';
-      perfect.textContent = t('resultPerfect');
+      perfect.textContent = t('resultPerfect', 'Perfect score!');
       card.appendChild(perfect);
     }
 
@@ -852,7 +939,7 @@
       var isOnline = typeof navigator !== 'undefined' ? navigator.onLine : true;
       var isAuthed = !!(window.cloudSync && window.cloudSync.isAuthenticated());
       if (!isOnline || !isAuthed) {
-        renderAIStatus(aiBox, 'Sign in & connect online for AI Quick Review.');
+        renderAIStatus(aiBox, t('aiSignInPrompt', 'Sign in & connect online for AI Quick Review.'));
       }
     }
 
@@ -863,14 +950,14 @@
     if (missedN > 0) {
       var retry = document.createElement('button');
       retry.className = 'answer-btn primary';
-      retry.textContent = t('examTestMissedBtn') + ' (' + missedN + ')';
+      retry.textContent = t('examTestMissedBtn', 'Test Missed Questions') + ' (' + missedN + ')';
       retry.addEventListener('click', startMissedTest);
       actions.appendChild(retry);
     }
 
     var back = document.createElement('button');
     back.className = 'answer-btn' + (missedN > 0 ? '' : ' primary');
-    back.textContent = t('examBackToList');
+    back.textContent = t('examBackToList', 'Back');
     back.addEventListener('click', exitExam);
     actions.appendChild(back);
     card.appendChild(actions);
@@ -905,9 +992,9 @@
 
   // ─── Results note ────────────────────────────────────────────────────────
   function modeLabel(id) {
-    if (id === 'choice') return t('examMultiChoice');
-    if (id === 'tf') return t('examTF');
-    return t('examFillBlank');
+    if (id === 'choice') return t('examMultiChoice', 'Multi Choice');
+    if (id === 'tf') return t('examTF', 'T / F');
+    return t('examFillBlank', 'Fill-in-Blank');
   }
 
   function writeResultsToNote(result) {
@@ -920,14 +1007,14 @@
     var pct = total > 0 ? Math.round((result.correct / total) * 100) : 0;
     var modes = (result.modes && result.modes.length ? result.modes : [mode]).map(modeLabel).join(', ');
 
-    var body = t('resultDate') + ': ' + formatDate(new Date()) + '\n'
-             + t('resultTitle') + ': ' + result.listName + '\n'
-             + t('resultMode') + ': ' + modes + '\n'
-             + t('resultScore') + ': ' + result.correct + ' ' + t('examScoreOutOf') + ' '
-             + total + ' ' + t('examTallyCorrect') + ' (' + pct + '%)\n';
+    var body = t('resultDate', 'Test Date') + ': ' + formatDate(new Date()) + '\n'
+             + t('resultTitle', 'Test Title') + ': ' + result.listName + '\n'
+             + t('resultMode', 'Test Mode') + ': ' + modes + '\n'
+             + t('resultScore', 'Score') + ': ' + result.correct + ' ' + t('examScoreOutOf', 'out of') + ' '
+             + total + ' ' + t('examTallyCorrect', 'correct') + ' (' + pct + '%)\n';
 
     if (result.missed && result.missed.length > 0) {
-      body += t('resultIncorrect') + ':\n';
+      body += t('resultIncorrect', 'Incorrect Answers') + ':\n';
       result.missed.forEach(function (m) {
         body += '\t' + m.prompt + ' → ' + m.answer + '\n';
       });
@@ -1032,6 +1119,9 @@
   function refreshExamLanguage() {
     var wrap = getWrapper();
     if (!wrap) return;
+
+    listName = resolveListTitle(listKey);
+    refreshPicker();
 
     if (examComplete) {
       renderCompleteCard();

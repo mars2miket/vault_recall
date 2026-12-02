@@ -256,4 +256,19 @@ cloudPasswordPlaceholder: "Mot de passe",
 storageLocal: "Stockage : Local",
 storageCloud: "Stockage : Cloud",
 cloudSignInFailed: "Échec de la connexion.",
+
+  // AI Quick Review
+  aiReviewTitle: "Révision rapide par IA",
+  aiStudyTip: "Conseil d'étude",
+  aiSignInPrompt: "Connectez-vous en ligne pour obtenir la révision rapide par IA.",
+  aiGenerating: "Génération de la révision rapide par IA...",
+  errNoTestableRows: "Aucune ligne testable. Remplissez d'abord les deux colonnes.",
+  startTestDisabledHint: "Ajoutez au moins une paire complète (Col A et Col B) pour commencer un test.",
+  startTestChoiceHint: "Le choix multiple nécessite 4 réponses différentes — Vrai / Faux sera utilisé.",
+  aiLatestReviewTitle: "Dernière révision rapide par IA",
+  aiOriginalLanguage: "Affiché dans sa langue d'origine.",
+  qbankBack: "Retour",
+  qbankSearchFiles: "Rechercher...",
+  untitled: "Sans titre",
+
 };

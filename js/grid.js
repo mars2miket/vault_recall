@@ -11,6 +11,11 @@
 
   var container = null;
 
+  function t(key, fb) {
+    var v = (window.__i18n__ && window.__i18n__.t) ? window.__i18n__.t(key) : null;
+    return (v && v !== key) ? v : fb;
+  }
+
   function initGrid() {
     container = document.getElementById('spreadsheet-container');
     if (!container) return;
@@ -39,7 +44,11 @@
         syncStartTestButton();
       }
       if (state.colHidden !== prev.colHidden) applyMaskAll();
+      if (state.lang !== prev.lang) syncStartTestButton();
+      if (state.examReverse !== prev.examReverse) syncStartTestButton();
     });
+
+    window.addEventListener('language-changed', syncStartTestButton);
 
     window.__gridRerender__ = function () {
       externalRowChange = true;
@@ -296,14 +305,57 @@
     }
   }
 
+  function ensureStartTestHint(btn) {
+    var hint = document.getElementById('start-test-disabled-hint');
+    if (!hint && btn && btn.parentNode) {
+      hint = document.createElement('p');
+      hint.id = 'start-test-disabled-hint';
+      hint.className = 'start-test-hint';
+      hint.setAttribute('aria-live', 'polite');
+      btn.parentNode.insertBefore(hint, btn.nextSibling);
+    }
+    return hint;
+  }
+
   function syncStartTestButton() {
     var btn = document.getElementById('start-test-btn');
     if (!btn) return;
-    var rows = window.getState().rows || [];
-    var hasContent = rows.some(function (r) {
-      return (r.a && r.a.trim()) || (r.b && r.b.trim());
+    var state = window.getState();
+    var rows = state.rows || [];
+
+    // Count complete pairs and unique answers (answer column follows the
+    // current exam direction). Duplicates don't add quiz options.
+    var answerKey = state.examReverse ? 'a' : 'b';
+    var completePairs = 0;
+    var uniqueAnswers = {};
+    rows.forEach(function (r) {
+      var a = String((r && r.a) || '').trim();
+      var b = String((r && r.b) || '').trim();
+      if (!a || !b) return;
+      completePairs++;
+      uniqueAnswers[String(r[answerKey] || '').trim().toLowerCase()] = true;
     });
-    btn.disabled = !hasContent;
+    var uniqueCount = Object.keys(uniqueAnswers).length;
+    var hasCompletePair = completePairs > 0;
+
+    btn.disabled = !hasCompletePair;
+
+    var msg = '';
+    if (!hasCompletePair) {
+      msg = t('startTestDisabledHint', 'Add at least one complete pair (Col A and Col B) to start a test.');
+    } else if (uniqueCount < 4) {
+      msg = t('startTestChoiceHint', 'Multiple choice needs 4 different answers — True/False will be used.');
+    }
+    btn.title = hasCompletePair ? '' : msg;
+
+    var hint = ensureStartTestHint(btn);
+    if (hint) {
+      hint.textContent = msg;
+      hint.hidden = !msg;
+      hint.classList.toggle('is-soft', hasCompletePair && uniqueCount < 4);
+      if (msg) btn.setAttribute('aria-describedby', hint.id);
+      else btn.removeAttribute('aria-describedby');
+    }
   }
 
   // ─── Delete row ──────────────────────────────────────────────────────────

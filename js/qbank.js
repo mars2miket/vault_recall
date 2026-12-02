@@ -43,6 +43,24 @@
   }
 
   function clean(s) { return String(s || '').replace(/[\t\r\n]+/g, ' ').trim(); }
+  function norm(s) { return clean(s).toLowerCase(); }
+
+  function dedupeWrongs(rawList, correctAns) {
+    var seen = {};
+    (Array.isArray(correctAns) ? correctAns : [correctAns]).forEach(function (ans) {
+      var ansKey = norm(ans);
+      if (ansKey) seen[ansKey] = true;
+    });
+    var out = [];
+    (rawList || []).forEach(function (val) {
+      var c = clean(val);
+      var k = c.toLowerCase();
+      if (!k || seen[k]) return;
+      seen[k] = true;
+      out.push(c);
+    });
+    return out;
+  }
 
   function fileLabel(url) {
     return url.replace(/^.*\//, '').replace(/\.csv$/i, '').replace(/_/g, ' ').trim();
@@ -75,12 +93,16 @@
       var cat = clean(r[0]), q = clean(r[1]), a = clean(r[2]);
       if (i === 0 && cat.toLowerCase() === 'category') return;
       if (!cat || !q || !a) return;
-      var w = [r[3], r[4], r[5]].map(clean).filter(Boolean);
+      var w = dedupeWrongs([r[3], r[4], r[5]], a);
       (out[cat] = out[cat] || []).push({
-        q: q, a: a, w: w, id: hash(q.replace(/\s+/g, ' ').toLowerCase())
+        q: q, a: a, w: w, id: itemId(q, a)
       });
     });
     return out;
+  }
+
+  function itemId(q, a) {
+    return hash(norm(q) + '\t' + norm(a));
   }
 
   function getUsedSet() {
@@ -212,7 +234,7 @@
     var keep = listEl.scrollTop;
     var q = searchEl.value.trim().toLowerCase();
     var used = getUsedSet();
-    listEl.innerHTML = '';
+    listEl.replaceChildren();
 
     var files = Object.keys(data).sort(function (a, b) { return a.localeCompare(b); })
       .filter(function (n) { return !q || n.toLowerCase().indexOf(q) !== -1; });
@@ -240,7 +262,7 @@
     var keep = listEl.scrollTop;
     var q = searchEl.value.trim().toLowerCase();
     var used = getUsedSet();
-    listEl.innerHTML = '';
+    listEl.replaceChildren();
 
     var names = Object.keys(data[file]).sort(function (a, b) { return a.localeCompare(b); })
       .filter(function (n) { return !q || n.toLowerCase().indexOf(q) !== -1; });
@@ -336,7 +358,7 @@
     applyLabels();
     searchEl.value = '';
     countEl.value = String(DEFAULT_COUNT);
-    listEl.innerHTML = '';
+    listEl.replaceChildren();
     updateControls();
     statusEl.textContent = t('qbankLoading', 'Loading...');
 
@@ -404,8 +426,9 @@
   function doImport() {
     if (!selected || !data || !data[selected.file] || !data[selected.file][selected.category]) return;
     var category = selected.category;
+    var allCatItems = data[selected.file][category];
     var used = getUsedSet();
-    var pool = data[selected.file][category].filter(function (i) { return !used[i.id]; });
+    var pool = allCatItems.filter(function (i) { return !used[i.id]; });
     var n = parseInt(countEl.value, 10);
     if (!(n > 0)) n = DEFAULT_COUNT;
     n = Math.min(n, pool.length);
@@ -432,7 +455,27 @@
     picked.forEach(function (i) { used[i.id] = 1; });
 
     var wrong = window.storage.get(WRONG_KEY, {}) || {};
-    picked.forEach(function (i) { if (i.w && i.w.length) wrong[i.id] = i.w; });
+    var categoryAnswers = allCatItems.map(function (item) { return item.a; });
+
+    // All correct answers per prompt, so top-up never offers an alternate
+    // correct answer as a wrong option.
+    var answersByPrompt = {};
+    allCatItems.forEach(function (item) {
+      var k = norm(item.q);
+      (answersByPrompt[k] = answersByPrompt[k] || []).push(item.a);
+    });
+
+    picked.forEach(function (i) {
+      var excluded = answersByPrompt[norm(i.q)] || [i.a];
+      var w = dedupeWrongs(i.w, excluded);
+      if (w.length < 3 && categoryAnswers.length > 1) {
+        var extraPool = shuffle(categoryAnswers.slice());
+        for (var j = 0; j < extraPool.length && w.length < 3; j++) {
+          w = dedupeWrongs(w.concat([extraPool[j]]), excluded);
+        }
+      }
+      if (w.length) wrong[i.id] = w;
+    });
 
     window.storage.set(WRONG_KEY, wrong);
     saveUsedSet(used);
@@ -464,10 +507,20 @@
     });
   }
 
-  window.qbankWrongFor = function (prompt) {
+  window.qbankWrongFor = function (prompt, answers) {
     var map = window.storage.get(WRONG_KEY, {}) || {};
-    var w = map[hash(String(prompt || '').replace(/\s+/g, ' ').trim().toLowerCase())];
-    return (w && w.length) ? w : null;
+    var ansList = Array.isArray(answers) ? answers : (answers ? [answers] : []);
+    var found = [];
+    ansList.forEach(function (ans) {
+      var w = map[itemId(prompt, ans)];
+      if (w && w.length) found = found.concat(w);
+    });
+    if (!found.length) {
+      // Legacy entries keyed by prompt only (pre prompt+answer ids)
+      var legacy = map[hash(String(prompt || '').replace(/\s+/g, ' ').trim().toLowerCase())];
+      if (legacy && legacy.length) found = legacy;
+    }
+    return found.length ? dedupeWrongs(found, ansList) : null;
   };
 
   window.initQbank = initQbank;

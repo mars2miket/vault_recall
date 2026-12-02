@@ -259,4 +259,19 @@ cloudPasswordPlaceholder: "Mật khẩu",
 storageLocal: "Lưu trữ: Cục bộ",
 storageCloud: "Lưu trữ: Đám mây",
 cloudSignInFailed: "Đăng nhập thất bại.",
+
+  // AI Quick Review
+  aiReviewTitle: "Đánh giá nhanh bằng AI",
+  aiStudyTip: "Mẹo học tập",
+  aiSignInPrompt: "Đăng nhập và kết nối mạng để xem Đánh giá nhanh bằng AI.",
+  aiGenerating: "Đang tạo Đánh giá nhanh bằng AI...",
+  errNoTestableRows: "Không có hàng nào để kiểm tra. Hãy điền cả hai cột trước.",
+  startTestDisabledHint: "Thêm ít nhất một cặp đầy đủ (Cột A và Cột B) để bắt đầu kiểm tra.",
+  startTestChoiceHint: "Trắc nghiệm cần 4 đáp án khác nhau — hệ thống sẽ dùng Đúng / Sai.",
+  aiLatestReviewTitle: "Đánh giá nhanh bằng AI gần nhất",
+  aiOriginalLanguage: "Hiển thị bằng ngôn ngữ gốc.",
+  qbankBack: "Quay lại",
+  qbankSearchFiles: "Tìm kiếm...",
+  untitled: "Chưa đặt tên",
+
 };

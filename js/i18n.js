@@ -3,11 +3,11 @@
  * -----------------------------------------------------------------------------
  * Loads locale dictionaries from window.__LOCALES__ and applies them to the DOM.
  * Exposes:
- *   window.__i18n__.t(key)        → translate a single key
- *   window.__i18n__.apply(code)   → translate all [data-i18n] DOM nodes
- *   window.__i18n__.get()         → current language code
- *   window.__i18n__.set(code)     → change language + apply
- *   window.__i18n__.codes         → ['en', 'vi', 'fr']
+ *   window.__i18n__.t(key, fallback) → translate a single key (with fallback)
+ *   window.__i18n__.apply(code)      → translate all [data-i18n] DOM nodes
+ *   window.__i18n__.get()            → current language code
+ *   window.__i18n__.set(code)        → change language + apply
+ *   window.__i18n__.codes            → ['en', 'vi', 'fr']
  * -----------------------------------------------------------------------------
  */
 (function () {
@@ -24,13 +24,13 @@
     return (window.__LOCALES__ && window.__LOCALES__[fallback]) || {};
   }
 
-  function t(key) {
-    if (!key) return '';
+  function t(key, fallbackText) {
+    if (!key) return fallbackText !== undefined ? fallbackText : '';
     var d = dict();
     if (d[key] !== undefined) return d[key];
     var fb = dictFallback();
     if (fb[key] !== undefined) return fb[key];
-    return key; // last resort: return the key itself
+    return fallbackText !== undefined ? fallbackText : key;
   }
 
   function apply(code) {

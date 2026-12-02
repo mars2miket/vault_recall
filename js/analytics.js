@@ -1,196 +1,218 @@
 /**
  * analytics.js — classic script.
- * Parses notes['__TEST_RESULTS__'] to render the analytics dashboard.
+ * Parses __TEST_RESULTS__ from state.notes and renders the Analytics dashboard.
  */
 (function () {
   'use strict';
 
-  var container;
+  var RESULTS_KEY = '__TEST_RESULTS__';
 
-  function i18n(k, fb) {
-    var v = (window.__i18n__ && window.__i18n__.t) ? window.__i18n__.t(k) : null;
-    return (v && v !== k) ? v : (fb || k);
-  }
-
-  function getResultsText(notes) {
-    notes = notes || {};
-    return notes['__TEST_RESULTS__'] || notes['Test Results'] || '';
+  function t(key, fallback) {
+    var v = (window.__i18n__ && window.__i18n__.t) ? window.__i18n__.t(key) : null;
+    return (v && v !== key) ? v : fallback;
   }
 
   function initAnalytics() {
-    container = document.getElementById('analytics-workspace');
-    if (!container) {
-      container = document.createElement('div');
-      container.id = 'analytics-workspace';
-      var ws = document.querySelector('.input-workspace') || document.body;
-      ws.appendChild(container);
-    }
-
     window.subscribe(function (state, prev) {
       if (state.viewMode === 'analytics' &&
-         (state.viewMode !== prev.viewMode || state.notes !== prev.notes || state.lang !== prev.lang)) {
-        renderDashboard(getResultsText(state.notes));
+         (state.viewMode !== prev.viewMode ||
+          state.notes !== prev.notes)) {
+        renderAnalytics();
       }
     });
 
-    // Initial render if we booted into analytics
-    var bootState = window.getState();
-    if (bootState.viewMode === 'analytics') {
-      renderDashboard(getResultsText(bootState.notes));
-    }
+    window.addEventListener('language-changed', function () {
+      if (window.getState().viewMode === 'analytics') {
+        renderAnalytics();
+      }
+    });
   }
 
-  function renderDashboard(rawText) {
-    var data = parseResults(rawText);
+  function renderAnalytics() {
+    var container = document.getElementById('analytics-workspace');
+    if (!container) return;
+
+    var rawText = (window.getState().notes || {})[RESULTS_KEY] || '';
+    var stats = parseTestResults(rawText);
 
     container.replaceChildren();
 
-    if (data.totalSessions === 0) {
-      var empty = document.createElement('div');
-      empty.className = 'empty-state';
-      var p = document.createElement('p');
-      p.textContent = i18n('analyticsEmpty', 'No analytics test data found. Complete an exam to see dashboard!');
-      empty.appendChild(p);
+    var heading = document.createElement('h2');
+    heading.className = 'analytics-title';
+    heading.textContent = t('dashboard', 'Testing Analysis');
+    container.appendChild(heading);
+
+    if (stats.totalTests === 0) {
+      var empty = document.createElement('p');
+      empty.className = 'analytics-empty';
+      empty.textContent = t('analyticsEmpty', 'No analytics test data found. Complete an exam to see dashboard!');
       container.appendChild(empty);
+      renderAISection(container);
       return;
     }
 
-    var summaryGrid = document.createElement('div');
-    summaryGrid.className = 'analytics-summary-grid';
+    // ─── KPI Cards ─────────────────────────────────────────────────────────
+    var kpiRow = document.createElement('div');
+    kpiRow.className = 'analytics-kpi-grid';
 
-    var totalCard = document.createElement('div');
-    totalCard.className = 'stat-card';
-    var totalH = document.createElement('h3');
-    totalH.textContent = i18n('analyticsTotalTests', 'Total Tests');
-    totalCard.appendChild(totalH);
-    var totalP = document.createElement('p');
-    totalP.className = 'stat-number';
-    totalP.textContent = String(data.totalSessions);
-    totalCard.appendChild(totalP);
-    summaryGrid.appendChild(totalCard);
+    var kpiTests = document.createElement('div');
+    kpiTests.className = 'analytics-card';
+    var kpiTestsVal = document.createElement('span');
+    kpiTestsVal.className = 'analytics-val';
+    kpiTestsVal.textContent = stats.totalTests;
+    var kpiTestsLbl = document.createElement('span');
+    kpiTestsLbl.className = 'analytics-lbl';
+    kpiTestsLbl.textContent = t('analyticsTotalTests', 'Total Tests Taken');
+    kpiTests.appendChild(kpiTestsVal);
+    kpiTests.appendChild(kpiTestsLbl);
 
-    var avgAccuracy = data.totalQuestions > 0
-      ? Math.round((data.totalCorrect / data.totalQuestions) * 100)
-      : 0;
+    var kpiAcc = document.createElement('div');
+    kpiAcc.className = 'analytics-card';
+    var kpiAccVal = document.createElement('span');
+    kpiAccVal.className = 'analytics-val';
+    kpiAccVal.textContent = stats.avgAccuracy + '%';
+    var kpiAccLbl = document.createElement('span');
+    kpiAccLbl.className = 'analytics-lbl';
+    kpiAccLbl.textContent = t('analyticsAvgAccuracy', 'Average Accuracy');
+    kpiAcc.appendChild(kpiAccVal);
+    kpiAcc.appendChild(kpiAccLbl);
 
-    var accCard = document.createElement('div');
-    accCard.className = 'stat-card';
-    var accH = document.createElement('h3');
-    accH.textContent = i18n('analyticsAvgAccuracy', 'Average Accuracy');
-    accCard.appendChild(accH);
-    var accP = document.createElement('p');
-    accP.className = 'stat-number';
-    accP.textContent = avgAccuracy + '%';
-    accCard.appendChild(accP);
-    summaryGrid.appendChild(accCard);
+    kpiRow.appendChild(kpiTests);
+    kpiRow.appendChild(kpiAcc);
+    container.appendChild(kpiRow);
 
-    container.appendChild(summaryGrid);
+    // ─── Top Missed Items ──────────────────────────────────────────────────
+    var missedTitle = document.createElement('h3');
+    missedTitle.className = 'analytics-sub';
+    missedTitle.textContent = t('analyticsTopMissed', 'Top 5 Missed Items');
+    container.appendChild(missedTitle);
 
-    var missedCard = document.createElement('div');
-    missedCard.className = 'stat-card trouble-list-card';
-    var missedH = document.createElement('h3');
-    missedH.textContent = i18n('analyticsTopMissed', 'Top 5 Missed Items');
-    missedCard.appendChild(missedH);
-
-    if (data.missedTracker.length === 0) {
-      var successP = document.createElement('p');
-      successP.className = 'success-message';
-      successP.textContent = i18n('analyticsPerfect', 'Perfect score! No missed items tracked.');
-      missedCard.appendChild(successP);
+    if (stats.topMissed.length === 0) {
+      var perf = document.createElement('p');
+      perf.className = 'analytics-empty';
+      perf.textContent = t('analyticsPerfect', 'Perfect score! No missed items tracked.');
+      container.appendChild(perf);
     } else {
-      var ul = document.createElement('ul');
-      data.missedTracker.slice(0, 5).forEach(function (item) {
+      var list = document.createElement('ul');
+      list.className = 'analytics-missed-list';
+
+      stats.topMissed.forEach(function (item) {
         var li = document.createElement('li');
-        var wordSpan = document.createElement('span');
-        wordSpan.className = 'missed-word-text';
-        wordSpan.textContent = item.word;
-        li.appendChild(wordSpan);
-        li.appendChild(document.createTextNode(' '));
-        var countSpan = document.createElement('span');
-        countSpan.className = 'missed-count';
-        countSpan.textContent = '(' + item.count + 'x)';
-        li.appendChild(countSpan);
-        ul.appendChild(li);
+        li.className = 'analytics-missed-item';
+
+        var term = document.createElement('span');
+        term.className = 'analytics-term';
+        term.textContent = item.term;
+
+        var count = document.createElement('span');
+        count.className = 'analytics-badge';
+        count.textContent = item.count + '×';
+
+        li.appendChild(term);
+        li.appendChild(count);
+        list.appendChild(li);
       });
-      missedCard.appendChild(ul);
+
+      container.appendChild(list);
     }
 
-    container.appendChild(missedCard);
-
-    var cachedReviews = (window.storage && window.storage.get('aiFeedbackHistory', [])) || [];
-    if (Array.isArray(cachedReviews) && cachedReviews.length > 0) {
-      var latest = cachedReviews[0];
-      var aiCard = document.createElement('div');
-      aiCard.className = 'stat-card trouble-list-card';
-      aiCard.style.marginTop = '1rem';
-
-      var aiH = document.createElement('h3');
-      aiH.textContent = 'Latest AI Quick Review — ' + (latest.title || '');
-      aiCard.appendChild(aiH);
-
-      var tipDiv = document.createElement('div');
-      tipDiv.className = 'ai-tip-banner';
-      var tipStrong = document.createElement('strong');
-      tipStrong.textContent = 'Study Tip: ';
-      tipDiv.appendChild(tipStrong);
-      tipDiv.appendChild(document.createTextNode(latest.tip || ''));
-      aiCard.appendChild(tipDiv);
-
-      if (Array.isArray(latest.explanations) && latest.explanations.length > 0) {
-        var ol = document.createElement('ol');
-        ol.className = 'ai-explanations-list';
-        latest.explanations.forEach(function (item) {
-          var li = document.createElement('li');
-          var qB = document.createElement('strong');
-          qB.textContent = (item.q || '') + ': ';
-          li.appendChild(qB);
-          li.appendChild(document.createTextNode(item.note || ''));
-          ol.appendChild(li);
-        });
-        aiCard.appendChild(ol);
-      }
-
-      container.appendChild(aiCard);
-    }
+    renderAISection(container);
   }
 
-  function parseResults(text) {
-    if (!text) return { totalSessions: 0, totalCorrect: 0, totalQuestions: 0, missedTracker: [] };
+  function renderAISection(container) {
+    var aiHistory = window.storage.get('aiFeedbackHistory', []);
+    if (!Array.isArray(aiHistory) || aiHistory.length === 0) return;
 
-    var logs = text.split('---');
-    var totalSessions = 0, totalCorrect = 0, totalQuestions = 0;
-    var missedCounts = {};
+    // Prefer the newest review written in the current language; cached AI
+    // prose cannot be re-translated, so flag it when it differs.
+    var lang = window.getState().lang || 'en';
+    var latestAI = null;
+    for (var i = 0; i < aiHistory.length; i++) {
+      if (aiHistory[i] && aiHistory[i].lang === lang) { latestAI = aiHistory[i]; break; }
+    }
+    var langMismatch = false;
+    if (!latestAI) {
+      latestAI = aiHistory[0];
+      langMismatch = !!(latestAI && latestAI.lang && latestAI.lang !== lang);
+    }
+    if (!latestAI) return;
 
-    logs.forEach(function (log) {
-      var lines = log.split('\n')
-        .filter(function (l) { return l.trim(); });
-      if (!lines.length) return;
+    var aiSec = document.createElement('div');
+    aiSec.className = 'ai-review-card analytics-ai-card';
 
-      var m = null;
-      lines.forEach(function (l) {
-        if (l.indexOf('→') !== -1 || /^[ \t]/.test(l)) return;
-        var mm = l.match(/(\d+)\s+(?:out\s+of|trên|\/)\s+(\d+)/i);
-        if (mm) m = mm;
+    var aiHdr = document.createElement('h3');
+    aiHdr.className = 'ai-review-header';
+    aiHdr.textContent = t('aiLatestReviewTitle', 'Latest AI Quick Review') + ' — ' + (latestAI.title || '');
+    aiSec.appendChild(aiHdr);
+
+    if (langMismatch) {
+      var langNote = document.createElement('p');
+      langNote.className = 'ai-lang-note';
+      langNote.textContent = t('aiOriginalLanguage', 'Shown in its original language.');
+      aiSec.appendChild(langNote);
+    }
+
+    var aiTip = document.createElement('p');
+    aiTip.className = 'ai-tip-banner';
+    var tipStrong = document.createElement('strong');
+    tipStrong.textContent = t('aiStudyTip', 'Study Tip') + ': ';
+    aiTip.appendChild(tipStrong);
+    aiTip.appendChild(document.createTextNode(latestAI.tip || ''));
+    aiSec.appendChild(aiTip);
+
+    if (Array.isArray(latestAI.explanations) && latestAI.explanations.length > 0) {
+      var aiOl = document.createElement('ol');
+      aiOl.className = 'ai-explanations-list';
+      latestAI.explanations.forEach(function (item) {
+        var li = document.createElement('li');
+        var qStrong = document.createElement('strong');
+        qStrong.textContent = (item.q || '') + ': ';
+        li.appendChild(qStrong);
+        li.appendChild(document.createTextNode(item.note || ''));
+        aiOl.appendChild(li);
       });
-      if (!m) return;
+      aiSec.appendChild(aiOl);
+    }
 
-      totalSessions++;
-      totalCorrect   += parseInt(m[1], 10) || 0;
-      totalQuestions += parseInt(m[2], 10) || 0;
+    container.appendChild(aiSec);
+  }
 
-      lines.forEach(function (l) {
-        if (l.indexOf('→') !== -1) {
-          var key = l.split('→')[0].trim();
-          if (key) missedCounts[key] = (missedCounts[key] || 0) + 1;
+  function parseTestResults(text) {
+    var blocks = text.split('---').map(function (b) { return b.trim(); }).filter(Boolean);
+    var totalTests = 0;
+    var pctSum = 0;
+    var missCounts = {};
+
+    blocks.forEach(function (block) {
+      var pctMatch = block.match(/\((\d+)%\)/);
+      if (pctMatch) {
+        totalTests++;
+        pctSum += parseInt(pctMatch[1], 10);
+      }
+
+      var lines = block.split('\n');
+      lines.forEach(function (line) {
+        if (line.indexOf('\t') === 0 || line.indexOf('  ') === 0) {
+          var clean = line.trim();
+          if (clean.indexOf('→') !== -1) {
+            missCounts[clean] = (missCounts[clean] || 0) + 1;
+          }
         }
       });
     });
 
-    var missedTracker = Object.keys(missedCounts)
-      .map(function (k) { return { word: k, count: missedCounts[k] }; })
-      .sort(function (a, b) { return b.count - a.count; });
+    var avgAccuracy = totalTests > 0 ? Math.round(pctSum / totalTests) : 0;
 
-    return { totalSessions, totalCorrect, totalQuestions, missedTracker };
+    var topMissed = Object.keys(missCounts)
+      .map(function (term) { return { term: term, count: missCounts[term] }; })
+      .sort(function (a, b) { return b.count - a.count; })
+      .slice(0, 5);
+
+    return {
+      totalTests: totalTests,
+      avgAccuracy: avgAccuracy,
+      topMissed: topMissed
+    };
   }
 
   window.initAnalytics = initAnalytics;
