@@ -234,6 +234,11 @@
       return;
     }
 
+    // Determine delimiter from the file extension. CSV uses commas; everything
+    // else (.txt/.tsv/.md) is treated as tab-delimited, matching serializeGrid.
+    var ext = (file.name.match(/\.([^.]+)$/) || [])[1] || '';
+    var delim = /^csv$/i.test(ext) ? ',' : '\t';
+
     var reader = new FileReader();
     reader.onload = function (ev) {
       var raw = String(ev.target.result || '').replace(/\r\n/g, '\n');
@@ -245,7 +250,7 @@
       if (viewMode === 'notes') {
         importAsNote(baseName, raw);
       } else {
-        importAsList(baseName, raw);
+        importAsList(baseName, raw, delim);
       }
 
       importInput.value = '';
@@ -254,7 +259,7 @@
     reader.readAsText(file);
   }
 
-  function importAsList(baseName, raw) {
+  function importAsList(baseName, raw, delim) {
     var name = baseName;
     var n = 2;
     var state = window.getState();
@@ -269,7 +274,7 @@
     window.setState({
       lists: lists,
       activeList: name,
-      rows: parseList(lists[name])
+      rows: parseList(lists[name], delim)
     });
     if (typeof window.__gridRerender__ === 'function') window.__gridRerender__();
   }
@@ -301,10 +306,11 @@
     }).join('\n');
   }
 
-  function parseList(text) {
+  function parseList(text, delim) {
+    delim = delim || '\t';
     if (!text) return [{ a: '', b: '' }];
     var rows = text.replace(/\r\n/g, '\n').split('\n').map(function (line) {
-      var cols = line.split('\t');
+      var cols = line.split(delim);
       return { a: cols[0] || '', b: cols[1] || '' };
     });
     if (rows.length === 0) rows.push({ a: '', b: '' });
