@@ -490,7 +490,7 @@
 
   // ─── Test Results (Exam & Analytics) ─────────────────────────────────────
   async function saveTestResultCloud(payload) {
-    if (!client || !currentUser) return false;
+    if (!client || !currentUser) return null;
     try {
       var row = {
         user_id: currentUser.id,
@@ -505,11 +505,47 @@
       var res = await withTimeout(function () {
         return client.from('test_results').insert(row).select('*').single();
       }, 1);
-      if (res.data) cloudTestResults.unshift(res.data);
+      if (res.data) {
+        cloudTestResults.unshift(res.data);
+        hideSyncBanner();
+        return res.data.id;
+      }
+      hideSyncBanner();
+      return null;
+    } catch (err) {
+      handleQueryError(err, 'saving exam result');
+      return null;
+    }
+  }
+
+  async function updateTestResultAIFeedback(resultId, feedback, lang) {
+    if (!client || !currentUser || !resultId || !feedback) return false;
+    var cleanLang = (lang === 'vi' || lang === 'fr') ? lang : 'en';
+    try {
+      var res = await withTimeout(function () {
+        return client
+          .from('test_results')
+          .update({
+            ai_feedback: feedback,
+            ai_feedback_lang: cleanLang
+          })
+          .eq('id', resultId)
+          .eq('user_id', currentUser.id)
+          .select('*')
+          .single();
+      }, 1);
+      if (res.data) {
+        for (var i = 0; i < cloudTestResults.length; i++) {
+          if (cloudTestResults[i].id === resultId) {
+            cloudTestResults[i] = res.data;
+            break;
+          }
+        }
+      }
       hideSyncBanner();
       return true;
     } catch (err) {
-      handleQueryError(err, 'saving exam result');
+      handleQueryError(err, 'saving AI feedback');
       return false;
     }
   }
@@ -517,6 +553,7 @@
   function getTestResultsCloud() {
     return cloudTestResults.slice();
   }
+
 
   // ─── Flush on Tab Close / Sign-Out ───────────────────────────────────────
   async function flushPending() {
@@ -695,9 +732,11 @@
     signOut: signOut,
     flushPending: flushPending,
     saveTestResult: saveTestResultCloud,
+    updateTestResultAIFeedback: updateTestResultAIFeedback,
     getTestResults: getTestResultsCloud,
     updateStorageBadges: updateStorageBadges
   };
+
 
   window.initCloudSync = initCloudSync;
 })();

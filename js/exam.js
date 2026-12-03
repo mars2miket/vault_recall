@@ -665,8 +665,9 @@
       modes: modesUsed.slice()
     });
 
+    var resultIdPromise = null;
     if (window.cloudSync && window.cloudSync.isAuthenticated()) {
-      window.cloudSync.saveTestResult({
+      resultIdPromise = window.cloudSync.saveTestResult({
         test_title: currentTitle,
         test_mode: (modesUsed.length ? modesUsed : [mode]).join(','),
         correct_count: correct,
@@ -678,10 +679,11 @@
 
     renderCompleteCard();
     saveExam();
-    requestAIFeedback(recordId, total);
+    requestAIFeedback(recordId, total, resultIdPromise);
   }
 
-  async function requestAIFeedback(recordId, total) {
+
+  async function requestAIFeedback(recordId, total, resultIdPromise) {
     var box = document.getElementById('ai-feedback-container');
     if (!box) return;
 
@@ -763,6 +765,17 @@
       if (!Array.isArray(history)) history = [];
       history.unshift(aiFeedback);
       window.storage.set('aiFeedbackHistory', history.slice(0, 30));
+
+      if (resultIdPromise && window.cloudSync && typeof window.cloudSync.updateTestResultAIFeedback === 'function') {
+        resultIdPromise.then(function (dbResultId) {
+          if (dbResultId) {
+            window.cloudSync.updateTestResultAIFeedback(dbResultId, {
+              tip: aiFeedback.tip,
+              explanations: aiFeedback.explanations
+            }, aiFeedback.lang);
+          }
+        });
+      }
 
       renderAICard(box, aiFeedback);
       saveExam();
