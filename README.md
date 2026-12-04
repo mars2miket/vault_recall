@@ -71,13 +71,13 @@ Vault Recall maintains quality and stability through automated end-to-end (E2E) 
 
 ### 5.1 Automated E2E Testing Pipeline
 * **Playwright E2E Regression Suite (`tests/`):** Automated headless browser tests covering offline quiz execution, `localStorage` state persistence, quiz session invalidation, duplicate-option prevention, multi-language switching, input guardrails, mocked Edge Function JSON contracts, and HTTP `429` rate-limit resilience.
-* **GitHub Actions CI/CD (`.github/workflows/ci.yml`):** Automated pipeline triggered on every push and pull request to `main`. It spins up a local web server, executes the Playwright test suite across desktop and mobile viewports, and blocks regressions before deployment to GitHub Pages.
+* **GitHub Actions CI/CD (`.github/workflows/ci.yml`):** Automated pipeline triggered on every push and pull request to main. It spins up a local web server and runs the Playwright suite in desktop Chrome (a mobile Safari project is defined in the config); results are visible on the Actions tab.
 
 ### 5.2 Key UAT Issues Diagnosed & Resolved
 * **Quiz Session Integrity (`exam.js`):** Tied persisted quiz sessions (`version: 2`) to both the active deck key and a row content hash to automatically invalidate stale quizzes on deck switches or edits while preserving valid sessions across async cloud hydration.
 * **Adaptive Mode Guardrails & Option Deduplication (`exam.js`, `grid.js`, `qbank.js`):** Deduplicated Question Bank distractors at import time, padded partial distractor sets from category answers, added live readiness hints under **Start Test**, and automatically fell back to True/False per question when fewer than 4 unique answers exist.
 * **Fallback Localization & Mid-Quiz Language Stability (`i18n.js`, `exam.js`, `analytics.js`, `js/locales/*.js`):** Updated `t()` to honor fallback strings, localized AI Quick Review labels and hints across English, Vietnamese, and French, and prevented mid-question language switches from resetting or double-counting answered items.
-* **Mobile Text-to-Speech Interruption (`speech-engine.js`):** Solved mobile browser speech engine pauses during tab switching by implementing speech sentence chunking and heartbeat checks.
+* **Mobile Text-to-Speech Interruption (`speech-engine.js`):** known limitation: Speech playback can still pause or stutter on mobile when switching tabs or locking the screen, because mobile browsers throttle background audio. Sentence chunking and heartbeat checks are in place, but they do not fully overcome these browser/OS limits; a complete fix is still being explored.
 * **Responsive Mobile Navigation (`speech-popups.js`, `nav.js`):** Designed dynamic drawer and popup menus to optimize navigation on small viewports.
 * **Duplicate Word Validation (`duplicates.js`):** Added yellow visual highlighting for duplicate deck entries to prevent scoring anomalies.
 * **Sync Reload Isolation (`cloud-sync.js`, `main.js`):** Prevented stale local data flashing on reload by adding synchronous startup initialization prior to cloud hydration.
