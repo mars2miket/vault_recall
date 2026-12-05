@@ -7,7 +7,7 @@
   'use strict';
 
   var CSV_URLS = ['banks/Business_Disciplines.csv', 'banks/AI.csv', 'banks/Electric_Utility.csv',
-    'banks/Cybersecurity.csv', 'banks/Prosci.csv', 'banks/PMP_2021.csv'
+    'banks/Cybersecurity.csv', 'banks/Prosci.csv', 'banks/PMP_2021.csv', 'banks/API_Vocab.csv'
    ];
   var DEFAULT_COUNT = 25;
   var USED_KEY = 'qbankUsed';
