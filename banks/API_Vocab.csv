@@ -1,3 +1,47 @@
+API Vocab,Request Lifecycle,"The full path of an API call: client sends request → API gateway/auth checks → business logic → response. Understanding this flow ties together authentication, validation, rate limiting, and error handling.",
+API Vocab,Idempotency + Retry,"Idempotency means repeating the same request has the same effect as doing it once. It becomes critical when combined with retries after timeouts or network failures, so the client can safely resend without creating duplicates.",
+API Vocab,Idempotency-Key,"A client-generated unique key sent with a request (especially POST). The server uses it to recognize retries of the same operation. Works together with idempotency and timeout handling.",
+API Vocab,Authentication vs Authorization,"Authentication answers 'who are you?' (API key, OAuth token, mTLS). Authorization answers 'what are you allowed to do?' (scopes, RBAC). You need both; one without the other is incomplete security.",
+API Vocab,Bearer Token + TLS,"A bearer token proves access rights but can be used by anyone who holds it. That is why it must only travel over TLS — encryption protects the token in transit.",
+API Vocab,Rate Limiting + 429,"Rate limiting caps how many requests a caller can make. When exceeded, the API returns HTTP 429 Too Many Requests. Clients should slow down and respect any Retry-After header.",
+API Vocab,Webhook + Signature,"A webhook is an HTTP POST the server sends to a client-registered URL when an event happens. A webhook signature (usually HMAC) lets the receiver verify the payload is authentic and untampered.",
+API Vocab,Synchronous vs Asynchronous,"Synchronous: caller waits for the response. Asynchronous: caller gets an immediate acknowledgment and later receives the result via polling or webhook. Batch validation often uses the async pattern.",
+API Vocab,Status Code Families,"1xx = informational, 2xx = success, 3xx = redirect, 4xx = client error, 5xx = server error. Reading the family quickly tells you where the problem sits before looking at the specific code.",
+API Vocab,API Gateway,"The front door that receives all API traffic. It usually handles authentication, rate limiting, routing, and basic logging before the request reaches the actual service — centralizing cross-cutting concerns.",
+API Vocab,Correlation ID / Trace ID,"A correlation ID groups related requests across a business process. A trace ID follows one single request across services. Together they make distributed systems debuggable.",
+API Vocab,Schema + Validation,"A schema defines the expected structure and types of data. Validation checks incoming payloads against that schema. Failed validation should return a clear 400-level error with actionable details.",
+API Vocab,Versioning Strategies,"APIs change over time. Versioning (URL path, header, or query parameter) lets old and new clients coexist. Breaking changes require a new version plus migration guidance.",
+API Vocab,Least Privilege + Scope,"Least privilege means granting only the permissions needed. In OAuth/API keys this is often expressed as scopes — narrow tokens are safer than broad ones if leaked.",
+API Vocab,Error Contract,"A consistent, documented way of returning errors (status code + structured body with code, message, and details). Good error contracts turn failures into something clients can handle programmatically.",
+API Vocab,Circuit Breaker,"When a downstream service is failing, a circuit breaker temporarily stops sending it requests. This prevents cascading failures and gives the troubled service time to recover.",
+API Vocab,Sandbox vs Production,"A sandbox is an isolated test environment that mimics production behavior without affecting real data or money. Developers integrate and test here before going live.",
+API Vocab,Observability Trio,"Logs (what happened), metrics (how much / how fast), and traces (the path of a request). Together they let you understand system behavior instead of guessing.",
+API Vocab,mTLS,"Mutual TLS means both client and server present certificates and verify each other. Stronger than one-way TLS + API key for high-trust system-to-system calls.",
+API Vocab,Replay Protection,"Techniques (nonce, timestamp, idempotency key, signature) that prevent an attacker from capturing a valid request and sending it again later to repeat an action.",
+
+
+previous************
+API Vocab,Term,Definition
+API Vocab,Request Lifecycle,"The full path of an API call: client sends request → API gateway/auth checks → business logic → response. Understanding this flow ties together authentication, validation, rate limiting, and error handling."
+API Vocab,Idempotency + Retry,"Idempotency means repeating the same request has the same effect as doing it once. It becomes critical when combined with retries after timeouts or network failures, so the client can safely resend without creating duplicates."
+API Vocab,Idempotency-Key,"A client-generated unique key sent with a request (especially POST). The server uses it to recognize retries of the same operation. Works together with idempotency and timeout handling."
+API Vocab,Authentication vs Authorization,"Authentication answers 'who are you?' (API key, OAuth token, mTLS). Authorization answers 'what are you allowed to do?' (scopes, RBAC). You need both; one without the other is incomplete security."
+API Vocab,Bearer Token + TLS,"A bearer token proves access rights but can be used by anyone who holds it. That is why it must only travel over TLS — encryption protects the token in transit."
+API Vocab,Rate Limiting + 429,"Rate limiting caps how many requests a caller can make. When exceeded, the API returns HTTP 429 Too Many Requests. Clients should slow down and respect any Retry-After header."
+API Vocab,Webhook + Signature,"A webhook is an HTTP POST the server sends to a client-registered URL when an event happens. A webhook signature (usually HMAC) lets the receiver verify the payload is authentic and untampered."
+API Vocab,Synchronous vs Asynchronous,"Synchronous: caller waits for the response. Asynchronous: caller gets an immediate acknowledgment and later receives the result via polling or webhook. Batch validation often uses the async pattern."
+API Vocab,Status Code Families,"1xx = informational, 2xx = success, 3xx = redirect, 4xx = client error, 5xx = server error. Reading the family quickly tells you where the problem sits before looking at the specific code."
+API Vocab,API Gateway,"The front door that receives all API traffic. It usually handles authentication, rate limiting, routing, and basic logging before the request reaches the actual service — centralizing cross-cutting concerns."
+API Vocab,Correlation ID / Trace ID,"A correlation ID groups related requests across a business process. A trace ID follows one single request across services. Together they make distributed systems debuggable."
+API Vocab,Schema + Validation,"A schema defines the expected structure and types of data. Validation checks incoming payloads against that schema. Failed validation should return a clear 400-level error with actionable details."
+API Vocab,Versioning Strategies,"APIs change over time. Versioning (URL path, header, or query parameter) lets old and new clients coexist. Breaking changes require a new version plus migration guidance."
+API Vocab,Least Privilege + Scope,"Least privilege means granting only the permissions needed. In OAuth/API keys this is often expressed as scopes — narrow tokens are safer than broad ones if leaked."
+API Vocab,Error Contract,"A consistent, documented way of returning errors (status code + structured body with code, message, and details). Good error contracts turn failures into something clients can handle programmatically."
+API Vocab,Circuit Breaker,"When a downstream service is failing, a circuit breaker temporarily stops sending it requests. This prevents cascading failures and gives the troubled service time to recover."
+API Vocab,Sandbox vs Production,"A sandbox is an isolated test environment that mimics production behavior without affecting real data or money. Developers integrate and test here before going live."
+API Vocab,Observability Trio,"Logs (what happened), metrics (how much / how fast), and traces (the path of a request). Together they let you understand system behavior instead of guessing."
+API Vocab,mTLS,"Mutual TLS means both client and server present certificates and verify each other. Stronger than one-way TLS + API key for high-trust system-to-system calls."
+API Vocab,Replay Protection,"Techniques (nonce, timestamp, idempotency key, signature) that prevent an attacker from capturing a valid request and sending it again later to repeat an action."
 API Vocab,200 OK,Indicates that a request was successful.
 API Vocab,400 Bad Request,Indicates that the request contains invalid information.
 API Vocab,401 Unauthorized,"HTTP status meaning authentication is missing or invalid; the 'who are you?' question is unanswered, despite the name."
