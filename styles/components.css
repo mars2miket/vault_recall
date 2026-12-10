@@ -229,10 +229,7 @@ input:focus {
   box-shadow: 0 3px 10px var(--accent-glow);
 }
 .pb-btn.play-pause svg { width: 20px; height: 20px; fill: #fff; stroke: none; }
-.pb-btn.play-pause:hover {
-  background: linear-gradient(135deg, var(--accent-light), var(--accent-mid) 60%, var(--accent-deep));
-  transform: translateY(-1px);
-}
+.pb-btn.play-pause:hover { transform: translateY(-1px); }
 
 .pb-btn.play-pause .icon-pause { display: none; }
 .pb-btn.play-pause .icon-play  { display: block; }
@@ -376,7 +373,7 @@ input:focus {
   top: 0;
   z-index: 2;
   background-color: var(--bg-surface-2);
-  background-color: color-mix(in srgb, var(--bg-surface-2), #000 14%);
+  background-color: var(--bg-surface-2);
   color: var(--text-primary);
   font-weight: 700;
   text-align: center;
@@ -596,6 +593,14 @@ input:focus {
   line-height: 1.6;
   color: var(--text-muted);
   margin-bottom: 12px;
+}
+#privacy-workspace ul {
+  list-style-type: disc;
+  padding-left: 1.5rem;
+  margin-bottom: 1rem;
+}
+#privacy-workspace li {
+  margin-bottom: 0.5rem;
 }
 #privacy-workspace a {
   color: var(--focus-ring);
@@ -942,6 +947,9 @@ input:focus {
   padding: 20px;
 }
 .modal-overlay.visible { display: flex !important; animation: fade-in 0.15s ease; }
+/* Account/profile modal opens from inside Settings, so it must stack above it */
+#role-modal { z-index: calc(var(--z-modal) + 10); }
+#cloud-login-modal { z-index: calc(var(--z-modal) + 20); }
 
 .modal-card {
   background: var(--bg-surface);
@@ -974,11 +982,12 @@ input:focus {
   border: 1px solid var(--control-border);
   background: var(--control-bg);
   color: var(--text-primary);
-  transition: background var(--dur-fast), border-color var(--dur-fast);
+  transition: background var(--dur-fast), border-color var(--dur-fast), color var(--dur-fast);
 }
 .modal-btn:hover {
   background: var(--bg-surface-2);
-  border-color: var(--text-muted);
+  border-color: #6366F1;
+  color: #6366F1;
 }
 .modal-btn.confirm {
   background: linear-gradient(135deg, var(--accent-light), var(--accent-mid) 60%, var(--accent-deep));
@@ -987,11 +996,16 @@ input:focus {
 }
 .modal-btn.confirm:hover {
   transform: translateY(-1px);
+  opacity: 0.8;
 }
 .modal-btn:disabled { opacity: 0.5; cursor: not-allowed; }
 .modal-input {
   border: 1px solid var(--border-color);
   margin: 4px 0 14px;
+}
+
+#confirm-modal {
+  z-index: calc(var(--z-modal) + 1);
 }
 
 /* Launcher + contact form */
@@ -1242,70 +1256,6 @@ input:focus {
 }
 
 /* ==========================================================================
-   ANALYTICS DASHBOARD
-   ========================================================================== */
-#analytics-workspace {
-  width: 100%;
-  margin-top: 1.5rem;
-  box-sizing: border-box;
-  overflow: auto;
-}
-
-.analytics-summary-grid {
-  display: flex;
-  gap: 1rem;
-  margin-bottom: 1rem;
-  flex-wrap: wrap;
-}
-
-.stat-card {
-  flex: 1;
-  min-width: 200px;
-  background-color: var(--bg-surface-2);
-  border: 1px solid var(--border-color);
-  border-radius: 8px;
-  padding: 1.25rem;
-  box-sizing: border-box;
-}
-.stat-card h3 {
-  margin: 0 0 0.5rem;
-  font-size: 0.9rem;
-  text-transform: uppercase;
-  letter-spacing: 0.05em;
-  opacity: 0.8;
-}
-.stat-number {
-  margin: 0;
-  font-size: 2.25rem;
-  font-weight: 700;
-  color: var(--accent-light);
-}
-
-.trouble-list-card { width: 100%; }
-.trouble-list-card ul {
-  list-style: none;
-  padding: 0;
-  margin: 0.5rem 0 0;
-}
-.trouble-list-card li {
-  display: flex;
-  justify-content: space-between;
-  padding: 0.75rem 0.5rem;
-  border-bottom: 1px solid var(--border-color);
-}
-.trouble-list-card li:last-child { border-bottom: none; }
-.missed-word-text { font-family: monospace; font-size: 0.95rem; }
-.missed-count { font-size: 0.85rem; color: var(--state-incorrect); font-weight: 600; }
-
-.empty-state,
-.success-message {
-  text-align: center;
-  padding: 2rem;
-  opacity: 0.7;
-  font-style: italic;
-}
-
-/* ==========================================================================
    ANIMATIONS
    ========================================================================== */
 @keyframes fade-up {
@@ -1366,29 +1316,23 @@ input:focus {
 
 /* Modal Role Buttons */
 .role-opt {
-  display: flex; align-items: center; gap: 12px; padding: 12px; 
-  border: 2px solid var(--border-color, #333); background: transparent; 
-  border-radius: 8px; cursor: pointer; color: var(--text-primary, #fff); 
-  width: 100%; font-size: 16px; transition: border-color 0.2s;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 12px;
+  border: 2px solid var(--border-color, #333);
+  background: transparent;
+  border-radius: 8px;
+  cursor: pointer;
+  color: var(--text-primary, #fff);
+  width: 100%;
+  font-size: 16px;
+  transition: border-color 0.2s;
 }
 
 .role-opt:hover, .role-opt.active {
   border-color: #6366F1;
   color: #6366F1;
-}
-
-.modal-btn:hover {
-  border-color: #6366F1;
-  color: #6366F1;
-}
-
-/* Optional: If you have a 'confirm' or primary button that should stay filled */
-.modal-btn.confirm:hover {
-  opacity: 0.8; /* or slightly darken the background */
-}
-
-#confirm-modal {
-  z-index: calc(var(--z-modal) + 1);
 }
 
 /* ==========================================================================
@@ -1544,17 +1488,23 @@ input:focus {
   margin-bottom: 0;
 }
 
-#privacy-workspace ul {
-  list-style-type: disc;
-  padding-left: 1.5rem;
-  margin-bottom: 1rem;
+.ai-lang-note {
+  font-size: 12px;
+  font-style: italic;
+  color: var(--text-muted);
+  margin: 0 0 8px;
 }
 
-#privacy-workspace li {
-  margin-bottom: 0.5rem;
+/* ==========================================================================
+   ANALYTICS DASHBOARD (analytics.js)
+   ========================================================================== */
+#analytics-workspace {
+  width: 100%;
+  margin-top: 1.5rem;
+  box-sizing: border-box;
+  overflow: auto;
 }
 
-/* Analytics.js generated classes */
 .analytics-title {
   margin: 0 0 1rem;
   font-size: 1.35rem;
@@ -1650,9 +1600,177 @@ input:focus {
   margin-top: 1.25rem;
 }
 
-.ai-lang-note {
-  font-size: 12px;
-  font-style: italic;
-  color: var(--text-muted);
-  margin: 0 0 8px;
+/* Privacy consent modal: full policy in a scrollable area */
+.consent-policy-scroll {
+  max-height: 45vh;
+  overflow-y: auto;
+  border: 1px solid var(--border-color);
+  border-radius: 8px;
+  padding: 12px 14px;
+  margin: 0 0 16px;
+  font-size: 13px;
+  line-height: 1.55;
+  text-align: left;
 }
+.consent-policy-scroll h1 { font-size: 16px; margin: 0 0 8px; }
+.consent-policy-scroll h2 { font-size: 14px; margin: 14px 0 6px; }
+
+/* Privacy consent modal only: wider card, smaller policy text */
+#privacy-consent-modal .modal-card {
+  max-width: 720px;
+  width: 92vw;
+}
+#privacy-consent-modal .consent-policy-scroll {
+  font-size: 12px;
+  line-height: 1.5;
+  max-height: 55vh;
+}
+#privacy-consent-modal .consent-policy-scroll h1 { font-size: 14px; }
+#privacy-consent-modal .consent-policy-scroll h2 { font-size: 12.5px; }
+
+/* Privacy consent modal: restore list bullets inside the cloned policy */
+#privacy-consent-modal .consent-policy-scroll ul {
+  list-style: disc;
+  padding-left: 18px;
+  margin: 6px 0 10px;
+}
+#privacy-consent-modal .consent-policy-scroll li { margin: 3px 0; }
+
+/* ==========================================================================
+   UI REFRESH — light default, sync pill, privacy agree CTA
+   ========================================================================== */
+.sync-pill {
+  display: none;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 12px;
+  border-radius: 999px;
+  border: 1px solid var(--sync-pill-border);
+  background: var(--sync-pill-bg);
+  color: var(--sync-pill-text);
+  font-size: 12px;
+  font-weight: 600;
+  white-space: nowrap;
+  cursor: pointer;
+  margin-right: 8px;
+}
+.sync-pill.show { display: inline-flex; }
+.sync-pill:hover { filter: brightness(0.97); }
+
+#spreadsheet-container.spreadsheet-grid {
+  border: 1px solid var(--border-color);
+  border-radius: 12px;
+  /* Grid rows scroll inside the container (desktop + mobile).
+     Was overflow:hidden with no flex sizing, so long decks could not scroll. */
+  flex: 1 1 0;
+  min-height: 0;
+  overflow-y: auto;
+  -webkit-overflow-scrolling: touch;
+  background: var(--bg-surface);
+  box-shadow: 0 1px 3px rgba(15, 23, 42, 0.06);
+}
+#spreadsheet-container .header-cell {
+  position: sticky;
+  top: 0;
+  z-index: 2;
+}
+
+/* Password visibility toggle (markup + style; wiring in main.js) */
+.password-field {
+  position: relative;
+  display: block;
+}
+.password-field .ctrl-input {
+  width: 100%;
+  padding-right: 44px;
+  box-sizing: border-box;
+}
+.password-eye-btn {
+  position: absolute;
+  top: 50%;
+  right: 6px;
+  transform: translateY(-50%);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 36px;
+  height: 36px;
+  border: none;
+  background: transparent;
+  color: var(--text-muted);
+  cursor: pointer;
+  border-radius: 8px;
+}
+.password-eye-btn:hover { color: var(--text-primary); }
+.password-eye-btn .icon-eye-off { display: none; }
+.password-eye-btn[aria-pressed="true"] .icon-eye { display: none; }
+.password-eye-btn[aria-pressed="true"] .icon-eye-off { display: inline; }
+
+/* Settings modal */
+.settings-list {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  margin: 20px 0;
+}
+.settings-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 10px 12px;
+  border: 1px solid var(--border-color);
+  border-radius: 10px;
+  background: var(--bg-surface-2);
+}
+.settings-row-label {
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--text-primary);
+}
+.cell { padding: 10px 12px; }
+.header-cell .header-label { font-size: 15px; font-weight: 600; }
+
+.start-test-btn {
+  background: var(--accent-mid);
+  border-radius: 10px;
+  padding: 10px 22px;
+  font-size: 15px;
+}
+.start-test-btn:hover:not(:disabled) { background: var(--accent-deep); }
+
+button:focus-visible,
+a:focus-visible,
+select:focus-visible,
+input:focus-visible {
+  outline: 2px solid var(--focus-ring);
+  outline-offset: 2px;
+}
+
+.privacy-consent-cta {
+  display: none;
+  align-items: center;
+  gap: 12px;
+  flex-wrap: wrap;
+  padding: 12px 16px;
+  margin-bottom: 16px;
+  border: 1px solid var(--sync-pill-border);
+  background: var(--sync-pill-bg);
+  border-radius: 10px;
+  color: var(--text-primary);
+  font-size: 14px;
+}
+.privacy-consent-cta.show { display: flex; }
+.privacy-agree-btn {
+  padding: 8px 18px;
+  border: none;
+  border-radius: 8px;
+  background: var(--accent-mid);
+  color: #fff;
+  font-weight: 700;
+  cursor: pointer;
+}
+.privacy-agree-btn:hover { background: var(--accent-deep); }
+.privacy-agree-btn:disabled { opacity: 0.6; cursor: wait; }
+
+.hint-card.force-show { display: block !important; }

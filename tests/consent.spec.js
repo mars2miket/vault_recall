@@ -1,0 +1,168 @@
+// @ts-check
+const { test, expect } = require('@playwright/test');
+
+// Privacy Policy Consent Gate tests.
+// Supabase is fully mocked: auth session is seeded in localStorage and all
+// REST calls are intercepted, so these run offline and in CI with no account.
+
+const TEST_USER = {
+  id: '00000000-0000-4000-8000-000000000001',
+  email: 'consent-test@example.com',
+  aud: 'authenticated',
+  role: 'authenticated',
+};
+
+async function seedSession(page) {
+  await page.addInitScript((user) => {
+    const session = {
+      access_token: 'test-access-token',
+      refresh_token: 'test-refresh-token',
+      token_type: 'bearer',
+      expires_in: 3600,
+      expires_at: Math.floor(Date.now() / 1000) + 3600,
+      user,
+    };
+    localStorage.setItem('vault-recall:supabase-auth', JSON.stringify(session));
+    localStorage.setItem('vault-recall:language', 'EN');
+  }, TEST_USER);
+}
+
+// consentRow: null (no consent), or { policy_version: '...' }
+async function mockSupabase(page, consentRow, calls) {
+  await page.route('**/auth/v1/**', async (route) => {
+    await route.fulfill({
+      status: 200,
+      contentType: 'application/json',
+      body: JSON.stringify(TEST_USER),
+    });
+  });
+
+  await page.route('**/rest/v1/user_consents*', async (route) => {
+    const req = route.request();
+    if (req.method() === 'GET') {
+      calls.consentGets++;
+      await route.fulfill({
+        status: 200,
+        contentType: 'application/json',
+        body: JSON.stringify(consentRow ? [consentRow] : []),
+      });
+    } else {
+      // POST/PATCH = consent upsert
+      calls.consentWrites.push(req.postData() || '');
+      await route.fulfill({
+        status: 201,
+        contentType: 'application/json',
+        body: '[]',
+      });
+    }
+  });
+
+  for (const table of ['decks', 'list_rows', 'notes', 'test_results']) {
+    await page.route(`**/rest/v1/${table}*`, async (route) => {
+      calls.cloudReads.push(table);
+      await route.fulfill({
+        status: 200,
+        contentType: 'application/json',
+        body: '[]',
+      });
+    });
+  }
+}
+
+async function boot(page) {
+  await page.goto('/');
+  // The consent modal may cover the welcome dialog; never block on closing it.
+  const consentVisible = await page.locator('#privacy-consent-modal.visible')
+    .isVisible().catch(() => false);
+  if (!consentVisible) {
+    const closeWelcome = page.locator('button:has-text("×")').first();
+    if (await closeWelcome.isVisible().catch(() => false)) {
+      await closeWelcome.click({ timeout: 2000 }).catch(() => {});
+    }
+  }
+}
+
+test.describe('Vault Recall — Privacy Consent Gate', () => {
+  test('signed-in user without consent sees modal and cloud sync stays blocked', async ({ page }) => {
+    const calls = { consentGets: 0, consentWrites: [], cloudReads: [] };
+    await seedSession(page);
+    await mockSupabase(page, null, calls);
+    await boot(page);
+
+    const modal = page.locator('#privacy-consent-modal');
+    await expect(modal).toHaveClass(/visible/);
+    // Full policy text is inside the modal, not just a link
+    await expect(page.locator('#privacy-consent-policy')).toContainText('Information We Collect');
+    await expect(page.locator('#privacy-consent-agree')).toBeVisible();
+
+    // Give hydration a chance to (incorrectly) run, then assert it did not
+    await page.waitForTimeout(1500);
+    expect(calls.cloudReads).toEqual([]);
+  });
+
+  test('agreeing records consent for the current version and unblocks sync', async ({ page }) => {
+    const calls = { consentGets: 0, consentWrites: [], cloudReads: [] };
+    await seedSession(page);
+    await mockSupabase(page, null, calls);
+    await boot(page);
+
+    await expect(page.locator('#privacy-consent-modal')).toHaveClass(/visible/);
+    await page.locator('#privacy-consent-agree').click();
+
+    await expect(page.locator('#privacy-consent-modal')).not.toHaveClass(/visible/);
+    expect(calls.consentWrites.length).toBeGreaterThan(0);
+    expect(calls.consentWrites.join(' ')).toContain('2026-12');
+
+    // Sync proceeds after consent (re-hydration is async; allow CI headroom)
+    await expect
+      .poll(() => calls.cloudReads.length, { timeout: 15000 })
+      .toBeGreaterThan(0);
+  });
+
+  test('user with current consent is not prompted', async ({ page }) => {
+    const calls = { consentGets: 0, consentWrites: [], cloudReads: [] };
+    await seedSession(page);
+    await mockSupabase(page, { policy_version: '2026-12' }, calls);
+    await boot(page);
+
+    await page.waitForTimeout(1500);
+    await expect(page.locator('#privacy-consent-modal')).not.toHaveClass(/visible/);
+    await expect.poll(() => calls.cloudReads.length).toBeGreaterThan(0);
+  });
+
+  test('stale policy version re-prompts', async ({ page }) => {
+    const calls = { consentGets: 0, consentWrites: [], cloudReads: [] };
+    await seedSession(page);
+    await mockSupabase(page, { policy_version: '2025-01' }, calls);
+    await boot(page);
+
+    await expect(page.locator('#privacy-consent-modal')).toHaveClass(/visible/);
+  });
+
+  test('Not Now snoozes for the session but keeps sync blocked', async ({ page }) => {
+    const calls = { consentGets: 0, consentWrites: [], cloudReads: [] };
+    await seedSession(page);
+    await mockSupabase(page, null, calls);
+    await boot(page);
+
+    await expect(page.locator('#privacy-consent-modal')).toHaveClass(/visible/);
+    await page.locator('#privacy-consent-later').click();
+    await expect(page.locator('#privacy-consent-modal')).not.toHaveClass(/visible/);
+
+    await page.reload();
+    await page.waitForTimeout(1500);
+    await expect(page.locator('#privacy-consent-modal')).not.toHaveClass(/visible/);
+    expect(calls.cloudReads).toEqual([]);
+    expect(calls.consentWrites).toEqual([]);
+  });
+
+  test('guest is never prompted', async ({ page }) => {
+    const calls = { consentGets: 0, consentWrites: [], cloudReads: [] };
+    await mockSupabase(page, null, calls);
+    await boot(page);
+
+    await page.waitForTimeout(1000);
+    await expect(page.locator('#privacy-consent-modal')).not.toHaveClass(/visible/);
+    await expect(page.locator('#start-test-btn')).toBeEnabled();
+  });
+});

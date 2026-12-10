@@ -1,14 +1,15 @@
 <!DOCTYPE html>
-<html lang="en" data-theme="dark">
+<html lang="en" data-theme="light">
 
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
   <title>Vault Recall</title>
-  <link rel="icon" type="image/x-icon" href="favicon.ico">
+  <link rel="icon" type="image/png" sizes="32x32" href="icons/favicon-32.png">
+  <link rel="icon" type="image/png" sizes="16x16" href="icons/favicon-16.png">
   <link rel="manifest" href="manifest.json">
-  <meta name="theme-color" content="#6366F1">
-  <link rel="apple-touch-icon" href="icons/icon-192.png">
+  <meta name="theme-color" content="#4f46c8">
+  <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
 
   <link rel="stylesheet" href="styles/tokens.css">
   <link rel="stylesheet" href="styles/reset.css">
@@ -27,8 +28,8 @@
           return raw === null ? fallback : JSON.parse(raw);
         } catch (e) { return fallback; }
       }
-      var theme = get('theme', 'dark');
-      if (['dark', 'light', 'cybersecurity'].indexOf(theme) === -1) theme = 'dark';
+      var theme = get('theme', 'light');
+      if (['dark', 'light', 'cybersecurity'].indexOf(theme) === -1) theme = 'light';
       var view = get('viewMode', 'lists');
       var lang = get('lang', 'en');
 
@@ -60,78 +61,22 @@
     <!-- ══════════════════ TOP BAR ══════════════════ -->
     <header class="top-sticky-bar">
       <div class="brand">
-        <button id="sidebar-toggle" class="icon-btn" type="button" data-i18n-title="menuTitle" aria-label="Toggle sidebar">
-          <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-            <line x1="3" y1="6" x2="21" y2="6"></line>
-            <line x1="3" y1="12" x2="21" y2="12"></line>
-            <line x1="3" y1="18" x2="21" y2="18"></line>
-          </svg>
-        </button>
 
+        <img class="brand-icon" src="icons/icon-192.png" alt="" width="28" height="28">
         <span class="brand-name">Vault Recall</span>
 
-        <button id="lang-toggle" class="icon-btn" type="button" aria-label="Toggle language" data-i18n-title="changeLanguage">
-          <span id="lang-toggle-label" class="lang-label">EN</span>
+        <button id="sync-pill" class="sync-pill" type="button" data-i18n="syncNotSynced" data-i18n-title="privacyConsentTitle">Not synced</button>
+
+        <button id="settings-toggle" class="icon-btn" type="button" aria-label="Settings">
+          <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>
         </button>
 
-        <button id="theme-toggle" class="icon-btn" type="button" aria-label="Toggle theme" data-i18n-title="theme">
-          <svg class="icon-moon" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-            <path d="M21 12.79A9 9 0 1 1 11.21 3a7 7 0 0 0 9.79 9.79Z" />
-          </svg>
-          <svg class="icon-sun" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round">
-            <circle cx="12" cy="12" r="4" />
-            <path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M4.93 19.07l1.41-1.41M17.66 6.34l1.41-1.41" />
-          </svg>
-          <svg class="icon-cyber" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-            <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z" />
-          </svg>
-        </button>
-
-<button id="account-toggle" class="icon-btn account-btn" type="button" aria-label="User profile">
-  <div class="account-pill">
-    <svg class="icon-user" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-      <path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2" />
-      <circle cx="12" cy="7" r="4" />
-    </svg>
-    <span id="account-role-label" style="display: none;"></span>
-  </div>
-</button>
       </div>
     </header>
 
     <!-- ══════════════════ LAYOUT ══════════════════ -->
     <div class="app-layout-container">
       <div class="sidebar-wrapper open" id="sidebar-wrapper">
-        <aside class="controls-sidebar">
-          
-          <div class="sidebar-scrollable-content">
-            <!-- Sidebar content goes here -->
-          </div>
-
-          <!-- ══════════════════ PLAYBACK BAR ══════════════════ -->
-          <div class="mobile-playback-bar">
-            <button id="m-rewind-btn" class="pb-btn" data-i18n-title="rewind" aria-label="Rewind">
-              <svg viewBox="0 0 24 24"><polygon points="11 6 11 18 3 12" /><polygon points="21 6 21 18 13 12" /><line x1="21" y1="6" x2="21" y2="18" /></svg>
-            </button>
-            <button id="m-stop-btn" class="pb-btn" data-i18n-title="stop" aria-label="Stop">
-              <svg viewBox="0 0 24 24"><rect x="6" y="6" width="12" height="12" rx="2" /></svg>
-            </button>
-            <button id="m-read-btn" class="pb-btn play-pause" data-i18n-title="read" aria-label="Read">
-              <svg class="icon-play" viewBox="0 0 24 24"><polygon points="8 5 19 12 8 19" /></svg>
-              <svg class="icon-pause" viewBox="0 0 24 24"><rect x="6" y="5" width="4" height="14" rx="1" /><rect x="14" y="5" width="4" height="14" rx="1" /></svg>
-            </button>
-            <button id="m-forward-btn" class="pb-btn" data-i18n-title="forward" aria-label="Forward">
-              <svg viewBox="0 0 24 24"><polygon points="3 6 3 18 11 12" /><polygon points="13 6 13 18 21 12" /><line x1="3" y1="6" x2="3" y2="18" /></svg>
-            </button>
-            <button id="m-loop-check" class="pb-btn loop-off" data-i18n-title="loop" aria-label="Loop">
-              <svg viewBox="0 0 24 24"><path d="M17 2l4 4-4 4" /><path d="M3 11v-1a4 4 0 0 1 4-4h14" /><path d="M7 22l-4-4 4-4" /><path d="M21 13v1a4 4 0 0 1-4 4H3" /></svg>
-            </button>
-            <button id="m-menu-btn" class="pb-btn" data-i18n-title="playBackMenu" aria-label="Menu">
-              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M3 6h18M3 12h18M3 18h18" /></svg>
-            </button>
-          </div>
-
-        </aside>
 
         <!-- ══════════════════ MAIN WORKSPACE ══════════════════ -->
         <main class="input-workspace">
@@ -143,8 +88,8 @@
             <p data-i18n="onboardingBody">Turn any two-column list into a memory test. Hide a column, quiz yourself, and track what you missed.</p>
             <ul class="hint-list">
               <li data-i18n="onboardingBullet0">First, add data to both columns.</li>
-              <li data-i18n="onboardingBullet1">Click <strong>Col A</strong> or <strong>Col B</strong> to mask a column and self-test.</li>
-              <li data-i18n="onboardingBullet2">To test your memory, click Start Test for a graded quiz with multiple-choice or T/F.</li>
+              <li data-i18n="onboardingBullet1">Click <strong>Term</strong> or <strong>Definition</strong> to mask a column and self-test.</li>
+              <li data-i18n="onboardingBullet2">To test your memory, click Start Quiz for a graded quiz with multiple-choice or T/F.</li>
               <li data-i18n="onboardingBullet3">Press ▶ to hear your content read aloud in Notes or Decks.</li>
               <li data-i18n="onboardingBullet4">Everything saves automatically to your browser.</li>
             </ul>
@@ -157,6 +102,7 @@
                 <button class="seg-btn active" data-mode="lists" type="button" data-i18n="decks">Decks</button>
                 <button class="seg-btn" data-mode="notes" type="button" data-i18n="notes">Notes</button>
                 <button id="qbank-open-btn" class="seg-btn" type="button" data-i18n="qbankBtn" data-i18n-title="questionBank">Q Bank</button>
+                <button class="seg-btn" data-mode="analytics" type="button" data-i18n="dashboard">Insights</button>
               </div>
             </div>
 
@@ -185,22 +131,21 @@
             <div id="spreadsheet-container" class="spreadsheet-grid">
               <div class="cell header-cell" data-col="A">
                 <div class="header-split-wrapper">
-                  <span class="header-label" data-col="A" data-i18n="hideColA">Hide Col A</span>
+                  <span class="header-label" data-col="A" data-i18n="hideColA">👁 Term</span>
                   <button class="header-sort-btn" data-i18n-title="sort" aria-label="Sort column A">⇅</button>
                 </div>
                 <div class="resizer"></div>
               </div>
               <div class="cell header-cell" data-col="B">
                 <div class="header-split-wrapper">
-                  <span class="header-label" data-col="B" data-i18n="hideColB">Hide Col B</span>
+                  <span class="header-label" data-col="B" data-i18n="hideColB">👁 Definition</span>
                   <button class="header-sort-btn" data-i18n-title="sort" aria-label="Sort column B">⇅</button>
                 </div>
               </div>
             </div>
 
             <div class="grid-footer">
-              <div class="grid-helper" data-i18n="startTestHelper">Ready to test?</div>
-              <button id="start-test-btn" class="start-test-btn" type="button" data-i18n="startTestBtn" disabled>Start Test</button>
+              <button id="start-test-btn" class="start-test-btn" type="button" data-i18n="startTestBtn" disabled>Start Quiz</button>
             </div>
           </div>
 
@@ -214,6 +159,10 @@
 <div id="privacy-workspace">
   <!-- Reused existing key: examBackBtn ("← Back" / "← Quay lại") -->
   <button id="privacy-back-btn" class="mgmt-btn" type="button" style="margin-bottom: 20px;" data-i18n="examBackBtn">← Back</button>
+  <div id="privacy-consent-cta" class="privacy-consent-cta">
+    <span data-i18n="privacyConsentCta">Cloud sync and AI feedback are off until you accept the current Privacy Policy.</span>
+    <button id="privacy-page-agree" class="privacy-agree-btn" type="button" data-i18n="privacyConsentAgree">I Agree</button>
+  </div>
   
   <!-- Reused existing key: privacyPolicy ("Privacy Policy" / "Chính sách bảo mật") -->
   <h1 data-i18n="privacyPolicy">Privacy Policy</h1>
@@ -299,6 +248,29 @@
       </div>
     </div>
 
+    <!-- ══════════════════ PLAYBACK BAR (full width) ══════════════════ -->
+          <div class="mobile-playback-bar">
+            <button id="m-rewind-btn" class="pb-btn" data-i18n-title="rewind" aria-label="Rewind">
+              <svg viewBox="0 0 24 24"><polygon points="11 6 11 18 3 12" /><polygon points="21 6 21 18 13 12" /><line x1="21" y1="6" x2="21" y2="18" /></svg>
+            </button>
+            <button id="m-stop-btn" class="pb-btn" data-i18n-title="stop" aria-label="Stop">
+              <svg viewBox="0 0 24 24"><rect x="6" y="6" width="12" height="12" rx="2" /></svg>
+            </button>
+            <button id="m-read-btn" class="pb-btn play-pause" data-i18n-title="read" aria-label="Read">
+              <svg class="icon-play" viewBox="0 0 24 24"><polygon points="8 5 19 12 8 19" /></svg>
+              <svg class="icon-pause" viewBox="0 0 24 24"><rect x="6" y="5" width="4" height="14" rx="1" /><rect x="14" y="5" width="4" height="14" rx="1" /></svg>
+            </button>
+            <button id="m-forward-btn" class="pb-btn" data-i18n-title="forward" aria-label="Forward">
+              <svg viewBox="0 0 24 24"><polygon points="3 6 3 18 11 12" /><polygon points="13 6 13 18 21 12" /><line x1="3" y1="6" x2="3" y2="18" /></svg>
+            </button>
+            <button id="m-loop-check" class="pb-btn loop-off" data-i18n-title="loop" aria-label="Loop">
+              <svg viewBox="0 0 24 24"><path d="M17 2l4 4-4 4" /><path d="M3 11v-1a4 4 0 0 1 4-4h14" /><path d="M7 22l-4-4 4-4" /><path d="M21 13v1a4 4 0 0 1-4 4H3" /></svg>
+            </button>
+            <button id="m-menu-btn" class="pb-btn" data-i18n-title="playBackMenu" aria-label="Menu">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M3 6h18M3 12h18M3 18h18" /></svg>
+            </button>
+          </div>
+
     <!-- ══════════════════ MOBILE POPUPS (children of body — no clipping) ══════════════════ -->
     <div class="mobile-popup" id="m-menu-popup" hidden>
       <button class="mobile-popup-item" id="m-voices-open-btn" data-i18n="voices">Voices</button>
@@ -320,10 +292,9 @@
       <div class="modal-card">
         <h3 class="modal-title" id="launcher-modal-title" data-i18n="menuTitle">Menu</h3>
         <div class="launcher-list">
-          <button class="launcher-item" id="launcher-dashboard" type="button" data-i18n="dashboard">Testing Analysis</button>
+          <button class="launcher-item" id="launcher-dashboard" type="button" data-i18n="dashboard">Insights</button>
           <button class="launcher-item" id="launcher-help" type="button" data-i18n="showHint">Show help</button>
           <button class="launcher-item" id="launcher-notes" type="button" data-i18n="notes">Notes</button>
-          <button class="launcher-item" id="launcher-sidebar" type="button" data-i18n="toggleSidebar">Open/Close</button>
         </div>
         <div class="modal-actions">
           <button class="modal-btn" id="launcher-close" type="button" data-i18n="cancel">Cancel</button>
@@ -401,15 +372,21 @@
         placeholder="you@example.com" />
 
       <label class="ctrl-label" for="cloud-password" data-i18n="cloudPasswordPlaceholder">Password</label>
-      <input
-        id="cloud-password"
-        class="ctrl-input"
-        type="password"
-        name="password"
-        autocomplete="current-password"
-        required
-        data-i18n-placeholder="cloudPasswordPlaceholder"
-        placeholder="••••••••" />
+      <div class="password-field">
+        <input
+          id="cloud-password"
+          class="ctrl-input"
+          type="password"
+          name="password"
+          autocomplete="current-password"
+          required
+          data-i18n-placeholder="cloudPasswordPlaceholder"
+          placeholder="••••••••" />
+        <button type="button" id="cloud-password-eye" class="password-eye-btn" aria-label="Show password" aria-pressed="false">
+          <svg class="icon-eye" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/><circle cx="12" cy="12" r="3"/></svg>
+          <svg class="icon-eye-off" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M17.94 17.94A10.07 10.07 0 0 1 12 20c-7 0-11-8-11-8a18.45 18.45 0 0 1 5.06-5.94M9.9 4.24A9.12 9.12 0 0 1 12 4c7 0 11 8 11 8a18.5 18.5 0 0 1-2.16 3.19M14.12 14.12A3 3 0 1 1 9.88 9.88"/><line x1="1" y1="1" x2="23" y2="23"/></svg>
+        </button>
+      </div>
 
       <!-- Turnstile box (empty until configured) -->
       <div id="cf-turnstile-box"></div>
@@ -423,6 +400,50 @@
     </form>
   </div>
 </div>
+
+
+    <!-- ══════════════════ SETTINGS MODAL ══════════════════ -->
+    <div class="modal-overlay" id="settings-modal" role="dialog" aria-modal="true" aria-labelledby="settings-modal-title" aria-hidden="true">
+      <div class="modal-card">
+        <h3 class="modal-title" id="settings-modal-title">Settings</h3>
+        <div class="settings-list">
+          <div class="settings-row"><span class="settings-row-label">Language</span><button id="lang-toggle" class="icon-btn" type="button" aria-label="Toggle language" data-i18n-title="changeLanguage">
+          <span id="lang-toggle-label" class="lang-label">EN</span>
+        </button></div>
+          <div class="settings-row"><span class="settings-row-label">Theme</span><button id="theme-toggle" class="icon-btn" type="button" aria-label="Toggle theme" data-i18n-title="theme">
+          <svg class="icon-moon" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M21 12.79A9 9 0 1 1 11.21 3a7 7 0 0 0 9.79 9.79Z" />
+          </svg>
+          <svg class="icon-sun" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round">
+            <circle cx="12" cy="12" r="4" />
+            <path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M4.93 19.07l1.41-1.41M17.66 6.34l1.41-1.41" />
+          </svg>
+          <svg class="icon-cyber" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z" />
+          </svg>
+        </button></div>
+          <div class="settings-row"><span class="settings-row-label">Help</span><button id="help-toggle" class="icon-btn" type="button" aria-label="Show help" data-i18n-title="showHint">
+          <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <circle cx="12" cy="12" r="10" />
+            <path d="M9.09 9a3 3 0 0 1 5.83 1c0 2-3 3-3 3" />
+            <line x1="12" y1="17" x2="12.01" y2="17" />
+          </svg>
+        </button></div>
+          <div class="settings-row"><span class="settings-row-label">Profile</span><button id="account-toggle" class="icon-btn account-btn" type="button" aria-label="User profile">
+  <div class="account-pill">
+    <svg class="icon-user" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+      <path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2" />
+      <circle cx="12" cy="7" r="4" />
+    </svg>
+    <span id="account-role-label" style="display: none;"></span>
+  </div>
+</button></div>
+        </div>
+        <div class="modal-actions">
+          <button class="modal-btn" id="settings-cancel" type="button" data-i18n="cancel">Cancel</button>
+        </div>
+      </div>
+    </div>
 
     <!-- ══════════════════ LANGUAGE MODAL ══════════════════ -->
     <div class="modal-overlay" id="lang-modal" role="dialog" aria-modal="true" aria-hidden="true">
@@ -487,6 +508,19 @@
 
   </div><!-- end app-shell -->
 
+  <!-- Privacy Consent Gate modal (Step 3) -->
+  <div id="privacy-consent-modal" class="modal-overlay" role="dialog" aria-hidden="true" aria-modal="true" aria-labelledby="privacy-consent-title">
+    <div class="modal-card">
+      <h2 id="privacy-consent-title" data-i18n="privacyConsentTitle">Privacy Policy</h2>
+      <p data-i18n="privacyConsentBody">Cloud sync and AI feedback need your acceptance of the current Privacy Policy (Version 2026-12). Your decks, notes, and test results stay on this device until you agree.</p>
+      <div id="privacy-consent-policy" class="consent-policy-scroll"></div>
+      <div class="modal-actions">
+        <button id="privacy-consent-agree" class="mgmt-btn" type="button" data-i18n="privacyConsentAgree">I Agree</button>
+        <button id="privacy-consent-later" class="mgmt-btn" type="button" data-i18n="privacyConsentLater">Not Now</button>
+      </div>
+    </div>
+  </div>
+
   <!-- Scripts -->
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
   <script src="js/supabase-client.js"></script>
@@ -497,6 +531,7 @@
   <script src="js/locales/fr.js"></script>
   <script src="js/i18n.js"></script>
   <script src="js/modal.js"></script>
+  <script src="js/consent.js"></script>
   <script src="js/cloud-sync.js"></script>
   <script src="js/nav.js"></script>
   <script src="js/onboarding.js"></script>

@@ -1,4 +1,4 @@
-/**
+/** Funky!!!
  * analytics.js — classic script.
  * Parses __TEST_RESULTS__ from state.notes and renders the Analytics dashboard.
  */

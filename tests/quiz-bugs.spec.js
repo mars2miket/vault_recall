@@ -60,9 +60,13 @@ async function setLanguage(page, code) {
   const names = { EN: 'English', VI: 'Vietnamese', FR: 'French' };
   const label = page.locator('#lang-toggle-label');
   if ((await label.innerText()).trim() === code) return;
-  // The language button opens a picker dialog (it does not cycle).
+  // Language now lives in the Settings modal: open it first.
+  if (!(await page.locator('#lang-toggle').isVisible())) {
+    await page.locator('#settings-toggle').click();
+    await expect(page.locator('#settings-modal')).toBeVisible();
+  }
   await page.locator('#lang-toggle').click();
-  const picker = page.getByRole('dialog');
+  const picker = page.locator('#lang-modal');
   await expect(picker).toBeVisible();
   await picker.getByRole('button', { name: names[code], exact: true }).click();
   await expect(label).toHaveText(code);

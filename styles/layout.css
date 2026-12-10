@@ -16,7 +16,7 @@
   width: 100%;
   flex-shrink: 0;
   padding: 0 20px;
-  background-color: var(--bg-surface-2);
+  background-color: var(--bg-surface);
   border-bottom: 1px solid var(--border-color);
   transition: background-color var(--dur-slow) var(--ease), border-color var(--dur-slow) var(--ease);
   z-index: var(--z-topbar);
@@ -32,9 +32,17 @@
   flex: 1;
 }
 
+.brand-icon {
+  width: 28px;
+  height: 28px;
+  border-radius: 6px;
+  flex-shrink: 0;
+}
+
 .brand-name {
   margin-right: auto;
-  color: var(--focus-ring);
+  color: var(--text-primary);
+  font-weight: 700;
 }
 
 .lang-label {
@@ -132,6 +140,7 @@
   padding: 10px max(2rem, calc((100% - 960px) / 2));
   overflow: hidden;
   box-sizing: border-box;
+  background-color: var(--bg-app);
 }
 
 .workspace-footer-link {

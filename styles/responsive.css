@@ -38,7 +38,7 @@
     padding: 0 14px;
   }
   .top-sticky-bar .brand {
-    font-size: 18px;
+    font-size: 14px;
   }
 
   /* ─── Master Layout ─── */
@@ -158,6 +158,16 @@
     border-top: 1px solid var(--border-color);
     z-index: var(--z-topbar);
   }
+
+  /* ─── Sync pill + grid polish ─── */
+  .sync-pill {
+    font-size: 11px;
+    padding: 3px 9px;
+    margin-right: 4px;
+  }
+  .cell { font-size: 16px; padding: 10px; }
+  .header-cell .header-label { font-size: 14px; }
+  .start-test-btn { padding: 10px 20px; }
 
   /* Hide the role text on mobile to save space */
   #account-role-label {

@@ -21,8 +21,8 @@ window.__LOCALES__.en = {
   examFalse: "False",
   examCorrect: "✅ Correct! Great job.",
   examIncorrect: "❌ Incorrect. Expected:",
-  startTestHelper: "Ready to test?",
-  startTestBtn: "Start Test",
+  startTestHelper: "Ready to quiz?",
+  startTestBtn: "Start Quiz",
   examBackBtn: "← Back",
   examListLabel: "List",
   examQuestionLabel: "Question",
@@ -41,7 +41,7 @@ window.__LOCALES__.en = {
   analyticsTopMissed: "Top 5 Missed Items",
   analyticsEmpty: "No analytics test data found. Complete an exam to see dashboard!",
   analyticsPerfect: "Perfect score! No missed items tracked.",
-  dashboard: "Testing Analysis",
+  dashboard: "Insights",
   questionBank: "Create Question Bank",
 
   // Contact Modal
@@ -62,6 +62,12 @@ window.__LOCALES__.en = {
   placeholderMobile: "Mobile No",
   privacyAgree: "I agree to the ",
   privacyPolicyLink: "Privacy Policy",
+  privacyConsentTitle: "Privacy Policy",
+  privacyConsentBody: "Cloud sync and AI feedback need your acceptance of the current Privacy Policy (Version 2026-12). Your decks, notes, and test results stay on this device until you agree.",
+  privacyConsentAgree: "I Agree",
+  privacyConsentLater: "Not Now",
+  syncNotSynced: "Not synced",
+  privacyConsentCta: "Cloud sync and AI feedback are off until you accept the current Privacy Policy.",
 
   // Privacy Workspace
   privacyLastUpdated: "Last updated: December 2026 · Version 2026-12",
@@ -103,8 +109,8 @@ window.__LOCALES__.en = {
   stopTime: "Timer",
 
   // Grid columns
-  hideColA: "👁️ Col A",
-  hideColB: "👁️ Col B",
+  hideColA: "👁 Term",
+  hideColB: "👁 Definition",
   showColA: "🙈 Col A",
   showColB: "🙈 Col B",
 

@@ -12,14 +12,14 @@
   color-scheme: light;
 
   /* Surfaces */
-  --bg-app:        #f1f5f9;
+  --bg-app:        #eef1f6;
   --bg-surface:    #ffffff;
   --bg-surface-2:  #f8fafc;
   --bg-elevated:   #ffffff;
 
   /* Text */
-  --text-primary:  #403D4A;
-  --text-muted:    #64748b;
+  --text-primary:  #1f2430;
+  --text-muted:    #55606f;
 
   /* Borders */
   --border-color:  #e2e8f0;
@@ -35,11 +35,11 @@
   --scrollbar-thumb-hover: #94a3b8;
 
   /* Accents */
-  --accent-light: #7c5ce8;
-  --accent-mid:   #2f5c9c;
-  --accent-deep:  #0b4f5c;
-  --accent-soft:  rgba(47, 92, 156, 0.10);
-  --accent-glow:  rgba(47, 92, 156, 0.28);
+  --accent-light: #6d5df0;
+  --accent-mid:   #4f46c8;
+  --accent-deep:  #3730a3;
+  --accent-soft:  rgba(79, 70, 200, 0.10);
+  --accent-glow:  rgba(79, 70, 200, 0.25);
 
   /* Semantic feedback */
   --state-correct:   #22c55e;
@@ -48,6 +48,11 @@
   --state-correct-soft:   rgba(34, 197, 94, 0.12);
   --state-incorrect-soft: rgba(239, 68, 68, 0.12);
   --state-warning-soft:   rgba(245, 158, 11, 0.15);
+
+  /* Sync pill (consent pending) */
+  --sync-pill-bg:     #e7e4fb;
+  --sync-pill-text:   #4f46c8;
+  --sync-pill-border: #c9c2f5;
 
   /* Focus ring */
   --focus-ring: #6366F1;
@@ -103,6 +108,10 @@
   --scrollbar-track:       #1e293b;
   --scrollbar-thumb:       #475569;
   --scrollbar-thumb-hover: #64748b;
+
+  --sync-pill-bg:     #312e5e;
+  --sync-pill-text:   #c9c2f5;
+  --sync-pill-border: #4f46c8;
 
   --overlay-bg: rgba(15, 23, 42, 0.65);
 }

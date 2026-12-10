@@ -8,6 +8,19 @@
 
   var client = window.supabaseClient;
   var currentUser = null;
+  var consentOk = false; // Privacy Consent Gate: cloud writes blocked until true
+
+  async function gateConsent(user) {
+    if (!user) return true;
+    if (typeof window.ensurePrivacyConsent !== 'function') return true;
+    consentOk = await window.ensurePrivacyConsent(client, user);
+    return consentOk;
+  }
+
+  window.addEventListener('privacy-consent-granted', function () {
+    consentOk = true;
+    if (currentUser) hydrateFromCloud(currentUser);
+  });
   var isHydrating = false;
 
   // ─── Reentrancy guard for hydrateFromCloud ──────────────────────────────
@@ -140,8 +153,18 @@
   // ─── Hydration from Supabase ─────────────────────────────────────────────
   // Public entry: dedupes concurrent calls for the same user and lets
   // callers await the in-flight hydration if one is already running.
-  function hydrateFromCloud(user) {
+  async function hydrateFromCloud(user) {
     if (!client || !user) return Promise.resolve();
+    // Record the user before the consent check: if they agree while this
+    // check is still in flight, the consent-granted listener needs
+    // currentUser set to re-run hydration.
+    currentUser = user;
+    if (!(await gateConsent(user))) {
+      currentUser = user;
+      updateStorageBadges();
+      window.dispatchEvent(new Event('cloud-hydrated'));
+      return Promise.resolve();
+    }
     if (hydrationPromise && hydrationUserId === user.id) {
       // Already hydrating this user — piggyback.
       return hydrationPromise;
@@ -351,7 +374,7 @@
   }
 
   async function upsertListNow(listName, serializedText) {
-    if (!client || !currentUser || !listName) return;
+    if (!client || !currentUser || !listName || !consentOk) return;
     if (listName.length > 200) {
       showSyncBanner(t('cloudSyncDeckTitleTooLong'), true);
       return;
@@ -416,6 +439,7 @@
   }
 
   async function deleteListCloud(listName) {
+    if (!consentOk) return;
     if (!client || !currentUser || !listName) return;
     clearTimeout(listTimers[listName]);
     delete pendingLists[listName];
@@ -448,6 +472,7 @@
   }
 
   async function upsertNoteNow(title, content) {
+    if (!consentOk) return;
     if (!client || !currentUser || !title || title === RESULTS_KEY) return;
     if (title.length > 200 || (content || '').length > 100000) {
       showSyncBanner(t('cloudSyncNoteTooLong'), true);
@@ -474,6 +499,7 @@
   }
 
   async function deleteNoteCloud(title) {
+    if (!consentOk) return;
     if (!client || !currentUser || !title || title === RESULTS_KEY) return;
     clearTimeout(noteTimers[title]);
     delete pendingNotes[title];
@@ -490,6 +516,7 @@
 
   // ─── Test Results (Exam & Analytics) ─────────────────────────────────────
   async function saveTestResultCloud(payload) {
+    if (!consentOk) return;
     if (!client || !currentUser) return null;
     try {
       var row = {
@@ -519,6 +546,7 @@
   }
 
   async function updateTestResultAIFeedback(resultId, feedback, lang) {
+    if (!consentOk) return;
     if (!client || !currentUser || !resultId || !feedback) return false;
     var cleanLang = (lang === 'vi' || lang === 'fr') ? lang : 'en';
     try {
@@ -557,6 +585,7 @@
 
   // ─── Flush on Tab Close / Sign-Out ───────────────────────────────────────
   async function flushPending() {
+    if (!consentOk) return;
     var tasks = [];
     Object.keys(pendingLists).forEach(function (name) {
       clearTimeout(listTimers[name]);
