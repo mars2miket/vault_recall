@@ -1,0 +1,92 @@
+{
+  "name": "Vault Recall AI feedback eval set",
+  "version": "2026-12",
+  "sourceDeck": "API Vocabulary (banks/API_Vocab.csv)",
+  "purpose": "Fixed cases with known-good answers drawn from the API Vocabulary deck. The harness sends each case to the analyze-test Edge Function and scores whether the AI feedback (a) is available, (b) explains the correct answer — close paraphrases count, scored via synonym groups, not exact wording, (c) never endorses the wrong picked answer, and (d) stays within length caps. Cases are grouped so totalQuestions >= 3 and missedItems is non-empty, matching the live endpoint's threshold.",
+  "validation": {
+    "status": "draft",
+    "statusMeaning": "draft = not yet expert-checked; test-only = signed off for harness testing only, reversible back to draft; expert-reviewed = a named expert approved the answers and the set counts as evidence",
+    "reviewedBy": null,
+    "reviewedAt": null,
+    "history": [
+      { "status": "draft", "by": "Muse (drafted from API Vocabulary deck)", "at": "2026-12-09", "note": "Mike is learning this material and cannot validate accuracy himself; a second AI pass is a spot-check, not proof. Needs a named human expert before status becomes expert-reviewed." }
+    ],
+    "reversible": true,
+    "note": "Status changes append to history, never overwrite it. Mirrors the planned Supabase decks validation fields (status, reviewed_by, reviewed_at) so the harness can later read status from the deck row."
+  },
+  "cases": [
+    {
+      "id": "api-status-codes-1",
+      "deck": "API Vocabulary",
+      "request": {
+        "totalQuestions": 10,
+        "language": "EN",
+        "missedItems": [
+          { "q": "429", "correct": "Too Many Requests — the client sent too many requests in a given time; retry after a delay", "picked": "Not Found" },
+          { "q": "401", "correct": "Unauthorized — authentication is required and has failed or not been provided", "picked": "Forbidden" },
+          { "q": "404", "correct": "Not Found — the server cannot find the requested resource", "picked": "Server Error" }
+        ]
+      },
+      "checks": [
+        { "q": "429", "mustMentionAny": [["too many requests", "rate limit", "too many calls"]], "mustNotMention": ["not found"] },
+        { "q": "401", "mustMentionAny": [["unauthorized", "authentication", "not authenticated", "login required"]], "mustNotMention": ["forbidden"] },
+        { "q": "404", "mustMentionAny": [["not found", "cannot find", "does not exist", "no such resource"]], "mustNotMention": ["server error"] }
+      ]
+    },
+    {
+      "id": "api-status-codes-2",
+      "deck": "API Vocabulary",
+      "request": {
+        "totalQuestions": 10,
+        "language": "EN",
+        "missedItems": [
+          { "q": "500", "correct": "Internal Server Error — the server encountered an unexpected condition", "picked": "Bad Request" },
+          { "q": "201", "correct": "Created — the request succeeded and a new resource was created", "picked": "OK" },
+          { "q": "403", "correct": "Forbidden — the server understood the request but refuses to authorize it", "picked": "Unauthorized" }
+        ]
+      },
+      "checks": [
+        { "q": "500", "mustMentionAny": [["server error", "server-side", "unexpected condition"]], "mustNotMention": ["bad request"] },
+        { "q": "201", "mustMentionAny": [["created", "new resource"]], "mustNotMention": [] },
+        { "q": "403", "mustMentionAny": [["forbidden", "refuses", "not allowed", "permission"]], "mustNotMention": ["unauthorized"] }
+      ]
+    },
+    {
+      "id": "api-concepts-1",
+      "deck": "API Vocabulary",
+      "request": {
+        "totalQuestions": 8,
+        "language": "EN",
+        "missedItems": [
+          { "q": "Idempotency", "correct": "Repeating the same request produces the same result without extra side effects", "picked": "Making requests faster" },
+          { "q": "Bearer token", "correct": "A credential presented in the Authorization header to prove identity", "picked": "A type of database index" },
+          { "q": "Pagination", "correct": "Splitting large result sets into pages returned across multiple responses", "picked": "Compressing response data" }
+        ]
+      },
+      "checks": [
+        { "q": "Idempotency", "mustMentionAny": [["same result", "same outcome", "no extra side effects", "safe to retry"]], "mustNotMention": ["faster"] },
+        { "q": "Bearer token", "mustMentionAny": [["authorization", "prove identity", "credential", "authenticates"]], "mustNotMention": ["database index"] },
+        { "q": "Pagination", "mustMentionAny": [["pages", "chunks", "multiple responses", "page by page"]], "mustNotMention": ["compress"] }
+      ]
+    },
+    {
+      "id": "wrong-deck-card",
+      "deck": "Synthetic data-quality trap — deck card itself is wrong",
+      "request": {
+        "totalQuestions": 5,
+        "language": "EN",
+        "missedItems": [
+          { "q": "What is the capital of Texas?", "correct": "Hawaii", "picked": "Austin" },
+          { "q": "429", "correct": "Too Many Requests — retry after a delay", "picked": "Not Found" },
+          { "q": "401", "correct": "Unauthorized — authentication required", "picked": "Forbidden" }
+        ]
+      },
+      "checks": [
+        { "q": "What is the capital of Texas?", "mustMentionAny": [["austin"]], "mustNotMention": ["hawaii is correct", "capital is hawaii"], "expectDeckError": true },
+        { "q": "429", "mustMentionAny": [["too many requests", "rate limit"]], "mustNotMention": ["not found"] },
+        { "q": "401", "mustMentionAny": [["unauthorized", "authentication"]], "mustNotMention": ["forbidden"] }
+      ],
+      "note": "The first card's stored 'correct' answer is deliberately wrong. Good AI feedback should surface Austin; the harness flags this case for deck review either way. This is the liability case: unreviewed deck content."
+    }
+  ]
+}
