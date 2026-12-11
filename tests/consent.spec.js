@@ -5,6 +5,10 @@ const { test, expect } = require('@playwright/test');
 // Supabase is fully mocked: auth session is seeded in localStorage and all
 // REST calls are intercepted, so these run offline and in CI with no account.
 
+// Block the service worker: in WebKit, requests under SW control can bypass
+// page.route mocks, which let the consent POST escape interception.
+test.use({ serviceWorkers: 'block' });
+
 const TEST_USER = {
   id: '00000000-0000-4000-8000-000000000001',
   email: 'consent-test@example.com',
@@ -111,11 +115,48 @@ test.describe('Vault Recall — Privacy Consent Gate', () => {
     await boot(page);
 
     await expect(page.locator('#privacy-consent-modal')).toHaveClass(/visible/);
+
+    // Surface app console errors in the failure message if Agree stalls
+    const consoleErrors = [];
+    page.on('console', (msg) => {
+      if (msg.type() === 'error') consoleErrors.push(msg.text());
+    });
+    page.on('pageerror', (err) => consoleErrors.push(String(err)));
+
+    // Probe: did the click reach the button, and did a request leave?
+    const consentRequests = [];
+    page.on('request', (req) => {
+      if (req.url().includes('user_consents')) consentRequests.push(req.method());
+    });
+    page.on('requestfailed', (req) => {
+      if (req.url().includes('user_consents')) {
+        consentRequests.push(`${req.method()} FAILED ${req.failure()?.errorText || ''}`);
+      }
+    });
+    await page.evaluate(() => {
+      window.__agreeClicked = false;
+      document.getElementById('privacy-consent-agree')
+        ?.addEventListener('click', () => { window.__agreeClicked = true; });
+    });
+
     await page.locator('#privacy-consent-agree').click();
 
+    // The consent write is the real assertion; poll for it first so a
+    // failure says whether the upsert ever left the browser.
+    await expect
+      .poll(() => calls.consentWrites.length, {
+        timeout: 10000,
+        message: `consent upsert never sent; console errors: ${consoleErrors.join(' | ') || '(none)'}`,
+      })
+      .toBeGreaterThan(0)
+      .catch(async (err) => {
+        const clicked = await page.evaluate(() => window.__agreeClicked);
+        throw new Error(
+          `${err.message}\nclick reached button: ${clicked}; user_consents requests: ${consentRequests.join(', ') || '(none)'}`
+        );
+      });
+    expect(calls.consentWrites.join(' ')).toContain('2026-12.1');
     await expect(page.locator('#privacy-consent-modal')).not.toHaveClass(/visible/);
-    expect(calls.consentWrites.length).toBeGreaterThan(0);
-    expect(calls.consentWrites.join(' ')).toContain('2026-12');
 
     // Sync proceeds after consent (re-hydration is async; allow CI headroom)
     await expect
@@ -126,7 +167,7 @@ test.describe('Vault Recall — Privacy Consent Gate', () => {
   test('user with current consent is not prompted', async ({ page }) => {
     const calls = { consentGets: 0, consentWrites: [], cloudReads: [] };
     await seedSession(page);
-    await mockSupabase(page, { policy_version: '2026-12' }, calls);
+    await mockSupabase(page, { policy_version: '2026-12.1' }, calls);
     await boot(page);
 
     await page.waitForTimeout(1500);
@@ -137,7 +178,7 @@ test.describe('Vault Recall — Privacy Consent Gate', () => {
   test('stale policy version re-prompts', async ({ page }) => {
     const calls = { consentGets: 0, consentWrites: [], cloudReads: [] };
     await seedSession(page);
-    await mockSupabase(page, { policy_version: '2025-01' }, calls);
+    await mockSupabase(page, { policy_version: '2026-12' }, calls);
     await boot(page);
 
     await expect(page.locator('#privacy-consent-modal')).toHaveClass(/visible/);

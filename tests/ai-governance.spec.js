@@ -1,0 +1,154 @@
+// @ts-check
+const { test, expect } = require('@playwright/test');
+
+// AI Governance round: public page, mobile section dropdown, menu
+// exclusivity. Runs as a guest — the governance page must work signed-out
+// and must not call Supabase.
+
+async function boot(page) {
+  await page.goto('/');
+  await expect(page.locator('#settings-toggle')).toBeVisible();
+}
+
+async function openSection(page, mode) {
+  const mobileBtn = page.locator('#mobile-nav-btn');
+  if (await mobileBtn.isVisible().catch(() => false)) {
+    await mobileBtn.click();
+    await page.locator(`.mobile-nav-item[data-mode="${mode}"]`).click();
+  } else {
+    await page.locator(`.seg-btn[data-mode="${mode}"]`).click();
+  }
+}
+
+test.describe('AI Governance page (guest)', () => {
+  test('governance tab is visible signed-out and renders measured proof', async ({ page }) => {
+    await boot(page);
+    await openSection(page, 'governance');
+    const ws = page.locator('#governance-workspace');
+    await expect(ws).toBeVisible();
+    await expect(ws).toContainText('81.5%');
+    await expect(ws).toContainText('53/65');
+    await expect(ws).toContainText('Draft set');
+    await expect(ws).toContainText('Last verified');
+  });
+
+  test('deep link opens the governance view', async ({ page }) => {
+    await page.goto('/#/ai-governance');
+    await expect(page.locator('#settings-toggle')).toBeVisible();
+    await expect(page.locator('#governance-workspace')).toBeVisible();
+    await expect(page.locator('.seg-btn[data-mode="governance"]')).toHaveClass(/active/);
+  });
+
+  test('privacy back returns to governance, not Decks', async ({ page }) => {
+    await page.goto('/#/ai-governance');
+    await expect(page.locator('#governance-workspace')).toBeVisible();
+    await page.locator('#privacy-link').click();
+    await expect(page.locator('#privacy-workspace')).toBeVisible();
+    await page.locator('#privacy-back-btn').click();
+    await expect(page.locator('#governance-workspace')).toBeVisible();
+    await expect(page.locator('.seg-btn[data-mode="governance"]')).toHaveClass(/active/);
+    await expect(page).toHaveURL(/#\/ai-governance$/);
+  });
+
+  test('privacy back returns to Notes when opened from Notes', async ({ page }) => {
+    await boot(page);
+    await openSection(page, 'notes');
+    await expect(page.locator('#notes-workspace')).toBeVisible();
+    await page.locator('#privacy-link').click();
+    await expect(page.locator('#privacy-workspace')).toBeVisible();
+    await page.locator('#privacy-back-btn').click();
+    await expect(page.locator('#notes-workspace')).toBeVisible();
+    await expect(page.locator('.seg-btn[data-mode="notes"]')).toHaveClass(/active/);
+  });
+
+  test('governance view makes no Supabase requests and shows no emails', async ({ page }) => {
+    await boot(page);
+    const supabaseHits = [];
+    page.on('request', (req) => {
+      if (req.url().includes('supabase.co')) supabaseHits.push(req.url());
+    });
+    await openSection(page, 'governance');
+    await expect(page.locator('#governance-workspace')).toBeVisible();
+    await page.waitForTimeout(1000);
+    expect(supabaseHits).toEqual([]);
+    const text = await page.locator('#governance-workspace').innerText();
+    expect(text).not.toMatch(/[^\s@]+@[^\s@]+\.[^\s@]+/);
+  });
+
+  test('first-visit hint points to governance and dismisses', async ({ page }) => {
+    await boot(page);
+    const hint = page.locator('#gov-hint');
+    await expect(hint).toBeVisible();
+    await hint.locator('.gov-hint-btn').click();
+    await expect(page.locator('#governance-workspace')).toBeVisible();
+    await openSection(page, 'lists');
+    await expect(page.locator('#gov-hint .gov-hint-dismiss')).toHaveText('Stop showing this');
+    await page.locator('#gov-hint .gov-hint-dismiss').click();
+    await expect(page.locator('#gov-hint')).toHaveCount(0);
+  });
+
+  test('first-visit hint switches language with the app', async ({ page }) => {
+    await boot(page);
+    const hint = page.locator('#gov-hint');
+    await expect(hint).toBeVisible();
+    await expect(hint.locator('.gov-hint-text')).toContainText('New: see how AI is governed');
+
+    await page.locator('#settings-toggle').click();
+    await page.locator('#lang-toggle').click();
+    await page.locator('.lang-opt[data-lang="vi"]').click();
+
+    await expect(hint.locator('.gov-hint-text')).toContainText('Mới: xem cách AI được quản trị');
+    await expect(hint.locator('.gov-hint-btn')).toHaveText('Xem Quản trị AI');
+    await expect(hint.locator('.gov-hint-dismiss')).toHaveText('Không hiện nữa');
+  });
+});
+
+test.describe('Mobile section dropdown', () => {
+  test.use({ viewport: { width: 390, height: 844 } });
+
+  test('tabs hide, dropdown shows five sections, governance opens', async ({ page }) => {
+    await boot(page);
+    await expect(page.locator('#seg-toggle')).toBeHidden();
+    const btn = page.locator('#mobile-nav-btn');
+    await expect(btn).toBeVisible();
+    await expect(page.locator('#mobile-nav-label')).toHaveText('Decks');
+    await btn.click();
+    const menu = page.locator('#mobile-nav-menu');
+    await expect(menu).toBeVisible();
+    await expect(menu.locator('.mobile-nav-item')).toHaveCount(5);
+    await menu.locator('.mobile-nav-item[data-mode="governance"]').click();
+    await expect(page.locator('#governance-workspace')).toBeVisible();
+    await expect(page.locator('#mobile-nav-label')).toHaveText('AI Governance');
+    await expect(menu).toBeHidden();
+  });
+});
+
+test.describe('Menu exclusivity', () => {
+  test('opening the ⋯ menu closes the deck dropdown', async ({ page }) => {
+    await boot(page);
+    await page.locator('#vs-btn').click();
+    await expect(page.locator('#vs-list')).toHaveClass(/open/);
+    await page.locator('#mgmt-menu-btn').click();
+    await expect(page.locator('#mgmt-group')).toHaveClass(/open/);
+    await expect(page.locator('#vs-list')).not.toHaveClass(/open/);
+  });
+
+  test('opening the deck dropdown closes the ⋯ menu', async ({ page }) => {
+    await boot(page);
+    await page.locator('#mgmt-menu-btn').click();
+    await expect(page.locator('#mgmt-group')).toHaveClass(/open/);
+    await page.locator('#vs-btn').click();
+    await expect(page.locator('#vs-list')).toHaveClass(/open/);
+    await expect(page.locator('#mgmt-group')).not.toHaveClass(/open/);
+  });
+
+  test('mobile: opening Voices/Speed menu closes the ⋯ menu', async ({ page }) => {
+    await page.setViewportSize({ width: 390, height: 844 });
+    await boot(page);
+    await page.locator('#mgmt-menu-btn').click();
+    await expect(page.locator('#mgmt-group')).toHaveClass(/open/);
+    await page.locator('#m-menu-btn').click();
+    await expect(page.locator('#m-menu-popup')).toBeVisible();
+    await expect(page.locator('#mgmt-group')).not.toHaveClass(/open/);
+  });
+});
