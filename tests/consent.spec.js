@@ -94,6 +94,10 @@ test.describe('Vault Recall — Privacy Consent Gate', () => {
     // Full policy text is inside the modal, not just a link
     await expect(page.locator('#privacy-consent-policy')).toContainText('Information We Collect');
     await expect(page.locator('#privacy-consent-agree')).toBeVisible();
+    // The modal clone must not carry the privacy-page CTA: its button would
+    // duplicate #privacy-page-agree and have no click listener.
+    await expect(page.locator('#privacy-consent-modal #privacy-consent-cta')).toHaveCount(0);
+    await expect(page.locator('#privacy-consent-modal #privacy-page-agree')).toHaveCount(0);
 
     // Give hydration a chance to (incorrectly) run, then assert it did not
     await page.waitForTimeout(1500);
