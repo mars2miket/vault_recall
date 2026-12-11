@@ -153,6 +153,7 @@
 #grid-workspace,
 #notes-workspace,
 #analytics-workspace,
+#governance-workspace,
 #privacy-workspace {
   display: none;
 }
@@ -178,6 +179,13 @@
   overflow-y: auto;
 }
 
+[data-view-mode="governance"] #governance-workspace {
+  display: block;
+  flex: 1 1 0;
+  min-height: 0;
+  overflow-y: auto;
+}
+
 [data-view-mode="privacy"] #privacy-workspace {
   display: flex;
   flex-direction: column;
@@ -192,6 +200,9 @@
 [data-view-mode="analytics"] #recall-viewer,
 [data-view-mode="analytics"] .exam-counter-strip,
 [data-view-mode="analytics"] .view-row,
+[data-view-mode="governance"] #recall-viewer,
+[data-view-mode="governance"] .exam-counter-strip,
+[data-view-mode="governance"] .view-row,
 [data-view-mode="privacy"] #recall-viewer,
 [data-view-mode="privacy"] .exam-counter-strip,
 [data-view-mode="privacy"] .view-switch,

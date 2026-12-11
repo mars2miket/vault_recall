@@ -7,6 +7,10 @@
    WIDE SCREEN (≥701px)
    ========================================================================== */
 @media (min-width: 701px) {
+  /* No sidebar on desktop — hide its toggle */
+  #sidebar-toggle { display: none; }
+  .mobile-playback-bar { height: 48px; }
+
   /* Exam choices: 2-column grid */
   .exam-body.mode-choice,
   .exam-body.mode-tf {
@@ -38,7 +42,7 @@
     padding: 0 14px;
   }
   .top-sticky-bar .brand {
-    font-size: 14px;
+    font-size: 18px;
   }
 
   /* ─── Master Layout ─── */
@@ -179,4 +183,13 @@
     padding: 4px 8px !important;
   }
 
+}
+
+/* ─── Mobile section dropdown (≤700px) ─── */
+@media (min-width: 701px) {
+  .mobile-nav { display: none; }
+}
+@media (max-width: 700px) {
+  .seg-toggle { display: none; }
+  .mobile-nav { display: block; flex: 1; }
 }
