@@ -4,7 +4,7 @@
 // Fail-closed: if the check cannot complete, cloud features stay blocked.
 
 (function () {
-  const POLICY_VERSION = '2026-12';
+  const POLICY_VERSION = '2026-12.1';
   const SNOOZE_KEY = 'vault-recall:consent-snooze';
   const isSnoozed = (userId) => {
     try { return sessionStorage.getItem(SNOOZE_KEY) === userId; } catch (e) { return false; }
@@ -100,6 +100,7 @@
     const cleanup = () => {
       agreeBtn?.removeEventListener('click', onAgreeClick);
       laterBtn?.removeEventListener('click', onLaterClick);
+      delete modal.dataset.wired; // allow re-wiring if the modal reopens
     };
     const onAgreeClick = async () => {
       agreeBtn.disabled = true;
@@ -120,8 +121,13 @@
       modal.setAttribute('aria-hidden', 'true');
       cleanup();
     };
-    agreeBtn?.addEventListener('click', onAgreeClick);
-    laterBtn?.addEventListener('click', onLaterClick);
+    // Wire once: ensurePrivacyConsent can run more than once (init + auth
+    // event), and stacked listeners would fire duplicate consent writes.
+    if (!modal.dataset.wired) {
+      modal.dataset.wired = '1';
+      agreeBtn?.addEventListener('click', onAgreeClick);
+      laterBtn?.addEventListener('click', onLaterClick);
+    }
 
   }
 

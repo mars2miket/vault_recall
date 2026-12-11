@@ -34,14 +34,25 @@
     S.vSelect     = document.getElementById('vm-select');
     S.vClose      = document.getElementById('vm-close');
 
+    // Popups are plain UI: wire them even when speech synthesis is missing
+    // or voice setup fails, so the playback menu never goes dead.
+    S.initPopups();
+
     if (!S.synth) {
       console.warn('[speech] SpeechSynthesis not supported');
       return;
     }
 
-    S.initVoices();
-    S.initControls();
-    S.initPopups();
+    try {
+      S.initVoices();
+    } catch (e) {
+      console.error('[speech] initVoices failed:', e);
+    }
+    try {
+      S.initControls();
+    } catch (e) {
+      console.error('[speech] initControls failed:', e);
+    }
   }
 
   window.initSpeech = initSpeech;

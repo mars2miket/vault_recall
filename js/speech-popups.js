@@ -13,7 +13,7 @@
     var vModal = S.vModal, vSearch = S.vSearch, vSelect = S.vSelect, vClose = S.vClose;
     var voiceSelect = S.voiceSelect, voiceSearch = S.voiceSearch;
     if (!menuBtn || !menuPopup) return;
-    
+
     var speedPopup = document.getElementById('m-speed-popup');
     var speedOpenBtn = document.getElementById('m-speed-open-btn');
 
@@ -28,8 +28,6 @@
       popup.style.bottom = (window.innerHeight - r.top + 8) + 'px';
     }
 
-    window.addEventListener('resize', function () { closeAll(); });
-
     function closeAll() {
       menuPopup.classList.remove('visible');
       menuPopup.hidden = true;
@@ -38,6 +36,13 @@
         speedPopup.hidden = true;
       }
     }
+
+    // Mobile browsers fire resize when the URL bar shows/hides during a tap
+    // or scroll; reposition an open popup instead of closing it.
+    window.addEventListener('resize', function () {
+      if (menuPopup.classList.contains('visible')) positionPopup(menuPopup);
+      if (speedPopup && speedPopup.classList.contains('visible')) positionPopup(speedPopup);
+    });
 
     // Main menu
     menuBtn.addEventListener('click', function (e) {
@@ -81,7 +86,7 @@
         vSelect.innerHTML = voiceSelect.innerHTML;
         vSelect.selectedIndex = voiceSelect.selectedIndex;
       }
-      
+
       vOpen.addEventListener('click', function (e) {
         e.stopPropagation();
         closeAll();
@@ -89,28 +94,29 @@
         vModal.classList.add('visible');
         vModal.setAttribute('aria-hidden', 'false');
       });
-      
+
       vSearch.addEventListener('input', function () {
         voiceSearch.value = vSearch.value;
         voiceSearch.dispatchEvent(new Event('input'));
         setTimeout(syncVoices, 250);
       });
-      
+
       vSelect.addEventListener('change', function () {
         voiceSelect.selectedIndex = vSelect.selectedIndex;
         voiceSelect.dispatchEvent(new Event('change'));
       });
-      
+
       vClose.addEventListener('click', function () {
         vModal.classList.remove('visible');
         vModal.setAttribute('aria-hidden', 'true');
       });
     }
 
-    // Click outside closes popups
+    // Click outside closes popups. Use contains() so clicks on the SVG
+    // icon inside a button still count as clicks on that button.
     document.addEventListener('click', function (e) {
-      if (!menuPopup.contains(e.target) && e.target !== menuBtn &&
-          (!speedPopup || (!speedPopup.contains(e.target) && e.target !== speedOpenBtn))) {
+      if (!menuPopup.contains(e.target) && !menuBtn.contains(e.target) &&
+          (!speedPopup || (!speedPopup.contains(e.target) && !(speedOpenBtn && speedOpenBtn.contains(e.target))))) {
         closeAll();
       }
     });

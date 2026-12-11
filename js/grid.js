@@ -168,29 +168,100 @@
     return (dataSource.getData && (dataSource.getData('text/plain') || dataSource.getData('text'))) || '';
   }
 
+  function selectionOffsetsInCell(cell) {
+    var sel = window.getSelection ? window.getSelection() : null;
+    var text = cell.textContent || '';
+    if (!sel || sel.rangeCount === 0) return { start: text.length, end: text.length };
+
+    var range = sel.getRangeAt(0);
+    if (!cell.contains(range.startContainer) || !cell.contains(range.endContainer)) {
+      return { start: text.length, end: text.length };
+    }
+
+    var preStart = range.cloneRange();
+    preStart.selectNodeContents(cell);
+    preStart.setEnd(range.startContainer, range.startOffset);
+
+    var preEnd = range.cloneRange();
+    preEnd.selectNodeContents(cell);
+    preEnd.setEnd(range.endContainer, range.endOffset);
+
+    return { start: preStart.toString().length, end: preEnd.toString().length };
+  }
+
+  function setCaretOffset(cell, offset) {
+    var sel = window.getSelection ? window.getSelection() : null;
+    if (!sel) return;
+    var node = cell.firstChild;
+    if (!node) {
+      node = document.createTextNode('');
+      cell.appendChild(node);
+    }
+    var range = document.createRange();
+    range.setStart(node, Math.min(offset, node.length));
+    range.collapse(true);
+    sel.removeAllRanges();
+    sel.addRange(range);
+  }
+
+  function insertPastedTextAtCaret(targetCell, text) {
+    var offsets = selectionOffsetsInCell(targetCell);
+    var current = targetCell.textContent || '';
+    var next = current.slice(0, offsets.start) + text + current.slice(offsets.end);
+    targetCell.textContent = next;
+    setCaretOffset(targetCell, offsets.start + text.length);
+    if (parseInt(targetCell.dataset.row, 10) === getMaxRow()) appendEmptyRow();
+    commitToState();
+  }
+
   function distributePastedText(targetCell, pastedText) {
     if (!targetCell.classList.contains('data-cell')) return;
 
     var startRow = parseInt(targetCell.dataset.row, 10);
-    var startCol = targetCell.dataset.col;
+    var startColIndex = targetCell.dataset.col === 'B' ? 1 : 0;
     var lines = pastedText.replace(/\r\n/g, '\n').split('\n');
 
     if (lines.length && lines[lines.length - 1] === '') lines.pop();
+    if (!lines.length) return;
+
+    var isBlockPaste = lines.length > 1 || lines.some(function (line) { return line.indexOf('\t') !== -1; });
+    if (!isBlockPaste) {
+      insertPastedTextAtCaret(targetCell, lines[0]);
+      return;
+    }
+
+    var planned = [];
+    var overwrites = 0;
 
     lines.forEach(function (line, i) {
       var rowNum = startRow + i;
-      var cols = line.split('\t');
-
-      var cellA = container.querySelector('.data-cell[data-row="' + rowNum + '"][data-col="A"]');
-      if (!cellA) createRowCells(rowNum, '', '');
-
-      cols.forEach(function (val, j) {
-        var targetLetter = (startCol === 'A') ? ((j === 0) ? 'A' : 'B') : 'B';
+      line.split('\t').forEach(function (val, j) {
+        var colIndex = startColIndex + j;
+        if (colIndex > 1) return;
+        var targetLetter = colIndex === 0 ? 'A' : 'B';
         var dest = container.querySelector(
           '.data-cell[data-row="' + rowNum + '"][data-col="' + targetLetter + '"]'
         );
-        if (dest) dest.textContent = val.trim();
+        var nextVal = val.trim();
+        planned.push({ rowNum: rowNum, targetLetter: targetLetter, dest: dest, nextVal: nextVal });
+        if (dest && dest.textContent.trim() && dest.textContent.trim() !== nextVal) overwrites++;
       });
+    });
+
+    if (overwrites > 0) {
+      var msg = t('gridPasteOverwriteConfirm', 'Pasting here will replace existing cell text. Continue?');
+      if (typeof window.confirm === 'function' && !window.confirm(msg)) return;
+    }
+
+    planned.forEach(function (item) {
+      var dest = item.dest;
+      if (!dest) {
+        createRowCells(item.rowNum, '', '');
+        dest = container.querySelector(
+          '.data-cell[data-row="' + item.rowNum + '"][data-col="' + item.targetLetter + '"]'
+        );
+      }
+      if (dest) dest.textContent = item.nextVal;
     });
 
     appendEmptyRow();

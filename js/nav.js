@@ -26,6 +26,7 @@
     var modal = document.getElementById('launcher-modal');
     var closeBtn = document.getElementById('launcher-close');
     var dashBtn = document.getElementById('launcher-dashboard');
+    var govBtn = document.getElementById('launcher-governance');
     var helpBtn = document.getElementById('launcher-help');
     var notesBtn = document.getElementById('launcher-notes');
     var sidebarBtn = document.getElementById('launcher-sidebar');
@@ -138,6 +139,13 @@
     if (dashBtn) {
       dashBtn.addEventListener('click', function () {
         if (typeof window.setViewMode === 'function') window.setViewMode('analytics');
+        closeLauncher();
+      });
+    }
+
+    if (govBtn) {
+      govBtn.addEventListener('click', function () {
+        if (typeof window.setViewMode === 'function') window.setViewMode('governance');
         closeLauncher();
       });
     }
