@@ -1,5 +1,5 @@
 // Bump CACHE when you want to force-refresh all cached files.
-var CACHE = 'vault-recall-v1.3.1';
+var CACHE = 'vault-recall-v1.3.4';
 var FILES = [
   './', 'index.html', 'manifest.json',
   'styles/components.css', 'styles/layout.css', 'styles/qbank.css',
@@ -15,6 +15,7 @@ var FILES = [
   'js/state.js', 'js/storage.js', 'js/workspace.js',
 
   'js/supabase-client.js', 'js/cloud-sync.js', 'js/consent.js',
+  'js/governance-stats.js', 'js/ai-governance.js',
   
   'banks/AI.csv', 'banks/Business_Disciplines.csv', 'banks/Electric_Utility.csv',
   'banks/Cybersecurity.csv', 'banks/Prosci.csv', 'banks/PMP_2021.csv',

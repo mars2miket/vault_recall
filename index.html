@@ -103,6 +103,19 @@
                 <button class="seg-btn" data-mode="notes" type="button" data-i18n="notes">Notes</button>
                 <button id="qbank-open-btn" class="seg-btn" type="button" data-i18n="qbankBtn" data-i18n-title="questionBank">Q Bank</button>
                 <button class="seg-btn" data-mode="analytics" type="button" data-i18n="dashboard">Insights</button>
+                <button class="seg-btn" data-mode="governance" type="button" data-i18n="aiGovernance">AI Governance</button>
+              </div>
+              <div class="mobile-nav" id="mobile-nav">
+                <button id="mobile-nav-btn" class="mobile-nav-btn" type="button" aria-haspopup="true" aria-expanded="false">
+                  <span id="mobile-nav-label">Decks</span><span aria-hidden="true">▾</span>
+                </button>
+                <div id="mobile-nav-menu" class="mobile-nav-menu" role="menu">
+                  <button class="mobile-nav-item" data-mode="lists" type="button" data-i18n="decks">Decks</button>
+                  <button class="mobile-nav-item" data-mode="notes" type="button" data-i18n="notes">Notes</button>
+                  <button class="mobile-nav-item" id="mobile-nav-qbank" type="button" data-i18n="qbankBtn">Q Bank</button>
+                  <button class="mobile-nav-item" data-mode="analytics" type="button" data-i18n="dashboard">Insights</button>
+                  <button class="mobile-nav-item" data-mode="governance" type="button" data-i18n="aiGovernance">AI Governance</button>
+                </div>
               </div>
             </div>
 
@@ -125,6 +138,9 @@
 
           <!-- ═══════════════ ANALYTICS WORKSPACE ═══════════════ -->
           <div id="analytics-workspace"></div>
+
+          <!-- ═══════════════ AI GOVERNANCE WORKSPACE ═══════════════ -->
+          <div id="governance-workspace"></div>
 
           <!-- ═══════════════ LIST WORKSPACE ═══════════════ -->
           <div id="grid-workspace">
@@ -293,6 +309,7 @@
         <h3 class="modal-title" id="launcher-modal-title" data-i18n="menuTitle">Menu</h3>
         <div class="launcher-list">
           <button class="launcher-item" id="launcher-dashboard" type="button" data-i18n="dashboard">Insights</button>
+          <button class="launcher-item" id="launcher-governance" type="button" data-i18n="aiGovernance">AI Governance</button>
           <button class="launcher-item" id="launcher-help" type="button" data-i18n="showHint">Show help</button>
           <button class="launcher-item" id="launcher-notes" type="button" data-i18n="notes">Notes</button>
         </div>
@@ -438,6 +455,16 @@
     <span id="account-role-label" style="display: none;"></span>
   </div>
 </button></div>
+          <div class="settings-row settings-row-stack">
+            <div class="settings-row-text">
+              <span class="settings-row-label">AI study help (RAG)</span>
+              <span class="settings-row-desc" id="rag-toggle-desc">Use all my notes and decks to retrieve study context.</span>
+              <span class="settings-row-status" id="rag-toggle-status">Sign in to enable.</span>
+            </div>
+            <button id="rag-toggle" class="switch" type="button" role="switch" aria-checked="false" aria-label="AI study help (RAG)" aria-describedby="rag-toggle-desc rag-toggle-status" disabled>
+              <span class="switch-knob"></span>
+            </button>
+          </div>
         </div>
         <div class="modal-actions">
           <button class="modal-btn" id="settings-cancel" type="button" data-i18n="cancel">Cancel</button>
@@ -553,6 +580,8 @@
   <script src="js/exam.js"></script>
   <script src="js/analytics.js"></script>
   <script src="js/workspace.js"></script>
+  <script src="js/governance-stats.js"></script>
+  <script src="js/ai-governance.js"></script>
   
   <!-- Bootstrap -->
   <script src="js/main.js"></script>

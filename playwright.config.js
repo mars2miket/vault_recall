@@ -23,7 +23,18 @@ module.exports = defineConfig({
     {
       name: 'mobile-safari',
       use: { ...devices['iPhone 14'] }
-    }
+    },
+    // Watch mode is opt-in only, so default runs stay headless/invisible.
+    // Enable with: $env:PW_VISIBLE=1; npx playwright test --project=visible
+    ...(process.env.PW_VISIBLE ? [{
+      name: 'visible',
+      use: {
+        ...devices['Desktop Chrome'],
+        headless: false,
+        launchOptions: { slowMo: 400 },
+        video: 'on'
+      }
+    }] : [])
   ],
 
   webServer: {
