@@ -91,6 +91,7 @@
       policyBox.dataset.filled = '1';
       const clone = policySource.cloneNode(true);
       clone.querySelector('#privacy-back-btn')?.remove();
+      clone.querySelector('#privacy-consent-cta')?.remove();
       clone.removeAttribute('id');
       policyBox.replaceChildren(...clone.childNodes);
     }
