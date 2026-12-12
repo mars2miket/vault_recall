@@ -1,105 +1,113 @@
 # Vault Recall
 
-**Live Application:** [https://mars2miket.github.io/vault_recall/](https://mars2miket.github.io/vault_recall/)
+A local-first, multilingual study app built to enterprise AI governance standards: consent enforcement, data isolation, and controlled AI access — verified by automated testing on every release.
 
-Vault Recall is a lightweight, local-first Progressive Web App (PWA) designed to turn custom two-column key-value lists into instant, interactive memory tests. It fills the gap between account-mandatory flashcard applications and static spreadsheets by enabling users to paste custom lists, toggle privacy masks, run self-quizzes, listen to native text-to-speech pronunciation, and access optional cloud synchronization and serverless AI study feedback.
+**Live app:** https://mars2miket.github.io/vault_recall  
+**AI Governance dashboard:** https://mars2miket.github.io/vault_recall/#/ai-governance
 
----
+The governance dashboard is public and read-only. No sign-in is required to view the proof page.
 
-## 1. Product Overview & Key Personas
+## Why it exists
 
-Vault Recall solves core friction points in self-directed learning: standard flashcard platforms enforce account creation and lock data behind paywalls, while spreadsheets lack interactive testing mechanics, offline mobile support, and active recall features.
+Vault Recall started as a personal tool for learning Vietnamese. It became a working demonstration of a question every enterprise AI rollout faces: how do you give people useful AI help without giving up control of their data?
 
-### Targeted Use Cases & Personas
-* **Zero-Friction Learner:** Pastes lists of terms, hides target columns, and tests themselves immediately in the browser without registering an account.
-* **Mobile & Offline Learner:** Requires a Progressive Web App (PWA) that precaches static assets locally for uninterrupted studying in low-connectivity or offline environments.
-* **Cross-Device & AI-Assisted Learner:** Prefers automatic cloud synchronization across desktop and mobile alongside serverless AI-generated quiz reviews, backed by invite-only authentication and database security controls.
+The answer built into this app: AI stays off until the user approves it, guests' data never leaves their device, cloud data is isolated per user at the database level, and those controls are covered by automated tests that run on every push.
 
----
+## Enterprise controls at a glance
 
-## 2. Architecture & Engineering Philosophy
+| Control | What it does | How it is verified |
+| --- | --- | --- |
+| Consent gate | Cloud sync and AI stay blocked until the user accepts the current privacy policy | Client gate plus server-side check in the Edge Function; regression tests |
+| Data isolation | PostgreSQL Row-Level Security restricts each signed-in user to their own rows | RLS policies on user tables |
+| Controlled AI access | Gemini calls go through a Supabase Edge Function, never directly from the browser; rolling limit of 10 requests/day | Mocked AI contract tests and rate-limit handling tests |
+| Guest privacy | Guests run 100% in browser storage — no sign-up, no data leaves the device, and the AI endpoint is never touched | Playwright guest-mode tests |
+| Release verification | Playwright regression suite runs in GitHub Actions CI on every push | GitHub Actions results and the public AI Governance dashboard |
 
-Vault Recall was intentionally engineered without external JavaScript frameworks (such as React, Vue, or Svelte) or bundlers (Vite, Webpack). Instead, it adopts a **Zero-Build, Pure Vanilla JavaScript** architecture.
+## What the app does
 
-### Strategic Advantages of the Zero-Build Architecture
-* **Infinite Software Longevity & Zero Churn:** By building exclusively on standard Web APIs (DOM, Web Storage, Service Workers, Web Speech API), the application has zero third-party package dependencies. It runs natively in modern web browsers over time without breaking due to package deprecations or build tool updates.
-* **Sub-Second Performance & Minimal Overhead:** Eliminating framework bundles, virtual DOM diffing, and client hydration delays yields sub-second page loads and minimal memory consumption on mobile devices.
-* **Complete Architectural Transparency:** State management, DOM rendering, storage namespacing, and cloud sync pipelines are written directly in pure classic JavaScript modules (`state.js`, `storage.js`, `cloud-sync.js`), providing total operational visibility and precise control over data flow.
-* **AI-Assisted Engineering Leadership:** Developed using AI tools as a force multiplier under strict technical governance—defining product scope, establishing modular architecture, enforcing security policies (PostgreSQL Row-Level Security, CORS headers, rate limits), and implementing automated end-to-end testing (Playwright).
+- Build decks of term/definition cards, or take notes.
+- Quiz yourself from a deck and track results over time.
+- Get optional AI study feedback on missed items when signed in and after consent.
+- Use the interface in English, Vietnamese, or French.
+- Run offline as an installable progressive web app. Guests need no account.
 
----
+## How privacy and AI access work
 
-## 3. Core Features & Capabilities
+**Guests:** Everything stays in browser storage. There is no account, no cloud sync, and no AI call.
 
-* **Instant Deck Generation & Active Recall:** Converts any two-column dataset (terms/definitions, vocabulary/translations, study questions) into interactive grid decks with toggleable column visibility (`grid.js`).
-* **Interactive Testing Engine (`exam.js`):** Runs customizable quizzes with real-time scoring, missed-item tracking, adaptive True/False fallbacks, session hash validation, and duplicate entry detection (`duplicates.js`).
-* **Multi-Language Localization (`i18n.js`):** Full UI localization across English (`js/locales/en.js`), French (`js/locales/fr.js`), and Vietnamese (`js/locales/vi.js`).
-* **Text-to-Speech (TTS) Engine (`speech-engine.js`):** Native browser speech synthesis with sentence chunking, playback speed controls, voice selection (`speech-voices.js`), and popup controls (`speech-popups.js`).
-* **Built-in Question Bank (`qbank.js`):** Direct import of standardized CSV study decks (e.g., AI, Cybersecurity, Electric Utility, Prosci, PMP exam preparation materials) with automated distractor deduplication.
-* **Testing Analytics Dashboard (`analytics.js`):** Long-term tracking of test history, missed term frequency, and language-aware cached AI study reviews.
+**Signed-in users:** Cloud sync is invite-only. Before sync or AI unlocks, the user must accept the current privacy policy (v2026-12.1). Choosing “Not Now” keeps sync and AI blocked; the user can opt in later.
 
----
+**Server-side enforcement:** The `analyze-test` Edge Function checks consent after login verification and returns `consent_required` (403) before any AI call is made. The gate is not just a UI prompt.
 
-## 4. System Design & Hybrid Data Pipeline
+**Data isolation:** Supabase/PostgreSQL Row-Level Security restricts each signed-in user to their own rows.
 
-Vault Recall operates on a **Local-First, Hybrid Cloud** data architecture. Guest users run entirely inside local browser storage, while invited authenticated accounts receive automatic cloud synchronization and AI feature access.
+**AI boundary:** The browser never calls Gemini directly. Requests go through the Edge Function and are capped at 10 per rolling 24 hours. For signed-in cloud quizzes, saved AI feedback text and language are stored in Supabase for review and quality checks, disclosed in the privacy policy, and deleted with account data on deletion request.
 
-### 4.1 Local-First Engine & State Management
-* **`state.js`**: A custom publish-subscribe (pub/sub) state store managing app state, active decks, quiz progress, and UI preferences.
-* **`storage.js`**: Namespaced wrapper over `localStorage` ensuring clean data boundaries and immediate fallback for guest users.
-* **`sw.js`**: Service Worker managing offline asset precaching (`CACHE = 'vault-recall-v1.1.6'`), network-first Question Bank CSV updates, and offline app execution.
+## Proof: tests, CI, and AI evaluations
 
-### 4.2 Cloud Synchronization & Security Posture
-* **`supabase-client.js` & `cloud-sync.js`**: Manages authentication sessions and background database sync. Synchronous startup guards prevent stale local data flashing on page load, while tab-close flush handlers ensure pending updates are written to Supabase PostgreSQL.
-* **Invite-Only Security & Database Rules**: Disabled public registration and anonymous sign-ins in Supabase. PostgreSQL Row-Level Security (RLS) policies restrict database access strictly to authenticated account owners.
+- Automated Playwright regression testing covers app behavior, privacy consent gating, mocked AI responses, rate-limit handling, and AI quality evaluations, running in GitHub Actions CI on every push.
+- AI feedback evaluations are scored against an eval set in live and mock modes. Current scores are labeled **draft** until expert review; the public dashboard shows the measured numbers and that label.
+- The AI Governance dashboard is public for every visitor, signed in or not, and shows real measured numbers only.
 
-### 4.3 Serverless AI Study Feedback Pipeline
-* **Supabase Deno Edge Function (`analyze-test`)**: Secure serverless backend written in TypeScript that interfaces with the **Google Gemini API (`gemini-2.5-flash-lite`)**.
-* **Trigger Condition:** When an authenticated user completes a quiz of 3+ questions and misses at least one item, the Edge Function processes the missed items and returns an overall study tip and per-question explanations right on the results screen.
-* **AI Guardrails & Technical Safeguards:**
-  * **Session Authorization:** Validates user identity tokens inside function runtime.
-  * **CORS Preflight Handling:** Configured gateway settings alongside explicit runtime token verification to ensure browser preflight requests succeed cleanly.
-  * **Input Truncation:** Caps payload size to max 5 missed items (120 characters per item) with a 6-second timeout.
-  * **Database Rate Limiting:** Enforces a rolling limit of 10 AI requests per 24-hour period per user, tracked in `public.ai_usage_logs` via database security rules.
-  * **Safe DOM Rendering:** All AI feedback cards and dynamic lists are rendered into the DOM using safe node creation (`textContent` / `createElement` / `replaceChildren`) to prevent script injection.
+## Architecture
 
----
+- Framework-free vanilla JavaScript progressive web app; no build step.
+- The only runtime library is the Supabase client, loaded from CDN. Playwright and local static-server tooling are development dependencies.
+- Supabase/PostgreSQL provides invite-only cloud sync with Row-Level Security.
+- Gemini AI feedback runs through a Supabase Edge Function so API keys never reach the browser.
+- A service worker provides offline caching; cache-version bumps ship updates.
 
-## 5. Quality Assurance, UAT & Automated CI/CD
+The architecture choices are deliberate: local-first for privacy, zero-build for simplicity, and a server-side AI boundary for control.
 
-Vault Recall maintains quality and stability through automated end-to-end (E2E) testing and structured User Acceptance Testing (UAT).
+## Known limitations
 
-### 5.1 Automated E2E Testing Pipeline
-* **Playwright E2E Regression Suite (`tests/`):** Automated headless browser tests covering offline quiz execution, `localStorage` state persistence, quiz session invalidation, duplicate-option prevention, multi-language switching, input guardrails, mocked Edge Function JSON contracts, and HTTP `429` rate-limit resilience.
-* **GitHub Actions CI/CD (`.github/workflows/ci.yml`):** Automated pipeline triggered on every push and pull request to main. It spins up a local web server and runs the Playwright suite in desktop Chrome (a mobile Safari project is defined in the config); results are visible on the Actions tab.
+- Mobile speech playback can pause or stutter when switching tabs or locking the screen. Mobile browsers throttle background audio; sentence chunking and heartbeat checks help but do not fully overcome operating-system limits.
+- Cloud sync is invite-only; there is no public sign-up.
+- AI evaluation scores are draft until expert review.
+- A few friends have tried the app and liked it, but it has not yet had extensive user testing because the feedback-capture feature is still planned.
 
-### 5.2 Key UAT Issues Diagnosed & Resolved
-* **Quiz Session Integrity (`exam.js`):** Tied persisted quiz sessions (`version: 2`) to both the active deck key and a row content hash to automatically invalidate stale quizzes on deck switches or edits while preserving valid sessions across async cloud hydration.
-* **Adaptive Mode Guardrails & Option Deduplication (`exam.js`, `grid.js`, `qbank.js`):** Deduplicated Question Bank distractors at import time, padded partial distractor sets from category answers, added live readiness hints under **Start Test**, and automatically fell back to True/False per question when fewer than 4 unique answers exist.
-* **Fallback Localization & Mid-Quiz Language Stability (`i18n.js`, `exam.js`, `analytics.js`, `js/locales/*.js`):** Updated `t()` to honor fallback strings, localized AI Quick Review labels and hints across English, Vietnamese, and French, and prevented mid-question language switches from resetting or double-counting answered items.
-* **Mobile Text-to-Speech Interruption (`speech-engine.js`):** known limitation: Speech playback can still pause or stutter on mobile when switching tabs or locking the screen, because mobile browsers throttle background audio. Sentence chunking and heartbeat checks are in place, but they do not fully overcome these browser/OS limits; a complete fix is still being explored.
-* **Responsive Mobile Navigation (`speech-popups.js`, `nav.js`):** Designed dynamic drawer and popup menus to optimize navigation on small viewports.
-* **Duplicate Word Validation (`duplicates.js`):** Added yellow visual highlighting for duplicate deck entries to prevent scoring anomalies.
-* **Sync Reload Isolation (`cloud-sync.js`, `main.js`):** Prevented stale local data flashing on reload by adding synchronous startup initialization prior to cloud hydration.
-* **Gateway Authorization Preflight Handling (`analyze-test/index.ts`):** Resolved API gateway blocking on browser preflight requests by handling authorization logic inside the Edge Function runtime.
+## Roadmap — planned, not yet built
 
----
+1. Human-review loop for saved AI feedback, so reviewed results become the quality evidence bar.
+2. Deck governance: reviewer assignment, expert-reviewed status, and category/tag/source cleanup.
+3. Feedback-capture MVP to support wider user testing.
+4. Security hardening: access-control tests, server-side rate-limit enforcement test, Content Security Policy, secret/dependency scanning in CI, and encrypted backups with a restore drill.
+5. Anomaly-detection checks for unusual AI, sync, auth, and import activity.
+6. Large-deck performance test (1,000–5,000 rows) with a stated performance budget.
+7. Per-deck/per-note opt-in RAG. The design is settled, but RAG, embeddings, and vector search are not built yet.
 
-## 6. Codebase File Structure
+## Running it locally
 
-| Module / File | Responsibility |
-| :--- | :--- |
-| `main.js` | Core app initialization and script load ordering |
-| `state.js` | Reactive pub/sub state manager |
-| `storage.js` | Namespaced `localStorage` persistence layer |
-| `cloud-sync.js` | Local-to-cloud sync pipeline with Supabase PostgreSQL |
-| `grid.js` | Interactive two-column grid rendering, readiness hints, and DOM node management |
-| `exam.js` | Self-testing quiz engine, session hash validation, and AI feedback container |
-| `analytics.js` | Test analytics dashboard, performance history, and language-aware AI review display |
-| `qbank.js` | Pre-built CSV question bank importer with distractor deduplication |
-| `js/i18n.js` / `js/locales/*.js` | Multi-language internationalization engine (EN, FR, VI) with fallback support |
-| `speech-*.js` | Web Speech API integration, chunking, voice selection, and popups |
-| `sw.js` | Service Worker offline asset precaching and network-first CSV routing |
-| `supabase/functions/analyze-test/` | Deno Edge Function invoking Google Gemini API |
-| `tests/*.spec.js` | Playwright automated E2E regression test suite |
-| `.github/workflows/ci.yml` | GitHub Actions CI/CD gating pipeline |
+Guest mode needs no configuration. Clone the repo and serve the folder with any static server:
+
+```bash
+git clone https://github.com/mars2miket/vault_recall.git
+cd vault_recall
+npx http-server .
+```
+
+Then open the local URL printed by the server.
+
+To run the desktop Chromium test project:
+
+```bash
+npm install
+npx playwright install chromium
+npx playwright test --project=chromium-desktop
+```
+
+Signed-in cloud sync and AI feedback require the project's Supabase configuration and an invited account.
+
+## Repository layout
+
+- `index.html` — app entry point
+- `js/` — application modules, including consent, cloud sync, grid, notes, quiz, speech, and AI Governance
+- `styles/` — CSS tokens, layout, components, and responsive rules
+- `tests/` — Playwright regression tests
+- `evals/` — AI feedback evaluation set and runner
+- `banks/` — starter deck content
+- `supabase/functions/analyze-test/` — serverless AI feedback endpoint with consent and rate-limit checks
+
+## About the builder
+
+Built solo by Michael Tran, an enterprise project/product professional (Visa, Wells Fargo) repositioning into business systems analysis and implementation work. AI was used as a co-builder; product vision, scope, architecture and privacy tradeoffs, UAT, and release decisions were mine. The project is a learning and portfolio piece — it is not a product for sale.
