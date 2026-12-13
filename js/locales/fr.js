@@ -254,6 +254,8 @@ qbankLoading: "Chargement...",
 qbankLoadErr: "Impossible de charger la banque de questions.",
 qbankNone: "Aucune catégorie trouvée.",
 qbankSelect: "Sélectionnez une catégorie.",
+qbankNotVerified: "Non vérifié",
+qbankNotVerifiedText: "Contenu en brouillon — les paquets de la Banque Q n’ont pas été vérifiés par un expert. Vérifiez les réponses importantes auprès d’une source fiable.",
 // Cloud Sync & Auth
 cloudSignIn: "Connexion Cloud",
 cloudSignInDesc: "Connectez-vous avec votre compte sur invitation pour synchroniser vos paquets, notes et résultats.",

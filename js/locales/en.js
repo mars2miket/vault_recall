@@ -260,6 +260,8 @@ qbankLoading: "Loading...",
 qbankLoadErr: "Could not load the question bank.",
 qbankNone: "No categories found.",
 qbankSelect: "Select a category.",
+qbankNotVerified: "Not verified",
+qbankNotVerifiedText: "Draft content — Q Bank decks have not been expert-verified. Check important answers against a trusted source.",
 // Cloud Sync & Auth
 cloudSignIn: "Cloud Sign In",
 cloudSignInDesc: "Sign in with your invite-only account to sync decks, notes, and test results.",

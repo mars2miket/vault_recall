@@ -291,14 +291,20 @@ input:focus {
    HINT CARD
    ========================================================================== */
 .hint-card {
-  background: linear-gradient(135deg, var(--accent-soft), rgba(11, 79, 92, 0.12));
+  background: var(--bg-surface);
   border: 1px solid var(--accent-mid);
-  border-radius: 8px;
-  padding: 12px 14px;
-  position: relative;
-  flex-shrink: 0;
-  max-height: 26vh;
+  border-radius: 12px;
+  padding: 18px 20px;
+  position: fixed;
+  top: 76px;
+  left: 50%;
+  transform: translateX(-50%);
+  width: min(720px, calc(100vw - 32px));
+  max-height: calc(100dvh - 110px);
   overflow-x: hidden;
+  overflow-y: auto;
+  z-index: calc(var(--z-modal) + 30);
+  box-shadow: 0 18px 50px rgba(15, 23, 42, 0.28), 0 0 0 9999px rgba(15, 23, 42, 0.45);
 }
 .hint-card h4 {
   margin: 0 0 6px;
@@ -950,6 +956,7 @@ input:focus {
 
 /* Account/profile modal opens from inside Settings, so it must stack above it */
 #role-modal { z-index: calc(var(--z-modal) + 10); }
+#cloud-login-modal { z-index: calc(var(--z-modal) + 20); }
 
 .modal-card {
   background: var(--bg-surface);
@@ -1824,7 +1831,19 @@ input:focus-visible {
 .privacy-agree-btn:hover { background: var(--accent-deep); }
 .privacy-agree-btn:disabled { opacity: 0.6; cursor: wait; }
 
-.hint-card.force-show { display: block !important; }
+.hint-card.force-show {
+  display: block !important;
+  position: fixed !important;
+  top: 76px !important;
+  left: 50% !important;
+  transform: translateX(-50%) !important;
+  width: min(720px, calc(100vw - 32px)) !important;
+  max-height: calc(100dvh - 110px) !important;
+  overflow-x: hidden !important;
+  overflow-y: auto !important;
+  z-index: calc(var(--z-modal) + 30) !important;
+  box-shadow: 0 18px 50px rgba(15, 23, 42, 0.28), 0 0 0 9999px rgba(15, 23, 42, 0.45) !important;
+}
 
 /* ==========================================================================
    AI GOVERNANCE (ai-governance.js) + mobile section dropdown

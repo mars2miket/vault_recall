@@ -257,6 +257,8 @@ qbankLoading: "Đang tải...",
 qbankLoadErr: "Không thể tải ngân hàng câu hỏi.",
 qbankNone: "Không tìm thấy danh mục.",
 qbankSelect: "Chọn một danh mục.",
+qbankNotVerified: "Chưa xác minh",
+qbankNotVerifiedText: "Nội dung bản nháp — các bộ thẻ trong Ngân hàng câu hỏi chưa được chuyên gia xác minh. Hãy kiểm tra các đáp án quan trọng với nguồn đáng tin cậy.",
 // Cloud Sync & Auth
 cloudSignIn: "Đăng nhập Cloud",
 cloudSignInDesc: "Đăng nhập bằng tài khoản được cấp quyền để đồng bộ bộ thẻ, ghi chú và kết quả kiểm tra.",

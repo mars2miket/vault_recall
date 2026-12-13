@@ -23,6 +23,7 @@
   var overlay, searchEl, listEl, statusEl, rowEl, countEl, hintEl;
   var resetBtn, importBtn, titleEl, cancelBtn, countLabel;
   var headerEl, backBtn, fileNameEl;
+  var disclosureEl, disclosureStampEl, disclosureTextEl;
 
   function t(key, fb) {
     var v = (window.__i18n__ && window.__i18n__.t) ? window.__i18n__.t(key) : null;
@@ -151,6 +152,13 @@
     var card = el('div', 'modal-card qbank-card');
     titleEl = el('h3', 'modal-title');
 
+    disclosureEl = el('div', 'qbank-disclosure');
+    disclosureEl.setAttribute('role', 'note');
+    disclosureStampEl = el('span', 'qbank-verification-stamp');
+    disclosureTextEl = el('p', 'qbank-disclosure-text');
+    disclosureEl.appendChild(disclosureStampEl);
+    disclosureEl.appendChild(disclosureTextEl);
+
     headerEl = el('div', 'qbank-header');
     backBtn = el('button', 'qbank-back'); backBtn.type = 'button';
     fileNameEl = el('span', 'qbank-header-name');
@@ -178,7 +186,7 @@
     importBtn = el('button', 'modal-btn confirm'); importBtn.type = 'button';
     actions.appendChild(resetBtn); actions.appendChild(cancelBtn); actions.appendChild(importBtn);
 
-    [titleEl, headerEl, searchEl, listEl, statusEl, rowEl, actions].forEach(function (n) { card.appendChild(n); });
+    [titleEl, disclosureEl, headerEl, searchEl, listEl, statusEl, rowEl, actions].forEach(function (n) { card.appendChild(n); });
     overlay.appendChild(card);
     document.body.appendChild(overlay);
 
@@ -206,6 +214,9 @@
 
   function applyLabels() {
     titleEl.textContent = t('qbankTitle', 'Question Bank');
+    disclosureStampEl.textContent = t('qbankNotVerified', 'Not verified');
+    disclosureTextEl.textContent = t('qbankNotVerifiedText',
+      'Draft content — Q Bank decks have not been expert-verified. Check important answers against a trusted source.');
     searchEl.placeholder = view === 'files'
       ? t('qbankSearchFiles', 'Search...')
       : t('qbankSearch', 'Search categories...');
@@ -215,6 +226,12 @@
     resetBtn.textContent = t('qbankReset', 'Reset category');
     cancelBtn.textContent = t('cancel', 'Cancel');
     importBtn.textContent = t('qbankImport', 'Create list');
+  }
+
+  function verificationStamp() {
+    var stamp = el('span', 'qbank-verification-stamp');
+    stamp.textContent = t('qbankNotVerified', 'Not verified');
+    return stamp;
   }
 
   // ─── Rendering ───────────────────────────────────────────────────────────
@@ -250,7 +267,7 @@
       var c = el('span', 'qbank-item-count');
       c.textContent = t('qbankLeft', '{left} of {total} left')
         .replace('{left}', tot.left).replace('{total}', tot.total);
-      btn.appendChild(n); btn.appendChild(c);
+      btn.appendChild(n); btn.appendChild(verificationStamp()); btn.appendChild(c);
       btn.addEventListener('click', function () { enterFile(file); });
       listEl.appendChild(btn);
     });
@@ -278,7 +295,7 @@
       var c = el('span', 'qbank-item-count');
       c.textContent = t('qbankLeft', '{left} of {total} left')
         .replace('{left}', leftIn(file, name, used)).replace('{total}', data[file][name].length);
-      btn.appendChild(n); btn.appendChild(c);
+      btn.appendChild(n); btn.appendChild(verificationStamp()); btn.appendChild(c);
       btn.addEventListener('click', function () { select(name); });
       listEl.appendChild(btn);
     });
