@@ -9,7 +9,18 @@
 @media (min-width: 701px) {
   /* No sidebar on desktop — hide its toggle */
   #sidebar-toggle { display: none; }
-  .mobile-playback-bar { height: 48px; }
+  .mobile-playback-bar {
+    align-self: center;
+    width: fit-content;
+    max-width: calc(100% - 4rem);
+    justify-content: center;
+    gap: 18px;
+    padding-inline: 18px;
+    height: 48px;
+    border: 1px solid var(--border-color);
+    border-bottom: 0;
+    border-radius: 12px 12px 0 0;
+  }
 
   /* Exam choices: 2-column grid */
   .exam-body.mode-choice,

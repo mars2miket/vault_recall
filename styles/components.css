@@ -22,10 +22,9 @@
               color var(--dur-slow) var(--ease),
               border-color var(--dur-slow) var(--ease);
 }
-.icon-btn:hover  { transform: scale(1.08); }
+.icon-btn:hover  { transform: scale(1.08); border-color: #6366F1; color: #6366F1; }
 .icon-btn:active { transform: scale(0.95); }
 
-.icon-btn:hover,
 .account-btn:hover {
   border-color: #6366F1;
   color: #6366F1;
@@ -353,19 +352,21 @@ input:focus {
   grid-template-columns: 1fr 1fr;
   grid-auto-rows: min-content;
   align-content: start;
-  border-top: 1px solid var(--border-strong);
-  border-left: 1px solid var(--border-strong);
+  border: 1px solid var(--border-color);
   background-color: var(--bg-surface);
-  border-radius: 8px;
-  flex: 0 1 auto;
+  border-radius: 12px;
+  /* Grid rows scroll inside the container (desktop + mobile). */
+  flex: 1 1 0;
   min-height: 0;
   overflow-x: hidden;
   overflow-y: auto;
+  -webkit-overflow-scrolling: touch;
   position: relative;
+  box-shadow: 0 1px 3px rgba(15, 23, 42, 0.06);
 }
 
 .cell {
-  padding: 6px;
+  padding: 10px 12px;
   border-right: 1px solid var(--border-strong);
   border-bottom: 1px solid var(--border-strong);
   min-height: 42px;
@@ -378,7 +379,6 @@ input:focus {
   position: sticky;
   top: 0;
   z-index: 2;
-  background-color: var(--bg-surface-2);
   background-color: var(--bg-surface-2);
   color: var(--text-primary);
   font-weight: 700;
@@ -397,6 +397,7 @@ input:focus {
 .header-cell .header-label {
   cursor: pointer;
   font-size: 15px;
+  font-weight: 600;
   display: block;
   flex: 1;
   text-align: left;
@@ -495,7 +496,6 @@ input:focus {
   justify-content: space-between;
   gap: 12px;
   flex-shrink: 0;
-  margin-top: auto;
   padding: 16px;
   background: var(--bg-app);
   border-radius: 8px;
@@ -511,19 +511,19 @@ input:focus {
 }
 
 .start-test-btn {
-  padding: 6px 18px;
+  padding: 10px 22px;
   white-space: nowrap;
   flex-shrink: 0;
-  border-radius: 8px;
-  font-size: 14px;
+  border-radius: 10px;
+  font-size: 15px;
   font-weight: 700;
   border: none;
-  background: linear-gradient(135deg, var(--accent-light), var(--accent-mid) 60%, var(--accent-deep));
+  background: var(--accent-mid);
   color: #fff;
   letter-spacing: 0.03em;
   transition: transform var(--dur-fast), opacity var(--dur-fast);
 }
-.start-test-btn:hover:not(:disabled) { transform: translateY(-1px); }
+.start-test-btn:hover:not(:disabled) { background: var(--accent-deep); transform: translateY(-1px); }
 .start-test-btn:disabled {
   background: var(--bg-surface);
   color: var(--text-muted);
@@ -598,15 +598,13 @@ input:focus {
   font-size: 15px;
   line-height: 1.6;
   color: var(--text-muted);
-  margin-bottom: 12px;
 }
+#privacy-workspace p { margin-bottom: 12px; }
+#privacy-workspace li { margin-bottom: 0.5rem; }
 #privacy-workspace ul {
   list-style-type: disc;
   padding-left: 1.5rem;
   margin-bottom: 1rem;
-}
-#privacy-workspace li {
-  margin-bottom: 0.5rem;
 }
 #privacy-workspace a {
   color: var(--focus-ring);
@@ -1664,18 +1662,6 @@ input:focus {
 .sync-pill.show { display: inline-flex; }
 .sync-pill:hover { filter: brightness(0.97); }
 
-#spreadsheet-container.spreadsheet-grid {
-  border: 1px solid var(--border-color);
-  border-radius: 12px;
-  /* Grid rows scroll inside the container (desktop + mobile).
-     Was overflow:hidden with no flex sizing, so long decks could not scroll. */
-  flex: 1 1 0;
-  min-height: 0;
-  overflow-y: auto;
-  -webkit-overflow-scrolling: touch;
-  background: var(--bg-surface);
-  box-shadow: 0 1px 3px rgba(15, 23, 42, 0.06);
-}
 #spreadsheet-container .header-cell {
   position: sticky;
   top: 0;
@@ -1786,17 +1772,6 @@ input:focus {
   opacity: 0.5;
   cursor: not-allowed;
 }
-.cell { padding: 10px 12px; }
-.header-cell .header-label { font-size: 15px; font-weight: 600; }
-
-.start-test-btn {
-  background: var(--accent-mid);
-  border-radius: 10px;
-  padding: 10px 22px;
-  font-size: 15px;
-}
-.start-test-btn:hover:not(:disabled) { background: var(--accent-deep); }
-
 button:focus-visible,
 a:focus-visible,
 select:focus-visible,
@@ -1858,8 +1833,8 @@ input:focus-visible {
 .gov-detail { margin: 0; color: var(--text-muted); font-size: 0.95rem; line-height: 1.5; }
 .gov-badge { align-self: flex-start; font-size: 0.72rem; font-weight: 700; padding: 2px 8px; border-radius: 999px; color: var(--state-incorrect); background: var(--state-incorrect-soft); }
 .gov-panel-title { margin: 0 0 0.5rem; font-size: 0.85rem; text-transform: uppercase; letter-spacing: 0.05em; color: var(--text-muted); }
-.gov-body, .gov-note { margin: 0; font-size: 0.95rem; line-height: 1.55; }
-.gov-note { margin-top: 0.5rem; color: var(--text-muted); }
+.gov-body { margin: 0; font-size: 0.95rem; line-height: 1.55; }
+.gov-note { margin: 0.5rem 0 0; color: var(--text-muted); font-size: 0.95rem; line-height: 1.55; }
 .gov-trend-row { display: flex; align-items: center; gap: 12px; margin-bottom: 0.7rem; }
 .gov-trend-label { flex: 0 0 170px; font-size: 0.85rem; }
 .gov-trend-bar { flex: 1; min-width: 60px; height: 12px; border-radius: 999px; background: var(--border-color); overflow: hidden; }
@@ -1891,7 +1866,7 @@ input:focus-visible {
 .deck-review-section h4 { margin: 0 0 10px; color: var(--text-primary); }
 .deck-review-muted { color: var(--text-muted); }
 .deck-review-status { min-height: 1.4em; color: var(--accent-mid); }
-.deck-review-status.is-error { color: var(--danger-color); }
+.deck-review-status.is-error { color: var(--state-incorrect); }
 .deck-review-full { width: 100%; margin: 6px 0 12px; }
 .deck-review-list { display: grid; gap: 8px; }
 .deck-review-row { display: flex; justify-content: space-between; gap: 12px; align-items: center; width: 100%; padding: 10px 12px; border: 1px solid var(--border-color); border-radius: 10px; background: var(--bg-surface); color: var(--text-primary); text-align: left; }

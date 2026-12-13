@@ -146,7 +146,6 @@
 .workspace-footer-link {
   text-align: center;
   flex-shrink: 0;
-  margin-top: auto;
   padding-top: 8px;
 }
 
@@ -158,27 +157,16 @@
   display: none;
 }
 
-[data-view-mode="lists"] #grid-workspace {
+[data-view-mode="lists"] #grid-workspace,
+[data-view-mode="notes"] #notes-workspace,
+[data-view-mode="privacy"] #privacy-workspace {
   display: flex;
   flex-direction: column;
   flex: 1;
   min-height: 0;
 }
 
-[data-view-mode="notes"] #notes-workspace {
-  display: flex;
-  flex-direction: column;
-  flex: 1;
-  min-height: 0;
-}
-
-[data-view-mode="analytics"] #analytics-workspace {
-  display: block;
-  flex: 1 1 0;
-  min-height: 0;
-  overflow-y: auto;
-}
-
+[data-view-mode="analytics"] #analytics-workspace,
 [data-view-mode="governance"] #governance-workspace {
   display: block;
   flex: 1 1 0;
@@ -187,10 +175,6 @@
 }
 
 [data-view-mode="privacy"] #privacy-workspace {
-  display: flex;
-  flex-direction: column;
-  flex: 1;
-  min-height: 0;
   overflow-y: auto;
 }
 

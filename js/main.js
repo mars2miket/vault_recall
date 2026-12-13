@@ -260,6 +260,12 @@ document.addEventListener('click', function (e) {
   var selected = null;
   var selectedAssigned = false;
 
+  function syncReviewButtonVisibility() {
+    var mode = state().viewMode || 'lists';
+    openBtn.hidden = mode !== 'lists';
+    if (mode !== 'lists') close();
+  }
+
   function text(tag, value, cls) {
     var el = document.createElement(tag);
     if (cls) el.className = cls;
@@ -406,6 +412,12 @@ document.addEventListener('click', function (e) {
   function close() {
     modal.classList.remove('visible');
     modal.setAttribute('aria-hidden', 'true');
+  }
+  syncReviewButtonVisibility();
+  if (window.subscribe) {
+    window.subscribe(function (next, prev) {
+      if (next.viewMode !== prev.viewMode) syncReviewButtonVisibility();
+    });
   }
   openBtn.addEventListener('click', open);
   document.getElementById('deck-review-close').addEventListener('click', close);
