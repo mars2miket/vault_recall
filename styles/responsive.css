@@ -193,3 +193,12 @@
   .seg-toggle { display: none; }
   .mobile-nav { display: block; flex: 1; }
 }
+
+
+/* AI Governance: six cards stack on mobile instead of crowding two per row. */
+@media (max-width: 700px) {
+  .gov-grid { grid-template-columns: 1fr; }
+  .gov-trend-label { flex-basis: 128px; }
+  .gov-audit-item { flex-direction: column; gap: 2px; }
+  .gov-audit-date { flex-basis: auto; }
+}

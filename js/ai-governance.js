@@ -27,50 +27,50 @@
   }
 
   // ─── Rendering ───────────────────────────────────────────────────────────
+  function metricCard(label, value, detail) {
+    var card = el('section', 'gov-card');
+    card.appendChild(el('span', 'gov-lbl', label));
+    card.appendChild(el('span', 'gov-val', value));
+    if (detail) card.appendChild(el('p', 'gov-detail', detail));
+    return card;
+  }
+
   function renderGovernance() {
     var container = document.getElementById('governance-workspace');
     var s = stats();
     if (!container || !s) return;
 
     container.replaceChildren();
-
     container.appendChild(el('h2', 'gov-title', t('aiGovernance', 'AI Governance')));
     container.appendChild(el('p', 'gov-sub',
-      t('govSubtitle', 'How AI is governed in Vault Recall — measured results, consent controls, and an audit trail. Public and read-only.')));
+      t('govSubtitle', 'Measured AI quality, enforced privacy controls, and a dated record of changes. Public and read-only.')));
 
-    // KPI cards
-    var kpi = el('div', 'gov-kpi-grid');
+    // Exactly six cards: three rows of two on desktop, stacked on mobile.
+    var grid = el('div', 'gov-grid');
 
-    var liveCard = el('div', 'gov-card');
-    liveCard.appendChild(el('span', 'gov-val', s.eval.live.pct + '%'));
-    liveCard.appendChild(el('span', 'gov-lbl',
-      t('govEvalLive', 'Live AI eval') + ' · ' + s.eval.live.passed + '/' + s.eval.live.total));
-    liveCard.appendChild(el('span', 'gov-badge', t('govDraftBadge', 'Draft set — not expert-reviewed yet')));
-    kpi.appendChild(liveCard);
+    var liveCard = metricCard(
+      t('govEvalLive', 'Live AI evaluation'),
+      s.eval.live.pct + '%',
+      s.eval.live.passed + '/' + s.eval.live.total + ' · ' + s.eval.live.date
+    );
+    liveCard.appendChild(el('span', 'gov-badge', t('govDraftBadge', 'Draft set — pending expert review')));
+    grid.appendChild(liveCard);
 
-    var mockCard = el('div', 'gov-card');
-    mockCard.appendChild(el('span', 'gov-val', s.eval.mock.pct + '%'));
-    mockCard.appendChild(el('span', 'gov-lbl',
-      t('govEvalMock', 'Mock AI eval') + ' · ' + s.eval.mock.passed + '/' + s.eval.mock.total));
-    kpi.appendChild(mockCard);
+    grid.appendChild(metricCard(
+      t('govEvalMock', 'Mock AI evaluation'),
+      s.eval.mock.pct + '%',
+      s.eval.mock.passed + '/' + s.eval.mock.total + ' · ' + s.eval.mock.date
+    ));
 
-    var testCard = el('div', 'gov-card');
-    testCard.appendChild(el('span', 'gov-val', String(s.tests.count)));
-    testCard.appendChild(el('span', 'gov-lbl',
-      t('govTests', 'Automated tests in CI') + ' · +' + s.tests.skippedInCi + ' ' +
-      t('govTestsSkipped', 'live eval skipped in CI')));
-    kpi.appendChild(testCard);
+    grid.appendChild(metricCard(
+      t('govTests', 'Automated tests'),
+      String(s.tests.count),
+      t('govTestsDetail', 'Playwright regression tests in GitHub Actions CI on every push') +
+        ' · +' + s.tests.skippedInCi + ' ' + t('govTestsSkipped', 'live eval skipped in CI')
+    ));
 
-    var consentCard = el('div', 'gov-card');
-    consentCard.appendChild(el('span', 'gov-val', 'v' + s.consent.policyVersion));
-    consentCard.appendChild(el('span', 'gov-lbl', t('govConsentKpi', 'Privacy consent gate')));
-    kpi.appendChild(consentCard);
-
-    container.appendChild(kpi);
-
-    // Eval trend
-    var trendPanel = el('section', 'gov-panel');
-    trendPanel.appendChild(el('h3', 'gov-panel-title', t('govTrendTitle', 'AI evaluation trend')));
+    var trendCard = el('section', 'gov-card');
+    trendCard.appendChild(el('h3', 'gov-panel-title', t('govTrendTitle', 'AI evaluation trend')));
     s.eval.trend.forEach(function (point) {
       var row = el('div', 'gov-trend-row');
       row.appendChild(el('span', 'gov-trend-label', t(point.labelKey, point.labelKey) + ' · ' + point.date));
@@ -80,42 +80,39 @@
       barWrap.appendChild(fill);
       row.appendChild(barWrap);
       row.appendChild(el('span', 'gov-trend-val', point.pct + '%'));
-      trendPanel.appendChild(row);
+      trendCard.appendChild(row);
     });
-    trendPanel.appendChild(el('p', 'gov-note',
+    trendCard.appendChild(el('p', 'gov-note',
       t('govDraftNote', 'The live score uses a draft evaluation set. It becomes enterprise evidence only after expert review.')));
-    container.appendChild(trendPanel);
+    grid.appendChild(trendCard);
 
-    // Consent gate
-    var consentPanel = el('section', 'gov-panel');
-    consentPanel.appendChild(el('h3', 'gov-panel-title', t('govConsentTitle', 'Consent gate')));
-    consentPanel.appendChild(el('p', 'gov-body',
-      t('govConsentBody', 'Cloud sync and AI feedback stay off until a signed-in user accepts the current Privacy Policy. The server checks consent before any AI call and blocks the request when consent is missing. Guests never leave the device.')));
-    container.appendChild(consentPanel);
-
-    // Guardrails
-    var guardPanel = el('section', 'gov-panel');
-    guardPanel.appendChild(el('h3', 'gov-panel-title', t('govGuardrailsTitle', 'AI guardrails')));
-    var guardList = el('ul', 'gov-list');
+    // Consent is one enforced control, not a separate overlapping section.
+    var controlsCard = el('section', 'gov-card');
+    controlsCard.appendChild(el('h3', 'gov-panel-title', t('govControlsTitle', 'Controls')));
+    var controlsList = el('ul', 'gov-list');
     s.guardrails.forEach(function (g) {
-      guardList.appendChild(el('li', null, t(g.key, g.key)));
+      controlsList.appendChild(el('li', null, t(g.key, g.key)));
     });
-    guardPanel.appendChild(guardList);
-    container.appendChild(guardPanel);
+    controlsCard.appendChild(controlsList);
+    controlsCard.appendChild(el('p', 'gov-note',
+      t('govPolicyVersion', 'Privacy Policy') + ' v' + s.consent.policyVersion));
+    grid.appendChild(controlsCard);
 
-    // Audit trail
-    var auditPanel = el('section', 'gov-panel');
-    auditPanel.appendChild(el('h3', 'gov-panel-title', t('govAuditTitle', 'Audit trail')));
+    var auditCard = el('section', 'gov-card');
+    auditCard.appendChild(el('h3', 'gov-panel-title', t('govAuditTitle', 'Audit trail · newest first')));
     var auditList = el('ul', 'gov-audit-list');
-    s.audit.forEach(function (a) {
+    s.audit.slice().sort(function (a, b) {
+      return String(b.date).localeCompare(String(a.date));
+    }).forEach(function (a) {
       var item = el('li', 'gov-audit-item');
       item.appendChild(el('span', 'gov-audit-date', a.date));
       item.appendChild(el('span', 'gov-audit-text', t(a.key, a.key)));
       auditList.appendChild(item);
     });
-    auditPanel.appendChild(auditList);
-    container.appendChild(auditPanel);
+    auditCard.appendChild(auditList);
+    grid.appendChild(auditCard);
 
+    container.appendChild(grid);
     container.appendChild(el('p', 'gov-verified',
       t('govLastVerified', 'Last verified') + ': ' + s.lastVerified + ' · ' +
       t('govCiGreen', 'CI green') + ' ' + s.tests.lastGreen));

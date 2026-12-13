@@ -30,6 +30,16 @@ test.describe('AI Governance page (guest)', () => {
     await expect(ws).toContainText('53/65');
     await expect(ws).toContainText('Draft set');
     await expect(ws).toContainText('Last verified');
+    await expect(ws.locator('.gov-card')).toHaveCount(6);
+    await expect(ws.locator('.gov-card').nth(0)).toContainText('Live AI eval');
+    await expect(ws.locator('.gov-card').nth(1)).toContainText('Mock AI eval');
+    await expect(ws.locator('.gov-card').nth(2)).toContainText('Automated tests');
+    await expect(ws.locator('.gov-card').nth(3)).toContainText('AI evaluation trend');
+    await expect(ws.locator('.gov-card').nth(4)).toContainText('Controls');
+    await expect(ws.locator('.gov-card').nth(5)).toContainText('Audit trail');
+    await expect(ws).not.toContainText('Privacy consent gate');
+    const auditDates = await ws.locator('.gov-audit-date').allTextContents();
+    expect(auditDates).toEqual([...auditDates].sort().reverse());
   });
 
   test('deep link opens the governance view', async ({ page }) => {
