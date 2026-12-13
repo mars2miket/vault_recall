@@ -760,6 +760,7 @@
     signIn: signIn,
     signOut: signOut,
     flushPending: flushPending,
+    getDeckId: function (listName) { return listIds[listName] || null; },
     saveTestResult: saveTestResultCloud,
     updateTestResultAIFeedback: updateTestResultAIFeedback,
     getTestResults: getTestResultsCloud,

@@ -132,6 +132,7 @@
                 <button id="list-export-btn" class="mgmt-btn" type="button" data-i18n-title="expList" data-i18n="expList">Exp</button>
                 <button id="list-import-btn" class="mgmt-btn" type="button" data-i18n-title="impList" data-i18n="impList">Imp</button>
                 <button id="mgmt-delete-btn" class="mgmt-btn" type="button" data-i18n-title="deleteList" data-i18n="delete">Delete 🗑</button>
+                <button id="deck-review-open-btn" class="mgmt-btn" type="button">Review</button>
               </div>
             </div>
           </div>
@@ -548,6 +549,28 @@
     </div>
   </div>
 
+
+  <!-- Governed deck review -->
+  <div class="modal-overlay" id="deck-review-modal" role="dialog" aria-modal="true" aria-labelledby="deck-review-title" aria-hidden="true">
+    <div class="modal-card deck-review-card">
+      <h3 class="modal-title" id="deck-review-title">Governed Deck Review</h3>
+      <p class="cloud-login-desc">Submit the current synced deck, track your requests, and complete reviews assigned to you.</p>
+      <p id="deck-review-status" class="deck-review-status" role="status" aria-live="polite"></p>
+      <section class="deck-review-section">
+        <h4>Submit current deck</h4>
+        <p id="deck-review-current" class="deck-review-muted"></p>
+        <label class="ctrl-label" for="deck-review-reviewer">Reviewer</label>
+        <select id="deck-review-reviewer" class="ctrl-select deck-review-full"></select>
+        <button id="deck-review-submit" class="modal-btn confirm" type="button">Submit for review</button>
+      </section>
+      <section class="deck-review-section"><h4>Notifications</h4><div id="deck-review-notifications" class="deck-review-list"></div></section>
+      <section class="deck-review-section"><h4>My requests</h4><div id="deck-review-mine" class="deck-review-list"></div></section>
+      <section class="deck-review-section"><h4>Assigned to me</h4><div id="deck-review-assigned" class="deck-review-list"></div></section>
+      <section class="deck-review-section" id="deck-review-detail" hidden></section>
+      <div class="modal-actions"><button id="deck-review-close" class="modal-btn" type="button">Close</button></div>
+    </div>
+  </div>
+
   <!-- Scripts -->
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
   <script src="js/supabase-client.js"></script>
@@ -582,6 +605,7 @@
   <script src="js/workspace.js"></script>
   <script src="js/governance-stats.js"></script>
   <script src="js/ai-governance.js"></script>
+  <script src="js/deck-review.js"></script>
   
   <!-- Bootstrap -->
   <script src="js/main.js"></script>

@@ -1,0 +1,302 @@
+// Vault Recall — Governed deck review data layer.
+//
+// This file intentionally contains no screen markup. It is the browser-side
+// contract for the governed review workflow: consent checks, canonical deck
+// hashing, review submission, reviewer decisions, immutable-snapshot reads,
+// revocation, and in-app notifications.
+//
+// Security boundary: this client code is not the enforcement point. Supabase
+// Row-Level Security and the RPC functions named below must verify ownership,
+// current consent, reviewer assignment, qualification, and status transitions
+// again on the server. Approval must create the snapshot, decision/attestation
+// record, audit event, and notifications atomically in the database.
+
+(function () {
+  'use strict';
+
+  var REVIEW_STANDARD_VERSION = '2026-12.1';
+  var ATTESTATION_TEXT =
+    'I attest that I am qualified to review this subject area, I reviewed ' +
+    'the exact submitted version identified by its content hash, and my ' +
+    'decision is based on accuracy, source clarity, completeness, and ' +
+    'suitability for AI use.';
+
+  var REJECTION_REASONS = [
+    'inaccurate_content',
+    'junk_or_duplicate_data',
+    'unclear_source',
+    'privacy_or_sensitive_content',
+    'incomplete',
+    'not_ready',
+  ];
+
+  function client() {
+    return (typeof window !== 'undefined' && window.supabaseClient) || null;
+  }
+
+  function policyVersion() {
+    return (
+      (typeof window !== 'undefined' && window.PRIVACY_POLICY_VERSION) ||
+      '2026-12.1'
+    );
+  }
+
+  function requireClient() {
+    var c = client();
+    if (!c) throw new Error('Deck review is unavailable: Supabase client missing.');
+    return c;
+  }
+
+  function cleanText(value) {
+    return String(value == null ? '' : value).trim();
+  }
+
+  function requireText(value, label) {
+    var text = cleanText(value);
+    if (!text) throw new Error(label + ' is required.');
+    return text;
+  }
+
+  function normalizeCard(card, index) {
+    if (!card || typeof card !== 'object') {
+      throw new Error('Card ' + (index + 1) + ' is invalid.');
+    }
+
+    // Accept the app's stored row shape ({ a, b }) and the clearer review
+    // shape ({ front, back }). The submitted snapshot always stores front/back.
+    var front = cleanText(card.front != null ? card.front : card.a);
+    var back = cleanText(card.back != null ? card.back : card.b);
+
+    if (!front && !back) return null;
+    if (!front || !back) {
+      throw new Error('Card ' + (index + 1) + ' needs both a front and a back.');
+    }
+    return { front: front, back: back };
+  }
+
+  function normalizeCards(cards) {
+    if (!Array.isArray(cards)) throw new Error('Deck cards must be an array.');
+    var normalized = [];
+    cards.forEach(function (card, index) {
+      var next = normalizeCard(card, index);
+      if (next) normalized.push(next);
+    });
+    if (!normalized.length) throw new Error('A deck needs at least one complete card for review.');
+    return normalized;
+  }
+
+  function canonicalize(value) {
+    if (Array.isArray(value)) return value.map(canonicalize);
+    if (value && typeof value === 'object') {
+      var out = {};
+      Object.keys(value).sort().forEach(function (key) {
+        out[key] = canonicalize(value[key]);
+      });
+      return out;
+    }
+    return value;
+  }
+
+  function canonicalDeckPayload(deckName, cards) {
+    return canonicalize({
+      cards: normalizeCards(cards),
+      deck_name: requireText(deckName, 'Deck name'),
+      review_standard_version: REVIEW_STANDARD_VERSION,
+    });
+  }
+
+  async function sha256Hex(text) {
+    var cryptoObj = typeof window !== 'undefined' ? window.crypto : null;
+    if (!cryptoObj || !cryptoObj.subtle || typeof TextEncoder === 'undefined') {
+      throw new Error('Secure hashing is unavailable in this browser context.');
+    }
+    var bytes = new TextEncoder().encode(text);
+    var digest = await cryptoObj.subtle.digest('SHA-256', bytes);
+    return Array.from(new Uint8Array(digest))
+      .map(function (byte) { return byte.toString(16).padStart(2, '0'); })
+      .join('');
+  }
+
+  async function hashDeck(deckName, cards) {
+    var payload = canonicalDeckPayload(deckName, cards);
+    return {
+      payload: payload,
+      contentHash: await sha256Hex(JSON.stringify(payload)),
+    };
+  }
+
+  async function currentUser() {
+    if (
+      typeof window !== 'undefined' &&
+      window.cloudSync &&
+      typeof window.cloudSync.getUser === 'function'
+    ) {
+      var syncedUser = window.cloudSync.getUser();
+      if (syncedUser) return syncedUser;
+    }
+
+    var c = requireClient();
+    if (!c.auth || typeof c.auth.getSession !== 'function') return null;
+    var res = await c.auth.getSession();
+    if (res.error) throw res.error;
+    return (res.data && res.data.session && res.data.session.user) || null;
+  }
+
+  async function requireConsentedUser() {
+    var user = await currentUser();
+    if (!user) throw new Error('Sign in to use deck review.');
+
+    var c = requireClient();
+    var res = await c
+      .from('user_consents')
+      .select('policy_version')
+      .eq('user_id', user.id)
+      .maybeSingle();
+    if (res.error) throw res.error;
+    if (!res.data || res.data.policy_version !== policyVersion()) {
+      throw new Error('Accept the current Privacy Policy to use deck review.');
+    }
+    return user;
+  }
+
+  async function callRpc(name, args) {
+    var c = requireClient();
+    var res = await c.rpc(name, args || {});
+    if (res.error) throw res.error;
+    return res.data;
+  }
+
+  // Reviewer choices must come from qualification records, not from a free-form
+  // email field. The database should expose only reviewers the signed-in user
+  // is allowed to assign for the selected subject scope.
+  async function listAssignableReviewers(subjectScope) {
+    await requireConsentedUser();
+    return callRpc('list_assignable_deck_reviewers', {
+      p_subject_scope: cleanText(subjectScope) || null,
+    });
+  }
+
+  async function submitDeckForReview(input) {
+    input = input || {};
+    await requireConsentedUser();
+
+    var deckId = requireText(input.deckId, 'Deck ID');
+    var reviewerId = requireText(input.reviewerId, 'Reviewer');
+    var hashed = await hashDeck(input.deckName, input.cards);
+
+    return callRpc('submit_deck_review', {
+      p_deck_id: deckId,
+      p_reviewer_id: reviewerId,
+      p_deck_name: hashed.payload.deck_name,
+      p_cards: hashed.payload.cards,
+      p_content_hash: hashed.contentHash,
+      p_review_standard_version: REVIEW_STANDARD_VERSION,
+      p_previous_request_id: cleanText(input.previousRequestId) || null,
+    });
+  }
+
+  async function listMyReviewRequests() {
+    await requireConsentedUser();
+    return callRpc('list_my_deck_review_requests', {});
+  }
+
+  async function listAssignedReviewRequests() {
+    await requireConsentedUser();
+    return callRpc('list_assigned_deck_review_requests', {});
+  }
+
+  async function getReviewRequest(requestId) {
+    await requireConsentedUser();
+    return callRpc('get_deck_review_request', {
+      p_request_id: requireText(requestId, 'Review request ID'),
+    });
+  }
+
+  async function decideReview(input) {
+    input = input || {};
+    await requireConsentedUser();
+
+    var decision = cleanText(input.decision).toLowerCase();
+    if (decision !== 'approved' && decision !== 'rejected') {
+      throw new Error('Decision must be approved or rejected.');
+    }
+    if (input.attestationAccepted !== true) {
+      throw new Error('Reviewer attestation is required.');
+    }
+
+    var reasonCode = cleanText(input.reasonCode) || null;
+    var reason = requireText(input.reason, 'Decision reason');
+    if (decision === 'rejected') {
+      if (!reasonCode || REJECTION_REASONS.indexOf(reasonCode) === -1) {
+        throw new Error('Choose a valid rejection reason.');
+      }
+    } else {
+      reasonCode = null;
+    }
+
+    return callRpc('decide_deck_review', {
+      p_request_id: requireText(input.requestId, 'Review request ID'),
+      p_decision: decision,
+      p_reason_code: reasonCode,
+      p_reason: reason,
+      p_attestation_text: ATTESTATION_TEXT,
+      p_review_standard_version: REVIEW_STANDARD_VERSION,
+    });
+  }
+
+  async function revokeApprovedSnapshot(input) {
+    input = input || {};
+    await requireConsentedUser();
+    return callRpc('revoke_deck_snapshot', {
+      p_snapshot_id: requireText(input.snapshotId, 'Snapshot ID'),
+      p_reason: requireText(input.reason, 'Revocation reason'),
+    });
+  }
+
+  async function getApprovedSnapshot(deckId) {
+    await requireConsentedUser();
+    return callRpc('get_approved_deck_snapshot', {
+      p_deck_id: requireText(deckId, 'Deck ID'),
+    });
+  }
+
+  async function listNotifications() {
+    await requireConsentedUser();
+    return callRpc('list_my_deck_review_notifications', {});
+  }
+
+  async function markNotificationRead(notificationId) {
+    await requireConsentedUser();
+    return callRpc('mark_deck_review_notification_read', {
+      p_notification_id: requireText(notificationId, 'Notification ID'),
+    });
+  }
+
+  var api = {
+    REVIEW_STANDARD_VERSION: REVIEW_STANDARD_VERSION,
+    ATTESTATION_TEXT: ATTESTATION_TEXT,
+    REJECTION_REASONS: REJECTION_REASONS.slice(),
+    normalizeCards: normalizeCards,
+    canonicalDeckPayload: canonicalDeckPayload,
+    hashDeck: hashDeck,
+    listAssignableReviewers: listAssignableReviewers,
+    submitDeckForReview: submitDeckForReview,
+    listMyReviewRequests: listMyReviewRequests,
+    listAssignedReviewRequests: listAssignedReviewRequests,
+    getReviewRequest: getReviewRequest,
+    decideReview: decideReview,
+    revokeApprovedSnapshot: revokeApprovedSnapshot,
+    getApprovedSnapshot: getApprovedSnapshot,
+    listNotifications: listNotifications,
+    markNotificationRead: markNotificationRead,
+  };
+
+  if (typeof window !== 'undefined') {
+    window.deckReview = api;
+  }
+
+  // Allows Node-based syntax/unit checks without changing browser behavior.
+  if (typeof module !== 'undefined' && module.exports) {
+    module.exports = api;
+  }
+})();

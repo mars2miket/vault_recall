@@ -1865,3 +1865,21 @@ input:focus-visible {
 .mobile-nav-item { display: block; width: 100%; text-align: left; padding: 12px 14px; font: inherit; background: transparent; color: inherit; border: none; border-bottom: 1px solid var(--border-color); cursor: pointer; }
 .mobile-nav-item:last-child { border-bottom: none; }
 .mobile-nav-item.active { color: var(--focus-ring); font-weight: 700; }
+
+/* Governed deck review */
+.deck-review-card { width: min(760px, calc(100vw - 32px)); max-height: 88vh; overflow-y: auto; }
+.deck-review-section { border-top: 1px solid var(--border-color); padding: 16px 0; }
+.deck-review-section h4 { margin: 0 0 10px; color: var(--text-primary); }
+.deck-review-muted { color: var(--text-muted); }
+.deck-review-status { min-height: 1.4em; color: var(--accent-mid); }
+.deck-review-status.is-error { color: var(--danger-color); }
+.deck-review-full { width: 100%; margin: 6px 0 12px; }
+.deck-review-list { display: grid; gap: 8px; }
+.deck-review-row { display: flex; justify-content: space-between; gap: 12px; align-items: center; width: 100%; padding: 10px 12px; border: 1px solid var(--border-color); border-radius: 10px; background: var(--bg-surface); color: var(--text-primary); text-align: left; }
+button.deck-review-row { cursor: pointer; }
+.deck-review-note.is-read { opacity: .65; }
+.deck-review-hash { overflow-wrap: anywhere; font-family: monospace; font-size: .82rem; color: var(--text-muted); }
+.deck-review-cards { display: grid; gap: 8px; margin: 12px 0; }
+.deck-review-preview { display: grid; gap: 4px; padding: 10px 12px; border: 1px solid var(--border-color); border-radius: 10px; background: var(--bg-surface); }
+.deck-review-attest { display: flex; gap: 10px; align-items: flex-start; margin: 12px 0; color: var(--text-primary); }
+@media (max-width: 700px) { .deck-review-row { align-items: flex-start; flex-direction: column; } }

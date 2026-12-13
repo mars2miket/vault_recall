@@ -241,3 +241,194 @@ document.addEventListener('click', function (e) {
     if (btn) btn.addEventListener('click', closeSettings);
   });
 })();
+
+// Governed deck review UI. Data/RPC rules live in js/deck-review.js and
+// Supabase; this block only renders state and collects explicit decisions.
+(function () {
+  'use strict';
+  var openBtn = document.getElementById('deck-review-open-btn');
+  var modal = document.getElementById('deck-review-modal');
+  if (!openBtn || !modal) return;
+  var statusEl = document.getElementById('deck-review-status');
+  var currentEl = document.getElementById('deck-review-current');
+  var reviewerEl = document.getElementById('deck-review-reviewer');
+  var submitBtn = document.getElementById('deck-review-submit');
+  var mineEl = document.getElementById('deck-review-mine');
+  var assignedEl = document.getElementById('deck-review-assigned');
+  var notesEl = document.getElementById('deck-review-notifications');
+  var detailEl = document.getElementById('deck-review-detail');
+  var selected = null;
+  var selectedAssigned = false;
+
+  function text(tag, value, cls) {
+    var el = document.createElement(tag);
+    if (cls) el.className = cls;
+    el.textContent = value == null ? '' : String(value);
+    return el;
+  }
+  function setStatus(msg, isError) {
+    statusEl.textContent = msg || '';
+    statusEl.classList.toggle('is-error', !!isError);
+  }
+  function state() { return window.getState ? window.getState() : {}; }
+  function displayName(name) {
+    if (typeof window.getDisplayName === 'function') return window.getDisplayName(name, 'lists');
+    if (name === '__DEFAULT_LIST__') return 'Default deck';
+    if (name === '__MISSED_QUESTIONS__') return 'Missed Questions';
+    return name || 'Untitled deck';
+  }
+  function currentDeck() {
+    var s = state();
+    var name = s.activeList;
+    var cards = (s.rows && s.rows.length) ? s.rows : ((s.lists && name && s.lists[name]) || []);
+    return { internalName: name, name: displayName(name), cards: cards };
+  }
+  function fmtDate(v) { return v ? new Date(v).toLocaleString() : ''; }
+  function empty(el, msg) { el.replaceChildren(text('p', msg, 'deck-review-muted')); }
+
+  function renderRequests(el, rows, assigned, emptyMsg) {
+    el.replaceChildren();
+    if (!rows || !rows.length) { empty(el, emptyMsg); return; }
+    rows.forEach(function (r) {
+      var btn = text('button', '', 'deck-review-row');
+      btn.type = 'button';
+      btn.appendChild(text('strong', r.deck_name));
+      btn.appendChild(text('span', r.status.replace('_', ' ') + ' · ' + fmtDate(r.submitted_at)));
+      btn.addEventListener('click', function () { showDetail(r, assigned); });
+      el.appendChild(btn);
+    });
+  }
+  function renderNotifications(rows) {
+    notesEl.replaceChildren();
+    if (!rows || !rows.length) { empty(notesEl, 'No notifications.'); return; }
+    rows.forEach(function (n) {
+      var row = text('div', '', 'deck-review-row deck-review-note' + (n.read_at ? ' is-read' : ''));
+      row.appendChild(text('span', n.message));
+      row.appendChild(text('span', fmtDate(n.created_at)));
+      if (!n.read_at) {
+        var btn = text('button', 'Mark read', 'mgmt-btn');
+        btn.type = 'button';
+        btn.addEventListener('click', async function () {
+          try { await window.deckReview.markNotificationRead(n.id); await load(); }
+          catch (e) { setStatus(e.message, true); }
+        });
+        row.appendChild(btn);
+      }
+      notesEl.appendChild(row);
+    });
+  }
+  function showDetail(r, assigned) {
+    selected = r; selectedAssigned = assigned;
+    detailEl.hidden = false;
+    detailEl.replaceChildren();
+    detailEl.appendChild(text('h4', r.deck_name));
+    detailEl.appendChild(text('p', 'Status: ' + r.status.replace('_', ' ') + ' · Submitted ' + fmtDate(r.submitted_at), 'deck-review-muted'));
+    detailEl.appendChild(text('p', 'Content hash: ' + r.content_hash, 'deck-review-hash'));
+    var cards = text('div', '', 'deck-review-cards');
+    (r.cards || []).forEach(function (c) {
+      var card = text('div', '', 'deck-review-preview');
+      card.appendChild(text('strong', c.front));
+      card.appendChild(text('span', c.back));
+      cards.appendChild(card);
+    });
+    detailEl.appendChild(cards);
+    if (r.decision_reason) detailEl.appendChild(text('p', 'Decision reason: ' + r.decision_reason));
+    if (!assigned || r.status !== 'pending_review') return;
+
+    var reasonCode = document.createElement('select');
+    reasonCode.className = 'ctrl-select deck-review-full';
+    [['', 'Rejection reason (required only if rejecting)'],
+     ['inaccurate_content', 'Inaccurate content'],
+     ['junk_or_duplicate_data', 'Junk or duplicate data'],
+     ['unclear_source', 'Unclear source'],
+     ['privacy_or_sensitive_content', 'Privacy or sensitive content'],
+     ['incomplete', 'Incomplete'], ['not_ready', 'Not ready']].forEach(function (o) {
+      var op = text('option', o[1]); op.value = o[0]; reasonCode.appendChild(op);
+    });
+    var reason = document.createElement('textarea');
+    reason.className = 'ctrl-input deck-review-full';
+    reason.placeholder = 'Decision reason';
+    reason.rows = 3;
+    var attestLabel = text('label', '', 'deck-review-attest');
+    var attest = document.createElement('input');
+    attest.type = 'checkbox';
+    attestLabel.appendChild(attest);
+    attestLabel.appendChild(text('span', window.deckReview.ATTESTATION_TEXT));
+    var actions = text('div', '', 'modal-actions');
+    ['approved', 'rejected'].forEach(function (decision) {
+      var btn = text('button', decision === 'approved' ? 'Approve snapshot' : 'Reject', 'modal-btn' + (decision === 'approved' ? ' confirm' : ''));
+      btn.type = 'button';
+      btn.addEventListener('click', async function () {
+        btn.disabled = true;
+        try {
+          await window.deckReview.decideReview({
+            requestId: r.id, decision: decision,
+            reasonCode: reasonCode.value || null,
+            reason: reason.value, attestationAccepted: attest.checked
+          });
+          setStatus('Review ' + decision + '.');
+          detailEl.hidden = true;
+          await load();
+        } catch (e) { setStatus(e.message, true); btn.disabled = false; }
+      });
+      actions.appendChild(btn);
+    });
+    detailEl.append(reasonCode, reason, attestLabel, actions);
+    detailEl.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+  }
+  async function load() {
+    if (!window.deckReview) throw new Error('Deck review module did not load.');
+    var deck = currentDeck();
+    currentEl.textContent = 'Current deck: ' + deck.name + ' · ' + deck.cards.length + ' rows';
+    var results = await Promise.all([
+      window.deckReview.listAssignableReviewers('testing'),
+      window.deckReview.listMyReviewRequests(),
+      window.deckReview.listAssignedReviewRequests(),
+      window.deckReview.listNotifications()
+    ]);
+    reviewerEl.replaceChildren();
+    results[0].forEach(function (r) {
+      var op = text('option', r.display_name + ' — ' + r.qualification_basis);
+      op.value = r.user_id;
+      reviewerEl.appendChild(op);
+    });
+    if (!results[0].length) reviewerEl.appendChild(text('option', 'No active reviewers'));
+    renderRequests(mineEl, results[1], false, 'No requests submitted yet.');
+    renderRequests(assignedEl, results[2], true, 'No reviews assigned to you.');
+    renderNotifications(results[3]);
+  }
+  function open() {
+    modal.classList.add('visible');
+    modal.setAttribute('aria-hidden', 'false');
+    setStatus('Loading deck review…');
+    load().then(function () { setStatus(''); }).catch(function (e) { setStatus(e.message, true); });
+  }
+  function close() {
+    modal.classList.remove('visible');
+    modal.setAttribute('aria-hidden', 'true');
+  }
+  openBtn.addEventListener('click', open);
+  document.getElementById('deck-review-close').addEventListener('click', close);
+  modal.addEventListener('click', function (e) { if (e.target === modal) close(); });
+  document.addEventListener('keydown', function (e) {
+    if (e.key === 'Escape' && modal.classList.contains('visible')) close();
+  });
+  submitBtn.addEventListener('click', async function () {
+    submitBtn.disabled = true;
+    try {
+      if (!window.cloudSync || !window.cloudSync.isAuthenticated()) throw new Error('Sign in before submitting a deck for review.');
+      if (typeof window.serializeGrid === 'function') window.serializeGrid();
+      await window.cloudSync.flushPending();
+      var deck = currentDeck();
+      var deckId = window.cloudSync.getDeckId && window.cloudSync.getDeckId(deck.internalName);
+      if (!deckId) throw new Error('This deck has not synced yet. Wait for sync to finish, then try again.');
+      await window.deckReview.submitDeckForReview({
+        deckId: deckId, reviewerId: reviewerEl.value,
+        deckName: deck.name, cards: deck.cards
+      });
+      setStatus('Deck submitted for review.');
+      await load();
+    } catch (e) { setStatus(e.message, true); }
+    submitBtn.disabled = false;
+  });
+})();
