@@ -393,8 +393,15 @@ document.addEventListener('click', function (e) {
       window.deckReview.listNotifications()
     ]);
     reviewerEl.replaceChildren();
-    results[0].forEach(function (r) {
-      var op = text('option', r.display_name + ' — ' + r.qualification_basis);
+    var reviewerNames = results[0].map(function (r) {
+      return String(r.display_name || 'Reviewer').split(' — ')[0].replace(/\s*\([^)]*\)\s*$/, '').trim();
+    });
+    results[0].forEach(function (r, i) {
+      var label = reviewerNames[i];
+      if (reviewerNames.indexOf(label) !== reviewerNames.lastIndexOf(label)) {
+        label += ' (' + (r.subject_scopes || []).join(', ') + ')';
+      }
+      var op = text('option', label);
       op.value = r.user_id;
       reviewerEl.appendChild(op);
     });
