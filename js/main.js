@@ -132,6 +132,26 @@
 // UI refresh wiring: top-bar help (?) and Insights tab.
 (function () {
 var helpBtn = document.getElementById('help-toggle');
+var onboardingHint = document.getElementById('onboarding-hint');
+var onboardingBackdrop = document.getElementById('onboarding-backdrop');
+function syncOnboardingBackdrop() {
+  if (!onboardingHint || !onboardingBackdrop) return;
+  var dismissed = false;
+  try { dismissed = !!localStorage.getItem('vault-recall:hintDismissed'); } catch (e) {}
+  var visible = !onboardingHint.classList.contains('exam-hidden') &&
+    window.getComputedStyle(onboardingHint).display !== 'none' &&
+    !dismissed && !onboardingHint.classList.contains('force-show');
+  onboardingBackdrop.hidden = !visible;
+}
+if (onboardingHint && onboardingBackdrop) {
+  syncOnboardingBackdrop();
+  new MutationObserver(syncOnboardingBackdrop).observe(onboardingHint, { attributes: true, attributeFilter: ['class', 'style'] });
+  var onboardingDismiss = document.getElementById('onboarding-dismiss');
+  if (onboardingDismiss) onboardingDismiss.addEventListener('click', function () {
+    onboardingBackdrop.hidden = true;
+    setTimeout(syncOnboardingBackdrop, 0);
+  });
+}
 if (helpBtn) {
   helpBtn.addEventListener('click', function () {
     localStorage.removeItem('vault-recall:hintDismissed');
@@ -142,6 +162,7 @@ if (helpBtn) {
     hint.classList.add('force-show');
     hint.classList.remove('exam-hidden');
     hint.style.display = 'block';
+    syncOnboardingBackdrop();
     hint.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
   });
 }
@@ -259,6 +280,20 @@ document.addEventListener('click', function (e) {
   var detailEl = document.getElementById('deck-review-detail');
   var selected = null;
   var selectedAssigned = false;
+  var lastMine = null, lastAssigned = null, lastNotes = null, lastReviewers = null;
+  var lastStatus = null; // {key, isError, vars} so language switch can rerender
+
+  function t(key, fb, vars) {
+    var v = (window.__i18n__ && window.__i18n__.t) ? window.__i18n__.t(key) : null;
+    var out = (v && v !== key) ? v : fb;
+    if (vars) Object.keys(vars).forEach(function (k) { out = out.split('{' + k + '}').join(vars[k]); });
+    return out;
+  }
+  function statusLabel(status) {
+    var map = { pending_review: 'drStatusPending', approved: 'drStatusApproved',
+      rejected: 'drStatusRejected', revoked: 'drStatusRevoked', superseded: 'drStatusSuperseded' };
+    return map[status] ? t(map[status], status.replace('_', ' ')) : String(status || '').replace('_', ' ');
+  }
 
   function syncReviewButtonVisibility() {
     var mode = state().viewMode || 'lists';
@@ -273,15 +308,21 @@ document.addEventListener('click', function (e) {
     return el;
   }
   function setStatus(msg, isError) {
+    lastStatus = msg ? { raw: msg, isError: !!isError } : null;
     statusEl.textContent = msg || '';
+    statusEl.classList.toggle('is-error', !!isError);
+  }
+  function setStatusKey(key, fb, isError, vars) {
+    lastStatus = { key: key, fb: fb, isError: !!isError, vars: vars };
+    statusEl.textContent = t(key, fb, vars);
     statusEl.classList.toggle('is-error', !!isError);
   }
   function state() { return window.getState ? window.getState() : {}; }
   function displayName(name) {
     if (typeof window.getDisplayName === 'function') return window.getDisplayName(name, 'lists');
-    if (name === '__DEFAULT_LIST__') return 'Default deck';
-    if (name === '__MISSED_QUESTIONS__') return 'Missed Questions';
-    return name || 'Untitled deck';
+    if (name === '__DEFAULT_LIST__') return t('drDefaultDeck', 'Default deck');
+    if (name === '__MISSED_QUESTIONS__') return t('drMissedDeck', 'Missed Questions');
+    return name || t('drUntitledDeck', 'Untitled deck');
   }
   function currentDeck() {
     var s = state();
@@ -299,20 +340,20 @@ document.addEventListener('click', function (e) {
       var btn = text('button', '', 'deck-review-row');
       btn.type = 'button';
       btn.appendChild(text('strong', r.deck_name));
-      btn.appendChild(text('span', r.status.replace('_', ' ') + ' · ' + fmtDate(r.submitted_at)));
+      btn.appendChild(text('span', statusLabel(r.status) + ' · ' + fmtDate(r.submitted_at)));
       btn.addEventListener('click', function () { showDetail(r, assigned); });
       el.appendChild(btn);
     });
   }
   function renderNotifications(rows) {
     notesEl.replaceChildren();
-    if (!rows || !rows.length) { empty(notesEl, 'No notifications.'); return; }
+    if (!rows || !rows.length) { empty(notesEl, t('drNoNotifications', 'No notifications.')); return; }
     rows.forEach(function (n) {
       var row = text('div', '', 'deck-review-row deck-review-note' + (n.read_at ? ' is-read' : ''));
       row.appendChild(text('span', n.message));
       row.appendChild(text('span', fmtDate(n.created_at)));
       if (!n.read_at) {
-        var btn = text('button', 'Mark read', 'mgmt-btn');
+        var btn = text('button', t('drMarkRead', 'Mark read'), 'mgmt-btn');
         btn.type = 'button';
         btn.addEventListener('click', async function () {
           try { await window.deckReview.markNotificationRead(n.id); await load(); }
@@ -328,8 +369,8 @@ document.addEventListener('click', function (e) {
     detailEl.hidden = false;
     detailEl.replaceChildren();
     detailEl.appendChild(text('h4', r.deck_name));
-    detailEl.appendChild(text('p', 'Status: ' + r.status.replace('_', ' ') + ' · Submitted ' + fmtDate(r.submitted_at), 'deck-review-muted'));
-    detailEl.appendChild(text('p', 'Content hash: ' + r.content_hash, 'deck-review-hash'));
+    detailEl.appendChild(text('p', t('drStatusLine', 'Status: {status} · Submitted {date}', { status: statusLabel(r.status), date: fmtDate(r.submitted_at) }), 'deck-review-muted'));
+    detailEl.appendChild(text('p', t('drContentHash', 'Content hash: {hash}', { hash: r.content_hash }), 'deck-review-hash'));
     var cards = text('div', '', 'deck-review-cards');
     (r.cards || []).forEach(function (c) {
       var card = text('div', '', 'deck-review-preview');
@@ -338,31 +379,32 @@ document.addEventListener('click', function (e) {
       cards.appendChild(card);
     });
     detailEl.appendChild(cards);
-    if (r.decision_reason) detailEl.appendChild(text('p', 'Decision reason: ' + r.decision_reason));
+    if (r.decision_reason) detailEl.appendChild(text('p', t('drDecisionReason', 'Decision reason: {reason}', { reason: r.decision_reason })));
     if (!assigned || r.status !== 'pending_review') return;
 
     var reasonCode = document.createElement('select');
     reasonCode.className = 'ctrl-select deck-review-full';
-    [['', 'Rejection reason (required only if rejecting)'],
-     ['inaccurate_content', 'Inaccurate content'],
-     ['junk_or_duplicate_data', 'Junk or duplicate data'],
-     ['unclear_source', 'Unclear source'],
-     ['privacy_or_sensitive_content', 'Privacy or sensitive content'],
-     ['incomplete', 'Incomplete'], ['not_ready', 'Not ready']].forEach(function (o) {
+    [['', t('drReasonRequired', 'Rejection reason (required only if rejecting)')],
+     ['inaccurate_content', t('drReasonInaccurate', 'Inaccurate content')],
+     ['junk_or_duplicate_data', t('drReasonJunk', 'Junk or duplicate data')],
+     ['unclear_source', t('drReasonSource', 'Unclear source')],
+     ['privacy_or_sensitive_content', t('drReasonPrivacy', 'Privacy or sensitive content')],
+     ['incomplete', t('drReasonIncomplete', 'Incomplete')],
+     ['not_ready', t('drReasonNotReady', 'Not ready')]].forEach(function (o) {
       var op = text('option', o[1]); op.value = o[0]; reasonCode.appendChild(op);
     });
     var reason = document.createElement('textarea');
     reason.className = 'ctrl-input deck-review-full';
-    reason.placeholder = 'Decision reason';
+    reason.placeholder = t('drReasonPlaceholder', 'Decision reason');
     reason.rows = 3;
     var attestLabel = text('label', '', 'deck-review-attest');
     var attest = document.createElement('input');
     attest.type = 'checkbox';
     attestLabel.appendChild(attest);
-    attestLabel.appendChild(text('span', window.deckReview.ATTESTATION_TEXT));
+    attestLabel.appendChild(text('span', t('drAttestation', window.deckReview.ATTESTATION_TEXT)));
     var actions = text('div', '', 'modal-actions');
     ['approved', 'rejected'].forEach(function (decision) {
-      var btn = text('button', decision === 'approved' ? 'Approve snapshot' : 'Reject', 'modal-btn' + (decision === 'approved' ? ' confirm' : ''));
+      var btn = text('button', decision === 'approved' ? t('drApprove', 'Approve snapshot') : t('drReject', 'Reject'), 'modal-btn' + (decision === 'approved' ? ' confirm' : ''));
       btn.type = 'button';
       btn.addEventListener('click', async function () {
         btn.disabled = true;
@@ -372,7 +414,7 @@ document.addEventListener('click', function (e) {
             reasonCode: reasonCode.value || null,
             reason: reason.value, attestationAccepted: attest.checked
           });
-          setStatus('Review ' + decision + '.');
+          setStatusKey(decision === 'approved' ? 'drApprovedMsg' : 'drRejectedMsg', 'Review ' + decision + '.');
           detailEl.hidden = true;
           await load();
         } catch (e) { setStatus(e.message, true); btn.disabled = false; }
@@ -383,9 +425,9 @@ document.addEventListener('click', function (e) {
     detailEl.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
   }
   async function load() {
-    if (!window.deckReview) throw new Error('Deck review module did not load.');
+    if (!window.deckReview) throw new Error(t('drUnavailable', 'Deck review module did not load.'));
     var deck = currentDeck();
-    currentEl.textContent = 'Current deck: ' + deck.name + ' · ' + deck.cards.length + ' rows';
+    currentEl.textContent = t('drCurrentDeck', 'Current deck: {name} · {n} rows', { name: deck.name, n: deck.cards.length });
     var results = await Promise.all([
       window.deckReview.listAssignableReviewers('testing'),
       window.deckReview.listMyReviewRequests(),
@@ -394,7 +436,7 @@ document.addEventListener('click', function (e) {
     ]);
     reviewerEl.replaceChildren();
     var reviewerNames = results[0].map(function (r) {
-      return String(r.display_name || 'Reviewer').split(' — ')[0].replace(/\s*\([^)]*\)\s*$/, '').trim();
+      return String(r.display_name || t('drReviewerFallback', 'Reviewer')).split(' — ')[0].replace(/\s*\([^)]*\)\s*$/, '').trim();
     });
     results[0].forEach(function (r, i) {
       var label = reviewerNames[i];
@@ -405,15 +447,16 @@ document.addEventListener('click', function (e) {
       op.value = r.user_id;
       reviewerEl.appendChild(op);
     });
-    if (!results[0].length) reviewerEl.appendChild(text('option', 'No active reviewers'));
-    renderRequests(mineEl, results[1], false, 'No requests submitted yet.');
-    renderRequests(assignedEl, results[2], true, 'No reviews assigned to you.');
+    if (!results[0].length) reviewerEl.appendChild(text('option', t('drNoReviewers', 'No active reviewers')));
+    lastReviewers = results[0]; lastMine = results[1]; lastAssigned = results[2]; lastNotes = results[3];
+    renderRequests(mineEl, results[1], false, t('drNoMine', 'No requests submitted yet.'));
+    renderRequests(assignedEl, results[2], true, t('drNoAssigned', 'No reviews assigned to you.'));
     renderNotifications(results[3]);
   }
   function open() {
     modal.classList.add('visible');
     modal.setAttribute('aria-hidden', 'false');
-    setStatus('Loading deck review…');
+    setStatusKey('drLoading', 'Loading deck review…');
     load().then(function () { setStatus(''); }).catch(function (e) { setStatus(e.message, true); });
   }
   function close() {
@@ -426,6 +469,17 @@ document.addEventListener('click', function (e) {
       if (next.viewMode !== prev.viewMode) syncReviewButtonVisibility();
     });
   }
+  window.addEventListener('language-changed', function () {
+    var deck = currentDeck();
+    currentEl.textContent = t('drCurrentDeck', 'Current deck: {name} · {n} rows', { name: deck.name, n: deck.cards.length });
+    if (lastStatus && lastStatus.key) {
+      statusEl.textContent = t(lastStatus.key, lastStatus.fb, lastStatus.vars);
+    }
+    if (lastMine) renderRequests(mineEl, lastMine, false, t('drNoMine', 'No requests submitted yet.'));
+    if (lastAssigned) renderRequests(assignedEl, lastAssigned, true, t('drNoAssigned', 'No reviews assigned to you.'));
+    if (lastNotes) renderNotifications(lastNotes);
+    if (selected && !detailEl.hidden) showDetail(selected, selectedAssigned);
+  });
   openBtn.addEventListener('click', open);
   document.getElementById('deck-review-close').addEventListener('click', close);
   modal.addEventListener('click', function (e) { if (e.target === modal) close(); });
@@ -435,17 +489,17 @@ document.addEventListener('click', function (e) {
   submitBtn.addEventListener('click', async function () {
     submitBtn.disabled = true;
     try {
-      if (!window.cloudSync || !window.cloudSync.isAuthenticated()) throw new Error('Sign in before submitting a deck for review.');
+      if (!window.cloudSync || !window.cloudSync.isAuthenticated()) throw new Error(t('drSignInFirst', 'Sign in before submitting a deck for review.'));
       if (typeof window.serializeGrid === 'function') window.serializeGrid();
       await window.cloudSync.flushPending();
       var deck = currentDeck();
       var deckId = window.cloudSync.getDeckId && window.cloudSync.getDeckId(deck.internalName);
-      if (!deckId) throw new Error('This deck has not synced yet. Wait for sync to finish, then try again.');
+      if (!deckId) throw new Error(t('drNotSynced', 'This deck has not synced yet. Wait for sync to finish, then try again.'));
       await window.deckReview.submitDeckForReview({
         deckId: deckId, reviewerId: reviewerEl.value,
         deckName: deck.name, cards: deck.cards
       });
-      setStatus('Deck submitted for review.');
+      setStatusKey('drSubmittedMsg', 'Deck submitted for review.');
       await load();
     } catch (e) { setStatus(e.message, true); }
     submitBtn.disabled = false;

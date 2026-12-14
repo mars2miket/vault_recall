@@ -82,17 +82,19 @@
         <main class="input-workspace">
 
           <!-- Onboarding hint -->
+          <div class="onboarding-backdrop" id="onboarding-backdrop" aria-hidden="true" hidden></div>
           <div class="hint-card" id="onboarding-hint">
-            <button class="hint-dismiss" id="onboarding-dismiss" type="button" aria-label="Dismiss">×</button>
-            <h4 data-i18n="onboardingTitle">Welcome</h4>
-            <p data-i18n="onboardingBody">Turn any two-column list into a memory test. Hide a column, quiz yourself, and track what you missed.</p>
+            <h4 data-i18n="onboardingTitle">Welcome to Vault Recall</h4>
+            <p data-i18n="onboardingBody">Turn any two-column list into a study deck.</p>
             <ul class="hint-list">
-              <li data-i18n="onboardingBullet0">First, add data to both columns.</li>
-              <li data-i18n="onboardingBullet1">Click <strong>Term</strong> or <strong>Definition</strong> to mask a column and self-test.</li>
-              <li data-i18n="onboardingBullet2">To test your memory, click Start Quiz for a graded quiz with multiple-choice or T/F.</li>
-              <li data-i18n="onboardingBullet3">Press ▶ to hear your content read aloud in Notes or Decks.</li>
-              <li data-i18n="onboardingBullet4">Everything saves automatically to your browser.</li>
+              <li data-i18n="onboardingBullet0">Add a term and definition to each row in Decks.</li>
+              <li data-i18n="onboardingBullet1">Use Cards to flip through the deck and practice. Use Start Quiz when you are ready to test yourself and track what you missed.</li>
+              <li data-i18n="onboardingBullet2">Press ▶ to hear Decks or Notes read aloud.</li>
+              <li data-i18n="onboardingBullet3">Guest data stays in this browser. Clearing browser storage will remove it. Signed-in users can sync after accepting the Privacy Policy.</li>
             </ul>
+            <div class="hint-actions">
+              <button class="modal-btn confirm" id="onboarding-dismiss" type="button" data-i18n="onboardingDismiss">Dismiss</button>
+            </div>
           </div>
 
           <!-- View toggle + dynamic dropdown + management -->
@@ -132,7 +134,7 @@
                 <button id="list-export-btn" class="mgmt-btn" type="button" data-i18n-title="expList" data-i18n="expList">Exp</button>
                 <button id="list-import-btn" class="mgmt-btn" type="button" data-i18n-title="impList" data-i18n="impList">Imp</button>
                 <button id="mgmt-delete-btn" class="mgmt-btn" type="button" data-i18n-title="deleteList" data-i18n="delete">Delete 🗑</button>
-                <button id="deck-review-open-btn" class="mgmt-btn" type="button">Review</button>
+                <button id="deck-review-open-btn" class="mgmt-btn" type="button" data-i18n="drReviewBtn">Review</button>
               </div>
             </div>
           </div>
@@ -162,6 +164,7 @@
             </div>
 
             <div class="grid-footer">
+              <button id="card-study-open-btn" class="start-test-btn card-study-open-btn" type="button" data-i18n="csStudyBtn">Cards</button>
               <button id="start-test-btn" class="start-test-btn" type="button" data-i18n="startTestBtn" disabled>Start Quiz</button>
             </div>
           </div>
@@ -423,12 +426,12 @@
     <!-- ══════════════════ SETTINGS MODAL ══════════════════ -->
     <div class="modal-overlay" id="settings-modal" role="dialog" aria-modal="true" aria-labelledby="settings-modal-title" aria-hidden="true">
       <div class="modal-card">
-        <h3 class="modal-title" id="settings-modal-title">Settings</h3>
+        <h3 class="modal-title" id="settings-modal-title" data-i18n="settingsTitle">Settings</h3>
         <div class="settings-list">
-          <div class="settings-row"><span class="settings-row-label">Language</span><button id="lang-toggle" class="icon-btn" type="button" aria-label="Toggle language" data-i18n-title="changeLanguage">
+          <div class="settings-row"><span class="settings-row-label" data-i18n="settingsLanguage">Language</span><button id="lang-toggle" class="icon-btn" type="button" aria-label="Toggle language" data-i18n-title="changeLanguage">
           <span id="lang-toggle-label" class="lang-label">EN</span>
         </button></div>
-          <div class="settings-row"><span class="settings-row-label">Theme</span><button id="theme-toggle" class="icon-btn" type="button" aria-label="Toggle theme" data-i18n-title="theme">
+          <div class="settings-row"><span class="settings-row-label" data-i18n="theme">Theme</span><button id="theme-toggle" class="icon-btn" type="button" aria-label="Toggle theme" data-i18n-title="theme">
           <svg class="icon-moon" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
             <path d="M21 12.79A9 9 0 1 1 11.21 3a7 7 0 0 0 9.79 9.79Z" />
           </svg>
@@ -440,14 +443,14 @@
             <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z" />
           </svg>
         </button></div>
-          <div class="settings-row"><span class="settings-row-label">Help</span><button id="help-toggle" class="icon-btn" type="button" aria-label="Show help" data-i18n-title="showHint">
+          <div class="settings-row"><span class="settings-row-label" data-i18n="settingsHelp">Help</span><button id="help-toggle" class="icon-btn" type="button" aria-label="Show help" data-i18n-title="showHint">
           <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
             <circle cx="12" cy="12" r="10" />
             <path d="M9.09 9a3 3 0 0 1 5.83 1c0 2-3 3-3 3" />
             <line x1="12" y1="17" x2="12.01" y2="17" />
           </svg>
         </button></div>
-          <div class="settings-row"><span class="settings-row-label">Profile</span><button id="account-toggle" class="icon-btn account-btn" type="button" aria-label="User profile">
+          <div class="settings-row"><span class="settings-row-label" data-i18n="profile">Profile</span><button id="account-toggle" class="icon-btn account-btn" type="button" aria-label="User profile">
   <div class="account-pill">
     <svg class="icon-user" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
       <path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2" />
@@ -456,16 +459,6 @@
     <span id="account-role-label" style="display: none;"></span>
   </div>
 </button></div>
-          <div class="settings-row settings-row-stack">
-            <div class="settings-row-text">
-              <span class="settings-row-label">AI study help (RAG)</span>
-              <span class="settings-row-desc" id="rag-toggle-desc">Use all my notes and decks to retrieve study context.</span>
-              <span class="settings-row-status" id="rag-toggle-status">Sign in to enable.</span>
-            </div>
-            <button id="rag-toggle" class="switch" type="button" role="switch" aria-checked="false" aria-label="AI study help (RAG)" aria-describedby="rag-toggle-desc rag-toggle-status" disabled>
-              <span class="switch-knob"></span>
-            </button>
-          </div>
         </div>
         <div class="modal-actions">
           <button class="modal-btn" id="settings-cancel" type="button" data-i18n="cancel">Cancel</button>
@@ -550,24 +543,62 @@
   </div>
 
 
+
+  <!-- Card study (flip cards from the current two-column deck) -->
+  <div class="modal-overlay" id="card-study-modal" role="dialog" aria-modal="true" aria-labelledby="card-study-title" aria-hidden="true">
+    <div class="modal-card card-study-card">
+      <div class="card-study-head">
+        <h3 class="modal-title" id="card-study-title" data-i18n="csTitle">Card study</h3>
+        <span id="card-study-remembered"></span>
+      </div>
+      <div class="card-study-meta">
+        <span id="card-study-progress"></span>
+        <label class="card-study-reverse"><span data-i18n="csReverse">Reverse</span><input id="card-study-reverse" type="checkbox" role="switch"></label>
+      </div>
+      <div class="card-study-bar" aria-hidden="true"><i id="card-study-bar-fill"></i></div>
+      <button id="card-study-flash" class="card-study-flash" type="button" aria-live="polite" aria-pressed="false">
+        <span class="card-study-flip-inner" id="card-study-flip-inner">
+          <span class="card-study-face card-study-face-front">
+            <span class="card-study-side" id="card-study-side-front"></span>
+            <span class="card-study-text" id="card-study-text-front"></span>
+          </span>
+          <span class="card-study-face card-study-face-back" aria-hidden="true">
+            <span class="card-study-side" id="card-study-side-back"></span>
+            <span class="card-study-text" id="card-study-text-back"></span>
+          </span>
+        </span>
+      </button>
+      <p class="card-study-hint" id="card-study-hint" data-i18n="csFlipHint">Tap the card or press Space to flip.</p>
+      <div class="card-study-actions">
+        <button id="card-study-skip" class="modal-btn card-study-skip" type="button" data-i18n="csSkip">Skip</button>
+        <button id="card-study-got" class="modal-btn confirm" type="button" data-i18n="csGotIt">Got it</button>
+      </div>
+      <div class="modal-actions">
+        <button id="card-study-review-skipped" class="modal-btn" type="button" data-i18n="csReviewSkipped" hidden>Review skipped</button>
+        <button id="card-study-restart" class="modal-btn" type="button" data-i18n="csRestart" hidden>Study again</button>
+        <button id="card-study-close" class="modal-btn" type="button" data-i18n="csClose">Close</button>
+      </div>
+    </div>
+  </div>
+
   <!-- Governed deck review -->
   <div class="modal-overlay" id="deck-review-modal" role="dialog" aria-modal="true" aria-labelledby="deck-review-title" aria-hidden="true">
     <div class="modal-card deck-review-card">
-      <h3 class="modal-title" id="deck-review-title">Governed Deck Review</h3>
-      <p class="cloud-login-desc">Submit the current synced deck, track your requests, and complete reviews assigned to you.</p>
+      <h3 class="modal-title" id="deck-review-title" data-i18n="drTitle">Governed Deck Review</h3>
+      <p class="cloud-login-desc" data-i18n="drIntro">Submit the current synced deck, track your requests, and complete reviews assigned to you.</p>
       <p id="deck-review-status" class="deck-review-status" role="status" aria-live="polite"></p>
       <section class="deck-review-section">
-        <h4>Submit current deck</h4>
+        <h4 data-i18n="drSubmitCurrent">Submit current deck</h4>
         <p id="deck-review-current" class="deck-review-muted"></p>
-        <label class="ctrl-label" for="deck-review-reviewer">Reviewer</label>
+        <label class="ctrl-label" for="deck-review-reviewer" data-i18n="drReviewer">Reviewer</label>
         <select id="deck-review-reviewer" class="ctrl-select deck-review-full"></select>
-        <button id="deck-review-submit" class="modal-btn confirm" type="button">Submit for review</button>
+        <button id="deck-review-submit" class="modal-btn confirm" type="button" data-i18n="drSubmit">Submit for review</button>
       </section>
-      <section class="deck-review-section"><h4>Notifications</h4><div id="deck-review-notifications" class="deck-review-list"></div></section>
-      <section class="deck-review-section"><h4>My requests</h4><div id="deck-review-mine" class="deck-review-list"></div></section>
-      <section class="deck-review-section"><h4>Assigned to me</h4><div id="deck-review-assigned" class="deck-review-list"></div></section>
+      <section class="deck-review-section"><h4 data-i18n="drNotifications">Notifications</h4><div id="deck-review-notifications" class="deck-review-list"></div></section>
+      <section class="deck-review-section"><h4 data-i18n="drMyRequests">My requests</h4><div id="deck-review-mine" class="deck-review-list"></div></section>
+      <section class="deck-review-section"><h4 data-i18n="drAssigned">Assigned to me</h4><div id="deck-review-assigned" class="deck-review-list"></div></section>
       <section class="deck-review-section" id="deck-review-detail" hidden></section>
-      <div class="modal-actions"><button id="deck-review-close" class="modal-btn" type="button">Close</button></div>
+      <div class="modal-actions"><button id="deck-review-close" class="modal-btn" type="button" data-i18n="drClose">Close</button></div>
     </div>
   </div>
 
@@ -606,6 +637,7 @@
   <script src="js/governance-stats.js"></script>
   <script src="js/ai-governance.js"></script>
   <script src="js/deck-review.js"></script>
+  <script src="js/card-study.js"></script>
   
   <!-- Bootstrap -->
   <script src="js/main.js"></script>
