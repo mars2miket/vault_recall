@@ -163,6 +163,7 @@
       currentUser = user;
       updateStorageBadges();
       window.dispatchEvent(new Event('cloud-hydrated'));
+      if (window.__endCloudLoading__) window.__endCloudLoading__();
       return Promise.resolve();
     }
     if (hydrationPromise && hydrationUserId === user.id) {
@@ -321,6 +322,7 @@
       handleQueryError(err, 'initial sync');
     } finally {
       isHydrating = false;
+      if (window.__endCloudLoading__) window.__endCloudLoading__();
     }
   }
 
@@ -726,7 +728,7 @@
   async function initCloudSync() {
     bindStateSync();
     updateStorageBadges();
-    if (!client) return;
+    if (!client) { if (window.__endCloudLoading__) window.__endCloudLoading__(); return; }
 
     client.auth.onAuthStateChange(function (event, session) {
       if ((event === 'SIGNED_IN' || event === 'INITIAL_SESSION') && session && session.user) {
@@ -734,6 +736,7 @@
           hydrateFromCloud(session.user);
         }
       } else if (event === 'SIGNED_OUT') {
+        if (window.__endCloudLoading__) window.__endCloudLoading__();
         currentUser = null;
         hydrationPromise = null;
         hydrationUserId = null;
@@ -748,8 +751,11 @@
         // hydrateFromCloud coalesces with the listener's call if it already
         // started, so this is safe to call unconditionally here.
         await hydrateFromCloud(session.user);
+      } else if (window.__endCloudLoading__) {
+        window.__endCloudLoading__();
       }
     } catch (err) {
+      if (window.__endCloudLoading__) window.__endCloudLoading__();
       handleQueryError(err, 'session check');
     }
   }

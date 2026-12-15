@@ -13,14 +13,16 @@
     try { return !!window.localStorage.getItem(SESSION_KEY); } catch (e) { return false; }
   }
 
+  var loadingFailsafe = null;
   window.__endCloudLoading__ = function () {
+    if (loadingFailsafe) { clearTimeout(loadingFailsafe); loadingFailsafe = null; }
     document.documentElement.classList.remove(LOADING_CLASS);
   };
 
   function startCloudLoading() {
-    // Instant-first pattern: render local data immediately; cloud sync
-    // re-renders the UI when fresh data arrives. No loading hold.
-    window.__endCloudLoading__();
+    if (!hasSavedSession()) { window.__endCloudLoading__(); return; }
+    document.documentElement.classList.add(LOADING_CLASS);
+    loadingFailsafe = setTimeout(window.__endCloudLoading__, LOADING_FAILSAFE_MS);
   }
 
   function boot() {
@@ -108,6 +110,8 @@
       });
     }
 
+    if (!hasSavedSession()) window.__endCloudLoading__();
+
     initOrder.forEach(function (fn) {
       if (typeof window[fn] === 'function') {
         try {
@@ -146,7 +150,7 @@ function syncOnboardingBackdrop() {
 }
 if (onboardingHint && onboardingBackdrop) {
   syncOnboardingBackdrop();
-  new MutationObserver(syncOnboardingBackdrop).observe(onboardingHint, { attributes: true, attributeFilter: ['class', 'style'] });
+  new MutationObserver(syncOnboardingBackdrop).observe(onboardingHint, { attributes: true, attributeFilter: ['class', 'style', 'hidden'] });
   var onboardingDismiss = document.getElementById('onboarding-dismiss');
   if (onboardingDismiss) onboardingDismiss.addEventListener('click', function () {
     onboardingBackdrop.hidden = true;
@@ -164,6 +168,7 @@ if (helpBtn) {
     if (!hint) { location.reload(); return; }
     var studyBtn = document.querySelector('.seg-btn[data-mode="study"]');
     if (studyBtn) studyBtn.click();
+    hint.hidden = false;
     hint.classList.add('force-show');
     hint.classList.remove('exam-hidden');
     hint.style.display = 'block';

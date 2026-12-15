@@ -38,6 +38,7 @@
       root.setAttribute('data-view-mode', view);
       root.setAttribute('data-lang', lang);
       root.setAttribute('lang', lang);
+      try { if (localStorage.getItem('vault-recall:supabase-auth')) root.classList.add('cloud-loading'); } catch (e) {}
       document.body && document.body.setAttribute('data-view-mode', view);
     })();
   </script>
@@ -83,7 +84,7 @@
 
           <!-- Onboarding hint -->
           <div class="onboarding-backdrop" id="onboarding-backdrop" aria-hidden="true" hidden></div>
-          <div class="hint-card" id="onboarding-hint">
+          <div class="hint-card" id="onboarding-hint" hidden>
             <h4 data-i18n="onboardingTitle">Welcome to Vault Recall</h4>
             <p data-i18n="onboardingBody">Turn any two-column list into a study deck.</p>
             <ul class="hint-list">

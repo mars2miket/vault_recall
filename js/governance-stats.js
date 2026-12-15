@@ -15,7 +15,7 @@ window.VR_GOVERNANCE_STATS = {
     ]
   },
   tests: {
-    count: 42,
+    count: 55,
     skippedInCi: 1,
     ci: 'GitHub Actions',
     lastGreen: '2026-12-11'

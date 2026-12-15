@@ -31,6 +31,8 @@ async function seed(page) {
       expires_at: Math.floor(Date.now() / 1000) + 3600,
       user,
     }));
+    localStorage.setItem('vault-recall:hintDismissed', 'true');
+    localStorage.setItem('vault-recall:onboarded', 'true');
     localStorage.setItem('vault-recall:activeList', JSON.stringify('Test Deck'));
     localStorage.setItem('vault-recall:lists', JSON.stringify({
       'Test Deck': 'Term one\tDefinition one\nTerm two\tDefinition two',

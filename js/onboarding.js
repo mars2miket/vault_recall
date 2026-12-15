@@ -85,20 +85,9 @@
       var dismissed = !!window.storage.get('hintDismissed');
       var existing = document.getElementById('onboarding-hint');
 
-      if (dismissed && existing) {
-        existing.remove();
-      } else if (!dismissed && !existing) {
-        var temp = document.createElement('div');
-        temp.innerHTML = hintHTML;
-        var fresh = temp.firstElementChild;
-        if (anchor && anchor.parentNode === hintParent) {
-          hintParent.insertBefore(fresh, anchor);
-        } else {
-          hintParent.appendChild(fresh);
-        }
-        if (window.__i18n__ && window.__i18n__.apply) {
-          window.__i18n__.apply(window.__i18n__.get());
-        }
+      if (existing) existing.hidden = dismissed;
+      if (!dismissed && existing && window.__i18n__ && window.__i18n__.apply) {
+        window.__i18n__.apply(window.__i18n__.get());
       }
     }
 
@@ -106,7 +95,7 @@
     hintParent.addEventListener('click', function(e) {
       if (e.target && e.target.id === 'onboarding-dismiss') {
         var currentHint = document.getElementById('onboarding-hint');
-        if (currentHint) currentHint.remove();
+        if (currentHint) currentHint.hidden = true;
         window.storage.set('hintDismissed', true);
       }
     });
