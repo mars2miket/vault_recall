@@ -5,6 +5,14 @@ const { test, expect } = require('@playwright/test');
 // The disclosure must be visible before a user imports any Q Bank deck.
 test.use({ serviceWorkers: 'block' });
 
+async function dismissOnboarding(page) {
+  const dismiss = page.locator('#onboarding-dismiss');
+  if (await dismiss.isVisible().catch(() => false)) {
+    await dismiss.click();
+    await expect(page.locator('#onboarding-hint')).toBeHidden();
+  }
+}
+
 test('Q Bank shows a persistent not-verified disclosure and stamps', async ({ page }) => {
   await page.route('**/banks/*.csv', (route) => route.fulfill({
     status: 200,
@@ -13,6 +21,7 @@ test('Q Bank shows a persistent not-verified disclosure and stamps', async ({ pa
   }));
 
   await page.goto('/');
+  await dismissOnboarding(page);
   await page.locator('#qbank-open-btn').click();
 
   const disclosure = page.locator('.qbank-disclosure');

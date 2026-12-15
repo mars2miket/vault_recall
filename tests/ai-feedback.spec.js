@@ -5,10 +5,11 @@ test.describe('Vault Recall — Core Quiz & AI Feedback Readiness', () => {
 
   test.beforeEach(async ({ page }) => {
     await page.goto('/');
-    // Dismiss welcome/onboarding modal if present on first boot
-    const closeWelcome = page.locator('button:has-text("×")').first();
-    if (await closeWelcome.isVisible()) {
-      await closeWelcome.click();
+    // Dismiss first-visit onboarding if present; it overlays the app.
+    const dismissOnboarding = page.locator('#onboarding-dismiss');
+    if (await dismissOnboarding.isVisible().catch(() => false)) {
+      await dismissOnboarding.click();
+      await expect(page.locator('#onboarding-hint')).toBeHidden();
     }
   });
 

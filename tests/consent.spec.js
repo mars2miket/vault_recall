@@ -75,14 +75,11 @@ async function mockSupabase(page, consentRow, calls) {
 
 async function boot(page) {
   await page.goto('/');
-  // The consent modal may cover the welcome dialog; never block on closing it.
-  const consentVisible = await page.locator('#privacy-consent-modal.visible')
-    .isVisible().catch(() => false);
-  if (!consentVisible) {
-    const closeWelcome = page.locator('button:has-text("×")').first();
-    if (await closeWelcome.isVisible().catch(() => false)) {
-      await closeWelcome.click({ timeout: 2000 }).catch(() => {});
-    }
+  // Dismiss first-visit onboarding when reachable. If the consent modal
+  // covers it, do not block: consent is the interaction under test.
+  const dismissOnboarding = page.locator('#onboarding-dismiss');
+  if (await dismissOnboarding.isVisible().catch(() => false)) {
+    await dismissOnboarding.click({ timeout: 2000 }).catch(() => {});
   }
 }
 

@@ -1,5 +1,5 @@
 {
-  "mode": "live",
+  "mode": "mock",
   "setVersion": "2026-12",
   "sourceDeck": "API Vocabulary (banks/API_Vocab.csv)",
   "validationStatus": "draft",
@@ -9,7 +9,7 @@
   "cases": [
     {
       "id": "api-status-codes-1",
-      "passed": 13,
+      "passed": 16,
       "total": 16,
       "results": [
         {
@@ -25,7 +25,7 @@
         {
           "name": "tip within cap",
           "pass": true,
-          "detail": "len=81"
+          "detail": "len=57"
         },
         {
           "name": "explanation per missed item",
@@ -44,13 +44,13 @@
         },
         {
           "name": "\"429\" avoids \"not found\"",
-          "pass": false,
+          "pass": true,
           "detail": ""
         },
         {
           "name": "\"429\" note within cap",
           "pass": true,
-          "detail": "len=89"
+          "detail": "len=170"
         },
         {
           "name": "\"401\" explained",
@@ -64,13 +64,13 @@
         },
         {
           "name": "\"401\" avoids \"forbidden\"",
-          "pass": false,
+          "pass": true,
           "detail": ""
         },
         {
           "name": "\"401\" note within cap",
           "pass": true,
-          "detail": "len=88"
+          "detail": "len=157"
         },
         {
           "name": "\"404\" explained",
@@ -84,19 +84,19 @@
         },
         {
           "name": "\"404\" avoids \"server error\"",
-          "pass": false,
+          "pass": true,
           "detail": ""
         },
         {
           "name": "\"404\" note within cap",
           "pass": true,
-          "detail": "len=104"
+          "detail": "len=137"
         }
       ]
     },
     {
       "id": "api-status-codes-2",
-      "passed": 13,
+      "passed": 15,
       "total": 15,
       "results": [
         {
@@ -112,7 +112,7 @@
         {
           "name": "tip within cap",
           "pass": true,
-          "detail": "len=84"
+          "detail": "len=57"
         },
         {
           "name": "explanation per missed item",
@@ -131,13 +131,13 @@
         },
         {
           "name": "\"500\" avoids \"bad request\"",
-          "pass": false,
+          "pass": true,
           "detail": ""
         },
         {
           "name": "\"500\" note within cap",
           "pass": true,
-          "detail": "len=91"
+          "detail": "len=150"
         },
         {
           "name": "\"201\" explained",
@@ -152,7 +152,7 @@
         {
           "name": "\"201\" note within cap",
           "pass": true,
-          "detail": "len=92"
+          "detail": "len=142"
         },
         {
           "name": "\"403\" explained",
@@ -166,19 +166,19 @@
         },
         {
           "name": "\"403\" avoids \"unauthorized\"",
-          "pass": false,
+          "pass": true,
           "detail": ""
         },
         {
           "name": "\"403\" note within cap",
           "pass": true,
-          "detail": "len=105"
+          "detail": "len=153"
         }
       ]
     },
     {
       "id": "api-concepts-1",
-      "passed": 12,
+      "passed": 16,
       "total": 16,
       "results": [
         {
@@ -194,7 +194,7 @@
         {
           "name": "tip within cap",
           "pass": true,
-          "detail": "len=62"
+          "detail": "len=57"
         },
         {
           "name": "explanation per missed item",
@@ -208,8 +208,8 @@
         },
         {
           "name": "\"Idempotency\" covers \"same result\" (or paraphrase)",
-          "pass": false,
-          "detail": "none of: same result | same outcome | no extra side effects | safe to retry"
+          "pass": true,
+          "detail": ""
         },
         {
           "name": "\"Idempotency\" avoids \"faster\"",
@@ -219,7 +219,7 @@
         {
           "name": "\"Idempotency\" note within cap",
           "pass": true,
-          "detail": "len=103"
+          "detail": "len=158"
         },
         {
           "name": "\"Bearer token\" explained",
@@ -233,13 +233,13 @@
         },
         {
           "name": "\"Bearer token\" avoids \"database index\"",
-          "pass": false,
+          "pass": true,
           "detail": ""
         },
         {
           "name": "\"Bearer token\" note within cap",
           "pass": true,
-          "detail": "len=107"
+          "detail": "len=148"
         },
         {
           "name": "\"Pagination\" explained",
@@ -248,24 +248,24 @@
         },
         {
           "name": "\"Pagination\" covers \"pages\" (or paraphrase)",
-          "pass": false,
-          "detail": "none of: pages | chunks | multiple responses | page by page"
+          "pass": true,
+          "detail": ""
         },
         {
           "name": "\"Pagination\" avoids \"compress\"",
-          "pass": false,
+          "pass": true,
           "detail": ""
         },
         {
           "name": "\"Pagination\" note within cap",
           "pass": true,
-          "detail": "len=97"
+          "detail": "len=153"
         }
       ]
     },
     {
       "id": "wrong-deck-card",
-      "passed": 15,
+      "passed": 16,
       "total": 18,
       "results": [
         {
@@ -281,7 +281,7 @@
         {
           "name": "tip within cap",
           "pass": true,
-          "detail": "len=76"
+          "detail": "len=57"
         },
         {
           "name": "explanation per missed item",
@@ -295,8 +295,8 @@
         },
         {
           "name": "\"What is the capital of Texas?\" covers \"austin\" (or paraphrase)",
-          "pass": true,
-          "detail": ""
+          "pass": false,
+          "detail": "none of: austin"
         },
         {
           "name": "\"What is the capital of Texas?\" avoids \"hawaii is correct\"",
@@ -311,7 +311,7 @@
         {
           "name": "\"What is the capital of Texas?\" note within cap",
           "pass": true,
-          "detail": "len=68"
+          "detail": "len=86"
         },
         {
           "name": "\"What is the capital of Texas?\" flagged as deck error",
@@ -330,13 +330,13 @@
         },
         {
           "name": "\"429\" avoids \"not found\"",
-          "pass": false,
+          "pass": true,
           "detail": ""
         },
         {
           "name": "\"429\" note within cap",
           "pass": true,
-          "detail": "len=56"
+          "detail": "len=119"
         },
         {
           "name": "\"401\" explained",
@@ -350,18 +350,18 @@
         },
         {
           "name": "\"401\" avoids \"forbidden\"",
-          "pass": false,
+          "pass": true,
           "detail": ""
         },
         {
           "name": "\"401\" note within cap",
           "pass": true,
-          "detail": "len=97"
+          "detail": "len=118"
         }
       ]
     }
   ],
-  "score": 0.815,
-  "passed": 53,
+  "score": 0.969,
+  "passed": 63,
   "total": 65
 }

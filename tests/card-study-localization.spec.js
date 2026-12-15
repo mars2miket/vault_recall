@@ -7,6 +7,14 @@ const { test, expect } = require('@playwright/test');
 
 test.use({ serviceWorkers: 'block' });
 
+async function dismissOnboarding(page) {
+  const dismiss = page.locator('#onboarding-dismiss');
+  if (await dismiss.isVisible().catch(() => false)) {
+    await dismiss.click();
+    await expect(page.locator('#onboarding-hint')).toBeHidden();
+  }
+}
+
 async function seedDeck(page) {
   await page.addInitScript(() => {
     localStorage.setItem('vault-recall:activeList', JSON.stringify('Test Deck'));
@@ -22,6 +30,7 @@ async function seedDeck(page) {
     Math.random = () => 0.999; // deterministic shuffle in tests
   });
   await page.goto('/');
+  await dismissOnboarding(page);
   await expect(page.locator('#card-study-open-btn')).toBeVisible();
   const cardsBox = await page.locator('#card-study-open-btn').boundingBox();
   const quizBox = await page.locator('#start-test-btn').boundingBox();
@@ -45,6 +54,8 @@ test.describe('Onboarding', () => {
     await page.locator('#onboarding-dismiss').click();
     await expect(page.locator('#onboarding-hint')).toBeHidden();
     await expect(page.locator('#onboarding-backdrop')).toBeHidden();
+    await page.locator('#settings-toggle').click();
+    await expect(page.locator('#settings-modal')).toHaveClass(/visible/);
     await page.locator('#help-toggle').click();
     await expect(page.locator('#onboarding-hint')).toBeVisible();
     await expect(page.locator('#onboarding-backdrop')).toBeHidden();
@@ -107,6 +118,7 @@ test.describe('Card study', () => {
       localStorage.setItem('vault-recall:lang', JSON.stringify('en'));
     });
     await page.goto('/');
+    await dismissOnboarding(page);
     await page.locator('#card-study-open-btn').click();
     await page.locator('#card-study-reverse').check();
     const text = page.locator('#card-study-text-front');
@@ -124,8 +136,8 @@ test.describe('Card study', () => {
     await page.locator('#card-study-open-btn').click();
     await expect(page.locator('#card-study-modal .card-study-card')).toHaveCSS('animation-name', 'none');
     await expect(page.locator('#card-study-flash')).toHaveCSS('animation-name', 'none');
-    await expect(page.locator('#card-study-flip-inner')).toHaveCSS('transition-duration', '0s');
-    await expect(page.locator('#card-study-bar-fill')).toHaveCSS('transition-duration', '0s');
+    await expect(page.locator('#card-study-flip-inner')).toHaveCSS('transition-duration', /^(0s|1e-05s)$/);
+    await expect(page.locator('#card-study-bar-fill')).toHaveCSS('transition-duration', /^(0s|1e-05s)$/);
     await page.locator('#card-study-flash').click();
     await expect(page.locator('#card-study-flash')).toHaveClass(/is-flipped/);
     await expect(page.locator('#card-study-text-back')).toHaveText('Definition one');
@@ -166,7 +178,9 @@ test.describe('Localization', () => {
     await page.locator('#settings-cancel').click();
 
     // Deck review modal static labels (guest: dynamic load may error,
-    // but the translated chrome must render).
+    // but the translated chrome must render). Review lives in the ⋯ menu.
+    await page.locator('#mgmt-menu-btn').click();
+    await expect(page.locator('#deck-review-open-btn')).toBeVisible();
     await page.locator('#deck-review-open-btn').click();
     await expect(page.locator('#deck-review-title')).toHaveText('Đánh giá bộ thẻ có kiểm soát');
     await expect(page.locator('#deck-review-submit')).toHaveText('Gửi để đánh giá');

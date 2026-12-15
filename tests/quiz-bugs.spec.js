@@ -76,9 +76,10 @@ test.describe('Vault Recall — Quiz Bug Regressions', () => {
 
   test.beforeEach(async ({ page }) => {
     await page.goto('/');
-    const closeWelcome = page.locator('button:has-text("×")').first();
-    if (await closeWelcome.isVisible()) {
-      await closeWelcome.click();
+    const dismissOnboarding = page.locator('#onboarding-dismiss');
+    if (await dismissOnboarding.isVisible().catch(() => false)) {
+      await dismissOnboarding.click();
+      await expect(page.locator('#onboarding-hint')).toBeHidden();
     }
     await setLanguage(page, 'EN');
   });

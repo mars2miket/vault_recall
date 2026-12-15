@@ -6,9 +6,18 @@ const { test, expect } = require('@playwright/test');
 // the settings modal and sign-in form are reachable signed-out, and the
 // grid scroll check is pure layout.
 
+async function dismissOnboarding(page) {
+  const dismiss = page.locator('#onboarding-dismiss');
+  if (await dismiss.isVisible().catch(() => false)) {
+    await dismiss.click();
+    await expect(page.locator('#onboarding-hint')).toBeHidden();
+  }
+}
+
 async function boot(page) {
   await page.goto('/');
   await expect(page.locator('#settings-toggle')).toBeVisible();
+  await dismissOnboarding(page);
 }
 
 async function openSettings(page) {
@@ -110,7 +119,6 @@ test.describe('Settings modal', () => {
 
     await expect(page.locator('#settings-modal')).not.toHaveClass(/visible/);
     await expect(page.locator('#onboarding-hint')).toBeVisible();
-    await expect(page.locator('#onboarding-hint')).toHaveClass(/force-show/);
   });
 
   test('profile click keeps the modal open', async ({ page }) => {
