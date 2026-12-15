@@ -135,6 +135,7 @@ var helpBtn = document.getElementById('help-toggle');
 var onboardingHint = document.getElementById('onboarding-hint');
 var onboardingBackdrop = document.getElementById('onboarding-backdrop');
 function syncOnboardingBackdrop() {
+  onboardingHint = document.getElementById('onboarding-hint');
   if (!onboardingHint || !onboardingBackdrop) return;
   var dismissed = false;
   try { dismissed = !!localStorage.getItem('vault-recall:hintDismissed'); } catch (e) {}
@@ -156,12 +157,17 @@ if (helpBtn) {
   helpBtn.addEventListener('click', function () {
     localStorage.removeItem('vault-recall:hintDismissed');
     var hint = document.getElementById('onboarding-hint');
+    if (!hint && typeof window.__onboardingShow__ === 'function') {
+      window.__onboardingShow__();
+      hint = document.getElementById('onboarding-hint');
+    }
     if (!hint) { location.reload(); return; }
     var studyBtn = document.querySelector('.seg-btn[data-mode="study"]');
     if (studyBtn) studyBtn.click();
     hint.classList.add('force-show');
     hint.classList.remove('exam-hidden');
     hint.style.display = 'block';
+    if (onboardingBackdrop) onboardingBackdrop.hidden = true;
     syncOnboardingBackdrop();
     hint.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
   });
