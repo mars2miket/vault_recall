@@ -42,7 +42,7 @@ async function seed(page) {
   }, USER);
 }
 
-async function mockSupabase(page, calls) {
+async function mockSupabase(page, calls, reviewers = [REVIEWER]) {
   let request = null;
 
   await page.route('**/auth/v1/**', (route) => route.fulfill({
@@ -75,7 +75,7 @@ async function mockSupabase(page, calls) {
     calls.push({ name, body });
     let result = null;
 
-    if (name === 'list_assignable_deck_reviewers') result = [REVIEWER];
+    if (name === 'list_assignable_deck_reviewers') result = reviewers;
     if (name === 'submit_deck_review') {
       request = {
         id: REQUEST_ID,
@@ -99,10 +99,14 @@ async function mockSupabase(page, calls) {
         id: '00000000-0000-4000-8000-000000000401',
         recipient_id: USER.id,
         request_id: REQUEST_ID,
-        notification_type: request.status === 'approved' ? 'review_approved' : 'review_assigned',
+        notification_type: request.status === 'approved'
+          ? 'review_approved'
+          : request.status === 'rejected' ? 'review_rejected' : 'review_assigned',
         message: request.status === 'approved'
           ? 'Your deck review was approved: Test Deck'
-          : 'A deck was assigned to you for review: Test Deck',
+          : request.status === 'rejected'
+            ? 'Your deck review was rejected: Test Deck'
+            : 'A deck was assigned to you for review: Test Deck',
         read_at: null,
         created_at: new Date().toISOString(),
       }] : [];
@@ -126,10 +130,7 @@ async function mockSupabase(page, calls) {
   });
 }
 
-test('submit, assign, attest, and approve a deck with mocked Supabase', async ({ page }) => {
-  const calls = [];
-  await seed(page);
-  await mockSupabase(page, calls);
+async function openAndSubmit(page) {
   await page.goto('/');
   const dismissOnboarding = page.locator('#onboarding-dismiss');
   if (await dismissOnboarding.isVisible().catch(() => false)) {
@@ -149,6 +150,13 @@ test('submit, assign, attest, and approve a deck with mocked Supabase', async ({
   await expect(page.locator('#deck-review-mine')).toContainText('pending review');
   await expect(page.locator('#deck-review-assigned')).toContainText('Test Deck');
   await expect(page.locator('#deck-review-notifications')).toContainText('assigned to you');
+}
+
+test('submit, assign, attest, and approve a deck with mocked Supabase', async ({ page }) => {
+  const calls = [];
+  await seed(page);
+  await mockSupabase(page, calls);
+  await openAndSubmit(page);
 
   const submit = calls.find((c) => c.name === 'submit_deck_review');
   expect(submit.body.p_deck_id).toBe(DECK_ID);
@@ -174,4 +182,51 @@ test('submit, assign, attest, and approve a deck with mocked Supabase', async ({
   const decision = calls.find((c) => c.name === 'decide_deck_review');
   expect(decision.body.p_decision).toBe('approved');
   expect(decision.body.p_attestation_text).toContain('exact submitted version');
+});
+
+test('rejection requires a reason code and attestation', async ({ page }) => {
+  const calls = [];
+  await seed(page);
+  await mockSupabase(page, calls);
+  await openAndSubmit(page);
+
+  await page.locator('#deck-review-assigned .deck-review-row').click();
+  await page.locator('#deck-review-detail textarea').fill('Definition one is inaccurate.');
+  await page.locator('#deck-review-detail input[type="checkbox"]').check();
+  await page.getByRole('button', { name: 'Reject', exact: true }).click();
+  await expect(page.locator('#deck-review-status')).toContainText('Choose a valid rejection reason.');
+  expect(calls.some((c) => c.name === 'decide_deck_review')).toBe(false);
+
+  await page.locator('#deck-review-detail select').selectOption('inaccurate_content');
+  await page.getByRole('button', { name: 'Reject', exact: true }).click();
+
+  await expect(page.locator('#deck-review-status')).toContainText('Review rejected.');
+  await expect(page.locator('#deck-review-mine')).toContainText('rejected');
+  await expect(page.locator('#deck-review-notifications')).toContainText('was rejected');
+
+  const decision = calls.find((c) => c.name === 'decide_deck_review');
+  expect(decision.body.p_decision).toBe('rejected');
+  expect(decision.body.p_reason_code).toBe('inaccurate_content');
+  expect(decision.body.p_reason).toBe('Definition one is inaccurate.');
+  expect(decision.body.p_attestation_text).toContain('exact submitted version');
+});
+
+test('current user is not offered as their own reviewer', async ({ page }) => {
+  const calls = [];
+  await seed(page);
+  await mockSupabase(page, calls, [
+    { ...REVIEWER, user_id: USER.id, display_name: 'Self Reviewer' },
+    REVIEWER,
+  ]);
+  await page.goto('/');
+  const dismissOnboarding = page.locator('#onboarding-dismiss');
+  if (await dismissOnboarding.isVisible().catch(() => false)) {
+    await dismissOnboarding.click();
+  }
+  await page.locator('#mgmt-menu-btn').click();
+  await page.locator('#deck-review-open-btn').click();
+
+  await expect(page.locator('#deck-review-reviewer')).toContainText('Test Reviewer');
+  await expect(page.locator('#deck-review-reviewer')).not.toContainText('Self Reviewer');
+  await expect(page.locator('#deck-review-reviewer option')).toHaveCount(1);
 });

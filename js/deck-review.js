@@ -170,18 +170,24 @@
   // email field. The database should expose only reviewers the signed-in user
   // is allowed to assign for the selected subject scope.
   async function listAssignableReviewers(subjectScope) {
-    await requireConsentedUser();
-    return callRpc('list_assignable_deck_reviewers', {
+    var user = await requireConsentedUser();
+    var reviewers = await callRpc('list_assignable_deck_reviewers', {
       p_subject_scope: cleanText(subjectScope) || null,
+    });
+    return (reviewers || []).filter(function (reviewer) {
+      return reviewer && reviewer.user_id !== user.id;
     });
   }
 
   async function submitDeckForReview(input) {
     input = input || {};
-    await requireConsentedUser();
+    var user = await requireConsentedUser();
 
     var deckId = requireText(input.deckId, 'Deck ID');
     var reviewerId = requireText(input.reviewerId, 'Reviewer');
+    if (reviewerId === user.id) {
+      throw new Error('You cannot review your own deck.');
+    }
     var hashed = await hashDeck(input.deckName, input.cards);
 
     return callRpc('submit_deck_review', {
