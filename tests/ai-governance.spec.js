@@ -5,9 +5,18 @@ const { test, expect } = require('@playwright/test');
 // exclusivity. Runs as a guest — the governance page must work signed-out
 // and must not call Supabase.
 
-async function boot(page) {
-  await page.goto('/');
+async function dismissOnboarding(page) {
+  const dismiss = page.locator('#onboarding-dismiss');
+  if (await dismiss.isVisible().catch(() => false)) {
+    await dismiss.click();
+    await expect(page.locator('#onboarding-hint')).toBeHidden();
+  }
+}
+
+async function boot(page, path = '/') {
+  await page.goto(path);
   await expect(page.locator('#settings-toggle')).toBeVisible();
+  await dismissOnboarding(page);
 }
 
 async function openSection(page, mode) {
@@ -43,14 +52,13 @@ test.describe('AI Governance page (guest)', () => {
   });
 
   test('deep link opens the governance view', async ({ page }) => {
-    await page.goto('/#/ai-governance');
-    await expect(page.locator('#settings-toggle')).toBeVisible();
+    await boot(page, '/#/ai-governance');
     await expect(page.locator('#governance-workspace')).toBeVisible();
     await expect(page.locator('.seg-btn[data-mode="governance"]')).toHaveClass(/active/);
   });
 
   test('privacy back returns to governance, not Decks', async ({ page }) => {
-    await page.goto('/#/ai-governance');
+    await boot(page, '/#/ai-governance');
     await expect(page.locator('#governance-workspace')).toBeVisible();
     await page.locator('#privacy-link').click();
     await expect(page.locator('#privacy-workspace')).toBeVisible();
