@@ -191,6 +191,9 @@ test('rejection requires a reason code and attestation', async ({ page }) => {
   await openAndSubmit(page);
 
   await page.locator('#deck-review-assigned .deck-review-row').click();
+  await page.getByRole('button', { name: 'Flag', exact: true }).first().click();
+  await expect(page.locator('.deck-review-preview.is-flagged')).toHaveCount(1);
+  await page.locator('.deck-review-preview.is-flagged .deck-review-flag-note').fill('Definition is inaccurate.');
   await page.locator('#deck-review-detail textarea').fill('Definition one is inaccurate.');
   await page.locator('#deck-review-detail input[type="checkbox"]').check();
   await page.getByRole('button', { name: 'Reject', exact: true }).click();
@@ -207,7 +210,8 @@ test('rejection requires a reason code and attestation', async ({ page }) => {
   const decision = calls.find((c) => c.name === 'decide_deck_review');
   expect(decision.body.p_decision).toBe('rejected');
   expect(decision.body.p_reason_code).toBe('inaccurate_content');
-  expect(decision.body.p_reason).toBe('Definition one is inaccurate.');
+  expect(decision.body.p_reason).toContain('Flagged questions:');
+  expect(decision.body.p_reason).toContain('Term one: Definition is inaccurate.');
   expect(decision.body.p_attestation_text).toContain('exact submitted version');
 });
 

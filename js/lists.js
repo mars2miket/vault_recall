@@ -269,12 +269,15 @@
     if (state.activeList && typeof window.serializeGrid === 'function') {
       lists[state.activeList] = window.serializeGrid();
     }
-    lists[name] = raw.replace(/\s+$/, '');
+    var importedRows = parseList(raw, delim);
+    lists[name] = importedRows.map(function (r) {
+      return (r.a || '') + '\t' + (r.b || '');
+    }).join('\n');
 
     window.setState({
       lists: lists,
       activeList: name,
-      rows: parseList(lists[name], delim)
+      rows: importedRows
     });
     if (typeof window.__gridRerender__ === 'function') window.__gridRerender__();
   }
@@ -306,12 +309,33 @@
     }).join('\n');
   }
 
+  function parseDelimited(text, delim) {
+    var rows = [], row = [], field = '', quoted = false;
+    text = String(text || '').replace(/^\uFEFF/, '');
+    for (var i = 0; i < text.length; i++) {
+      var ch = text[i], next = text[i + 1];
+      if (quoted) {
+        if (ch === '"' && next === '"') { field += '"'; i++; }
+        else if (ch === '"') quoted = false;
+        else field += ch;
+      } else if (ch === '"' && field === '') {
+        quoted = true;
+      } else if (ch === delim) {
+        row.push(field); field = '';
+      } else if (ch === '\n' || ch === '\r') {
+        if (ch === '\r' && next === '\n') i++;
+        row.push(field); rows.push(row); row = []; field = '';
+      } else field += ch;
+    }
+    if (field !== '' || row.length) { row.push(field); rows.push(row); }
+    return rows;
+  }
+
   function parseList(text, delim) {
     delim = delim || '\t';
     if (!text) return [{ a: '', b: '' }];
-    var rows = text.replace(/\r\n/g, '\n').split('\n').map(function (line) {
-      var cols = line.split(delim);
-      return { a: cols[0] || '', b: cols[1] || '' };
+    var rows = parseDelimited(text, delim).map(function (cols) {
+      return { a: cols[0] || '', b: cols.slice(1).join(delim) || '' };
     });
     if (rows.length === 0) rows.push({ a: '', b: '' });
     return rows;

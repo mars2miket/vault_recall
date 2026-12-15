@@ -120,8 +120,9 @@
   }
 
   function onPaste(e) {
-    var cell = e.target;
-    if (!cell.classList.contains('data-cell')) return;
+    var cell = e.target.closest ? e.target.closest('.data-cell') : e.target;
+    if (!cell || !cell.classList.contains('data-cell')) return;
+    if (cell.querySelector('.' + MASK_CLASS)) unmaskCell(cell);
 
     var data = e.clipboardData || window.clipboardData;
     var text = extractClipboardText(data);
@@ -264,8 +265,16 @@
       if (dest) dest.textContent = item.nextVal;
     });
 
-    appendEmptyRow();
+    if (getMaxRow() <= startRow + lines.length - 1) appendEmptyRow();
     commitToState();
+    var last = planned[planned.length - 1];
+    var lastCell = last && container.querySelector(
+      '.data-cell[data-row="' + last.rowNum + '"][data-col="' + last.targetLetter + '"]'
+    );
+    if (lastCell) {
+      lastCell.focus();
+      setCaretOffset(lastCell, (lastCell.textContent || '').length);
+    }
   }
 
   // ─── Masking ─────────────────────────────────────────────────────────────

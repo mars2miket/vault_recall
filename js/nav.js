@@ -3,7 +3,7 @@
  * -----------------------------------------------------------------------------
  * Wires up:
  *   • Sidebar toggle (hamburger) and Launcher modal
- *   • Theme toggle (dark/light/cybersecurity)
+ *   • Theme toggle (dark/light)
  *   • Language toggle modal (EN, VI, FR)
  *   • Contact Us modal
  *   • Account modal (cloud sign-in / sign-out, storage badge)
@@ -208,7 +208,7 @@
     var btn = document.getElementById('theme-toggle');
     if (!btn) return;
 
-    var themes = ['dark', 'light', 'cybersecurity'];
+    var themes = ['dark', 'light'];
 
     btn.addEventListener('click', function () {
       var current = window.getState().theme || 'dark';

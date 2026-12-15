@@ -47,7 +47,6 @@
 #theme-toggle svg { display: none !important; }
 [data-theme="dark"]          #theme-toggle .icon-moon  { display: block !important; }
 [data-theme="light"]         #theme-toggle .icon-sun   { display: block !important; }
-[data-theme="cybersecurity"] #theme-toggle .icon-cyber { display: block !important; }
 
 /* ==========================================================================
    ACCORDION
@@ -447,8 +446,7 @@ input:focus {
   user-select: none;
   cursor: default;
 }
-[data-theme="dark"] .recall-word.col-hidden,
-[data-theme="cybersecurity"] .recall-word.col-hidden {
+[data-theme="dark"] .recall-word.col-hidden {
   background-color: var(--bg-surface-2);
   color: var(--bg-surface-2);
 }
@@ -1937,3 +1935,7 @@ button.deck-review-row { cursor: pointer; }
   #card-study-restart:not(:disabled):active,
   #card-study-close:not(:disabled):active { scale: none; transform: none; }
 }
+
+.deck-review-preview.is-flagged { border: 2px solid #f97316; outline: 2px solid rgba(249,115,22,.25); }
+.deck-review-flag-btn { justify-self: start; }
+.deck-review-flag-note { width: 100%; }

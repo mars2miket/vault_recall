@@ -27,12 +27,12 @@
     var initOrder = [
       'initModal',
       'initNav',
+      'initLists',
+      'initNotes',
       'initGrid',
       'initSorting',
       'initDuplicates',
-      'initLists',
       'initQbank',
-      'initNotes',
       'initWorkspaceToggle',
       'initCloudSync',
       'initSpeech',
@@ -55,7 +55,7 @@
     // 1. Hydrate state from storage
     if (window.storage && window.setState) {
       var saved = {
-        theme: window.storage.get('theme', 'light'),
+        theme: ['dark', 'light'].indexOf(window.storage.get('theme', 'light')) === -1 ? 'light' : window.storage.get('theme', 'light'),
         lang: window.storage.get('lang', 'en'),
         rows: window.storage.get('rows', [{a:'',b:''}]),
         lists: window.storage.get('lists', {}),
@@ -378,10 +378,31 @@ document.addEventListener('click', function (e) {
     detailEl.appendChild(text('p', t('drStatusLine', 'Status: {status} · Submitted {date}', { status: statusLabel(r.status), date: fmtDate(r.submitted_at) }), 'deck-review-muted'));
     detailEl.appendChild(text('p', t('drContentHash', 'Content hash: {hash}', { hash: r.content_hash }), 'deck-review-hash'));
     var cards = text('div', '', 'deck-review-cards');
-    (r.cards || []).forEach(function (c) {
+    var flagged = {};
+    (r.cards || []).forEach(function (c, idx) {
       var card = text('div', '', 'deck-review-preview');
       card.appendChild(text('strong', c.front));
       card.appendChild(text('span', c.back));
+      if (assigned && r.status === 'pending_review') {
+        var flagBtn = text('button', t('drFlag', 'Flag'), 'mgmt-btn deck-review-flag-btn');
+        flagBtn.type = 'button';
+        flagBtn.setAttribute('aria-pressed', 'false');
+        var flagNote = document.createElement('input');
+        flagNote.className = 'ctrl-input deck-review-flag-note';
+        flagNote.placeholder = t('drFlagNote', 'Why is this flagged?');
+        flagNote.hidden = true;
+        flagBtn.addEventListener('click', function () {
+          var on = !flagged[idx];
+          if (on) flagged[idx] = { front: c.front, noteEl: flagNote };
+          else delete flagged[idx];
+          card.classList.toggle('is-flagged', on);
+          flagNote.hidden = !on;
+          flagBtn.setAttribute('aria-pressed', String(on));
+          flagBtn.textContent = on ? t('drFlagged', 'Flagged') : t('drFlag', 'Flag');
+          if (on) flagNote.focus();
+        });
+        card.append(flagBtn, flagNote);
+      }
       cards.appendChild(card);
     });
     detailEl.appendChild(cards);
@@ -415,10 +436,21 @@ document.addEventListener('click', function (e) {
       btn.addEventListener('click', async function () {
         btn.disabled = true;
         try {
+          var flagKeys = Object.keys(flagged);
+          var finalReason = reason.value.trim();
+          if (decision === 'rejected' && flagKeys.length) {
+            var flagLines = flagKeys.map(function (key) {
+              var item = flagged[key];
+              var note = item.noteEl.value.trim();
+              if (!note) throw new Error(t('drFlagNoteRequired', 'Add a short note for each flagged question before rejecting.'));
+              return '- ' + item.front + ': ' + note;
+            });
+            finalReason += (finalReason ? '\n\n' : '') + 'Flagged questions:\n' + flagLines.join('\n');
+          }
           await window.deckReview.decideReview({
             requestId: r.id, decision: decision,
             reasonCode: reasonCode.value || null,
-            reason: reason.value, attestationAccepted: attest.checked
+            reason: finalReason, attestationAccepted: attest.checked
           });
           setStatusKey(decision === 'approved' ? 'drApprovedMsg' : 'drRejectedMsg', 'Review ' + decision + '.');
           detailEl.hidden = true;
