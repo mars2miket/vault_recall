@@ -187,7 +187,7 @@
 
     try {
       var listsRes = await withTimeout(function () {
-        return client.from('decks').select('id, name, updated_at').eq('user_id', user.id);
+        return client.from('decks').select('id, name, updated_at, folder_id, is_favorite, archived_at').eq('user_id', user.id);
       }, 2);
 
       var rowsRes = await withTimeout(function () {
@@ -195,8 +195,13 @@
       }, 1);
 
       var notesRes = await withTimeout(function () {
-        return client.from('notes').select('id, title, content, updated_at').eq('user_id', user.id);
+        return client.from('notes').select('id, title, content, updated_at, folder_id, is_favorite, archived_at').eq('user_id', user.id);
       }, 1);
+
+      var foldersRes = await client.from('folders').select('id,kind,name,parent_id').eq('user_id', user.id);
+      var tagsRes = await client.from('tags').select('id,name').eq('user_id', user.id);
+      var deckTagsRes = await client.from('deck_tags').select('deck_id,tag_id').eq('user_id', user.id);
+      var noteTagsRes = await client.from('note_tags').select('note_id,tag_id').eq('user_id', user.id);
 
       var testsRes = await withTimeout(function () {
         return client.from('test_results').select('*').eq('user_id', user.id).order('taken_at', { ascending: false });
@@ -317,6 +322,15 @@
       if (typeof window.syncStartTestButton === 'function') window.syncStartTestButton();
       if (typeof window.refreshListDropdown === 'function') window.refreshListDropdown();
       if (typeof window.refreshNoteDropdown === 'function') window.refreshNoteDropdown();
+      if (window.libraryOrg) {
+        var tagNames = {}; (tagsRes.data || []).forEach(function (t) { tagNames[t.id] = t.name; });
+        var org = { folders: foldersRes.data || [], tags: tagsRes.data || [], decks: {}, notes: {} };
+        remoteLists.forEach(function (d) { org.decks[d.name] = { folder_id: d.folder_id || null, is_favorite: !!d.is_favorite, archived_at: d.archived_at || null, tags: [] }; });
+        remoteNotes.forEach(function (n) { org.notes[n.title] = { folder_id: n.folder_id || null, is_favorite: !!n.is_favorite, archived_at: n.archived_at || null, tags: [] }; });
+        (deckTagsRes.data || []).forEach(function (x) { var d = remoteLists.find(function (v) { return v.id === x.deck_id; }); if (d && org.decks[d.name]) org.decks[d.name].tags.push(tagNames[x.tag_id]); });
+        (noteTagsRes.data || []).forEach(function (x) { var n = remoteNotes.find(function (v) { return v.id === x.note_id; }); if (n && org.notes[n.title]) org.notes[n.title].tags.push(tagNames[x.tag_id]); });
+        window.libraryOrg.save(org);
+      }
       await loadProfile();
       window.dispatchEvent(new Event('cloud-hydrated'));
       hideSyncBanner();
@@ -788,6 +802,18 @@
     return true;
   }
 
+  async function createFolder(kind, name, parentId) {
+    if (!client || !currentUser) return null;
+    var res = await client.from('folders').insert({ user_id: currentUser.id, kind: kind, name: String(name || '').trim().slice(0,80), parent_id: parentId || null }).select('id,kind,name,parent_id').single();
+    return res.error ? null : res.data;
+  }
+  async function setItemOrganization(kind, itemId, patch) {
+    if (!client || !currentUser || !itemId) return false;
+    var table = kind === 'deck' ? 'decks' : 'notes';
+    var res = await client.from(table).update(patch).eq('id', itemId).eq('user_id', currentUser.id);
+    return !res.error;
+  }
+
   window.cloudSync = {
     isAuthenticated: function () { return !!currentUser; },
     getUser: function () { return currentUser; },
@@ -801,7 +827,9 @@
     updateStorageBadges: updateStorageBadges,
     getProfile: function () { return currentProfile; },
     loadProfile: loadProfile,
-    saveProfile: saveProfile
+    saveProfile: saveProfile,
+    createFolder: createFolder,
+    setItemOrganization: setItemOrganization
   };
 
 

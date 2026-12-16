@@ -200,7 +200,7 @@
     var btn = document.getElementById('theme-toggle');
     if (!btn) return;
 
-    var themes = ['dark', 'light', 'cybersecurity'];
+    var themes = ['dark', 'light'];
 
     btn.addEventListener('click', function () {
       var current = window.getState().theme || 'dark';
