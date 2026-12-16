@@ -1987,3 +1987,6 @@ button.deck-review-row { cursor: pointer; }
 .ai-usage-value{font-size:1.35rem;line-height:1.2;color:var(--text-primary)}
 .ai-usage-meta{font-size:.9rem;color:var(--text-secondary)}
 @media (max-width:700px){.ai-usage-grid{grid-template-columns:1fr}}
+.account-indicator{height:36px;min-width:36px;padding:0 10px;border:1px solid var(--border-color);border-radius:999px;background:var(--bg-surface);color:var(--text-secondary);font-weight:700;cursor:pointer}
+.account-indicator.signed-in{background:var(--accent);border-color:var(--accent);color:#fff}
+.profile-fields{display:grid;gap:8px;margin:14px 0}

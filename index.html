@@ -83,7 +83,7 @@
         <button id="settings-toggle" class="icon-btn" type="button" aria-label="Settings">
           <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>
         </button>
-
+        <button id="account-indicator" class="account-indicator" type="button" aria-label="Guest, local only" title="Guest · Local only">Guest</button>
       </div>
     </header>
 
@@ -378,6 +378,14 @@
 
     <!-- Signed-in email line (wired in nav.js step) -->
     <p id="account-email" class="cloud-login-desc"></p>
+    <div id="profile-fields" class="profile-fields" hidden>
+      <label class="ctrl-label" for="profile-first-name">First name</label>
+      <input id="profile-first-name" class="ctrl-input" type="text" autocomplete="given-name" maxlength="80" />
+      <label class="ctrl-label" for="profile-last-name">Last name</label>
+      <input id="profile-last-name" class="ctrl-input" type="text" autocomplete="family-name" maxlength="80" />
+      <button type="button" id="profile-save" class="modal-btn confirm">Save profile</button>
+      <p id="profile-status" class="cloud-login-desc" role="status"></p>
+    </div>
 
     <div class="modal-actions">
       <!-- Cloud Sign In (visible when signed out; toggled by cloud-sync.js) -->

@@ -44,6 +44,7 @@
   var QUERY_TIMEOUT_MS = 10000;
 
   var cloudTestResults = [];
+  var currentProfile = null;
   var bannerEl = null;
 
   function t(key) {
@@ -316,6 +317,7 @@
       if (typeof window.syncStartTestButton === 'function') window.syncStartTestButton();
       if (typeof window.refreshListDropdown === 'function') window.refreshListDropdown();
       if (typeof window.refreshNoteDropdown === 'function') window.refreshNoteDropdown();
+      await loadProfile();
       window.dispatchEvent(new Event('cloud-hydrated'));
       hideSyncBanner();
     } catch (err) {
@@ -703,6 +705,7 @@
     listIds = {};
     noteIds = {};
     cloudTestResults = [];
+    currentProfile = null;
     updateStorageBadges();
 
     var localLists = window.storage.get('lists', { '__DEFAULT_LIST__': '' });
@@ -761,6 +764,30 @@
     }
   }
 
+  async function loadProfile() {
+    if (!client || !currentUser) { currentProfile = null; return null; }
+    var res = await client.from('profiles').select('first_name,last_name,avatar_url').eq('user_id', currentUser.id).maybeSingle();
+    if (!res.error) currentProfile = res.data || null;
+    updateStorageBadges();
+    return currentProfile;
+  }
+
+  async function saveProfile(profile) {
+    if (!client || !currentUser) return false;
+    var row = {
+      user_id: currentUser.id,
+      first_name: String(profile && profile.firstName || '').trim().slice(0, 80),
+      last_name: String(profile && profile.lastName || '').trim().slice(0, 80),
+      updated_at: new Date().toISOString()
+    };
+    var res = await client.from('profiles').upsert(row, { onConflict: 'user_id' }).select('first_name,last_name,avatar_url').single();
+    if (res.error) return false;
+    currentProfile = res.data;
+    updateStorageBadges();
+    window.dispatchEvent(new Event('cloud-hydrated'));
+    return true;
+  }
+
   window.cloudSync = {
     isAuthenticated: function () { return !!currentUser; },
     getUser: function () { return currentUser; },
@@ -771,7 +798,10 @@
     saveTestResult: saveTestResultCloud,
     updateTestResultAIFeedback: updateTestResultAIFeedback,
     getTestResults: getTestResultsCloud,
-    updateStorageBadges: updateStorageBadges
+    updateStorageBadges: updateStorageBadges,
+    getProfile: function () { return currentProfile; },
+    loadProfile: loadProfile,
+    saveProfile: saveProfile
   };
 
 

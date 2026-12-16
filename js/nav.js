@@ -3,7 +3,7 @@
  * -----------------------------------------------------------------------------
  * Wires up:
  *   • Sidebar toggle (hamburger) and Launcher modal
- *   • Theme toggle (dark/light)
+ *   • Theme toggle (dark/light/cybersecurity)
  *   • Language toggle modal (EN, VI, FR)
  *   • Contact Us modal
  *   • Account modal (cloud sign-in / sign-out, storage badge)
@@ -26,7 +26,6 @@
     var modal = document.getElementById('launcher-modal');
     var closeBtn = document.getElementById('launcher-close');
     var dashBtn = document.getElementById('launcher-dashboard');
-    var govBtn = document.getElementById('launcher-governance');
     var helpBtn = document.getElementById('launcher-help');
     var notesBtn = document.getElementById('launcher-notes');
     var sidebarBtn = document.getElementById('launcher-sidebar');
@@ -143,13 +142,6 @@
       });
     }
 
-    if (govBtn) {
-      govBtn.addEventListener('click', function () {
-        if (typeof window.setViewMode === 'function') window.setViewMode('governance');
-        closeLauncher();
-      });
-    }
-
     if (helpBtn) {
       helpBtn.addEventListener('click', function () {
         window.storage.set('hintDismissed', false);
@@ -208,7 +200,7 @@
     var btn = document.getElementById('theme-toggle');
     if (!btn) return;
 
-    var themes = ['dark', 'light'];
+    var themes = ['dark', 'light', 'cybersecurity'];
 
     btn.addEventListener('click', function () {
       var current = window.getState().theme || 'dark';
@@ -299,6 +291,12 @@
     var cloudPassword = document.getElementById('cloud-password');
     var cloudSubmit = document.getElementById('cloud-login-submit');
     var accountEmail = document.getElementById('account-email');
+    var accountIndicator = document.getElementById('account-indicator');
+    var profileFields = document.getElementById('profile-fields');
+    var profileFirst = document.getElementById('profile-first-name');
+    var profileLast = document.getElementById('profile-last-name');
+    var profileSave = document.getElementById('profile-save');
+    var profileStatus = document.getElementById('profile-status');
 
     if (!accBtn || !accountModal) return;
 
@@ -327,6 +325,19 @@
       if (accountEmail) {
         accountEmail.textContent = authed && user && user.email ? user.email : '';
       }
+      var profile = authed && window.cloudSync.getProfile ? window.cloudSync.getProfile() : null;
+      if (profileFields) profileFields.hidden = !authed;
+      if (profileFirst && document.activeElement !== profileFirst) profileFirst.value = profile && profile.first_name || '';
+      if (profileLast && document.activeElement !== profileLast) profileLast.value = profile && profile.last_name || '';
+      if (accountIndicator) {
+        var initials = profile && (profile.first_name || profile.last_name)
+          ? ((profile.first_name || '').charAt(0) + (profile.last_name || '').charAt(0)).toUpperCase()
+          : (authed && user && user.email ? user.email.charAt(0).toUpperCase() : 'Guest');
+        accountIndicator.textContent = initials;
+        accountIndicator.classList.toggle('signed-in', authed);
+        accountIndicator.title = authed && user && user.email ? user.email + ' · Signed in' : 'Guest · Local only';
+        accountIndicator.setAttribute('aria-label', accountIndicator.title);
+      }
       if (cloudSignInBtn) cloudSignInBtn.style.display = authed ? 'none' : '';
       if (signoutBtn) signoutBtn.style.display = authed ? '' : 'none';
 
@@ -336,6 +347,20 @@
     }
 
     // ─── Account toggle opens account modal ───
+    if (accountIndicator) accountIndicator.addEventListener('click', function () {
+      refreshAccountState();
+      openModal(accountModal);
+    });
+    if (profileSave) profileSave.addEventListener('click', async function () {
+      profileSave.disabled = true;
+      var ok = window.cloudSync && window.cloudSync.saveProfile
+        ? await window.cloudSync.saveProfile({ firstName: profileFirst.value, lastName: profileLast.value })
+        : false;
+      if (profileStatus) profileStatus.textContent = ok ? 'Profile saved.' : 'Could not save profile.';
+      profileSave.disabled = false;
+      refreshAccountState();
+    });
+
     accBtn.addEventListener('click', function () {
       refreshAccountState();
       openModal(accountModal);
