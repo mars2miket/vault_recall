@@ -39,7 +39,7 @@ window.__LOCALES__.fr = {
   analyticsTotalTests: "Tests effectués",
   analyticsAvgAccuracy: "Précision moyenne",
   analyticsTopMissed: "Top 5 des erreurs",
-  analyticsEmpty: "Ajoutez au moins une ligne terme/définition complète pour étudier par cartes.",
+  analyticsEmpty: "Aucun résultat de quiz pour le moment. Terminez un quiz pour voir vos statistiques.",
   analyticsPerfect: "Score parfait ! Aucune erreur suivie.",
   dashboard: "Analyse des tests",
   questionBank: "Créer une banque de questions",

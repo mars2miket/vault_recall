@@ -39,7 +39,7 @@ window.__LOCALES__.vi = {
   analyticsTotalTests: "Tổng số bài kiểm tra",
   analyticsAvgAccuracy: "Độ chính xác trung bình",
   analyticsTopMissed: "5 mục sai nhiều nhất",
-  analyticsEmpty: "Thêm ít nhất một dòng thuật ngữ/định nghĩa hoàn chỉnh để học bằng thẻ.",
+  analyticsEmpty: "Chưa có kết quả bài kiểm tra. Hoàn thành một bài kiểm tra để xem thông tin chi tiết.",
   analyticsPerfect: "Điểm tuyệt đối! Không có mục nào bị sai.",
   dashboard: "Bảng điều khiển",
   questionBank: "Tạo ngân hàng câu hỏi",

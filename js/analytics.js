@@ -26,6 +26,12 @@
         renderAnalytics();
       }
     });
+
+    // Boot restores viewMode before initAnalytics subscribes, so a refresh
+    // on Insights produces no later viewMode change to trigger rendering.
+    if (window.getState().viewMode === 'analytics') {
+      renderAnalytics();
+    }
   }
 
   function renderAnalytics() {
@@ -172,6 +178,28 @@
         aiOl.appendChild(li);
       });
       aiSec.appendChild(aiOl);
+    }
+
+    if (latestAI.judge && typeof latestAI.judge.score === 'number') {
+      var judgeBox = document.createElement('div');
+      judgeBox.className = 'ai-judge-card';
+      var judgeTitle = document.createElement('strong');
+      judgeTitle.textContent =
+        t('aiJudgeTitle', 'Groq judge') + ': ' + latestAI.judge.score + '/100' +
+        (latestAI.judge.verdict ? ' (' + latestAI.judge.verdict + ')' : '');
+      judgeBox.appendChild(judgeTitle);
+      if (latestAI.judge.rationale) {
+        var judgeText = document.createElement('p');
+        judgeText.textContent = latestAI.judge.rationale;
+        judgeBox.appendChild(judgeText);
+      }
+      if (Array.isArray(latestAI.judge.flags) && latestAI.judge.flags.length) {
+        var judgeFlags = document.createElement('p');
+        judgeFlags.className = 'ai-judge-flags';
+        judgeFlags.textContent = latestAI.judge.flags.join(' · ');
+        judgeBox.appendChild(judgeFlags);
+      }
+      aiSec.appendChild(judgeBox);
     }
 
     container.appendChild(aiSec);

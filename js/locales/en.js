@@ -39,7 +39,7 @@ window.__LOCALES__.en = {
   analyticsTotalTests: "Total Tests Taken",
   analyticsAvgAccuracy: "Average Accuracy",
   analyticsTopMissed: "Top 5 Missed Items",
-  analyticsEmpty: "Add at least one complete term/definition row to study cards.",
+  analyticsEmpty: "No quiz results yet. Complete a quiz to see your insights.",
   analyticsPerfect: "Perfect score! No missed items tracked.",
   dashboard: "Insights",
   questionBank: "Create Question Bank",
