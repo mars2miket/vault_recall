@@ -1939,3 +1939,13 @@ button.deck-review-row { cursor: pointer; }
 .deck-review-preview.is-flagged { border: 2px solid #f97316; outline: 2px solid rgba(249,115,22,.25); }
 .deck-review-flag-btn { justify-self: start; }
 .deck-review-flag-note { width: 100%; }
+
+
+.ai-judge-card {
+  margin-top: 12px;
+  padding: 10px 12px;
+  border: 1px solid var(--border-color, rgba(127, 127, 127, 0.35));
+  border-radius: 10px;
+}
+.ai-judge-card p { margin: 6px 0 0; }
+.ai-judge-flags { opacity: 0.8; font-size: 0.9em; }

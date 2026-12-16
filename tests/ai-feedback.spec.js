@@ -73,7 +73,15 @@ test.describe('Vault Recall — Core Quiz & AI Feedback Readiness', () => {
           tip: 'Focus on distinguishing core model architectures from training techniques.',
           explanations: [
             { q: 'Sample Term', note: 'You selected the deployment method instead of the underlying algorithm.' }
-          ]
+          ],
+          judge: {
+            provider: 'Groq',
+            model: 'openai/gpt-oss-20b',
+            score: 88,
+            verdict: 'supported',
+            rationale: 'Feedback matches the correct answer.',
+            flags: []
+          }
         })
       });
     });

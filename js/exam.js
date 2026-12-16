@@ -705,7 +705,7 @@
     }
 
     var controller = new AbortController();
-    var timer = setTimeout(function () { controller.abort(); }, 7000);
+    var timer = setTimeout(function () { controller.abort(); }, 20000);
 
     try {
       var sessRes = await window.supabaseClient.auth.getSession();
@@ -758,7 +758,8 @@
         lang: window.getState().lang || 'en',
         date: formatDate(new Date()),
         tip: data.tip,
-        explanations: Array.isArray(data.explanations) ? data.explanations : []
+        explanations: Array.isArray(data.explanations) ? data.explanations : [],
+        judge: data.judge && typeof data.judge === 'object' ? data.judge : null
       };
 
       var history = window.storage.get('aiFeedbackHistory', []);
@@ -771,7 +772,8 @@
           if (dbResultId) {
             window.cloudSync.updateTestResultAIFeedback(dbResultId, {
               tip: aiFeedback.tip,
-              explanations: aiFeedback.explanations
+              explanations: aiFeedback.explanations,
+              judge: aiFeedback.judge
             }, aiFeedback.lang);
           }
         });
@@ -823,6 +825,28 @@
         ol.appendChild(li);
       });
       card.appendChild(ol);
+    }
+
+    if (fb.judge && typeof fb.judge.score === 'number') {
+      var judgeBox = document.createElement('div');
+      judgeBox.className = 'ai-judge-card';
+      var judgeTitle = document.createElement('strong');
+      judgeTitle.textContent =
+        t('aiJudgeTitle', 'Groq judge') + ': ' + fb.judge.score + '/100' +
+        (fb.judge.verdict ? ' (' + fb.judge.verdict + ')' : '');
+      judgeBox.appendChild(judgeTitle);
+      if (fb.judge.rationale) {
+        var judgeText = document.createElement('p');
+        judgeText.textContent = fb.judge.rationale;
+        judgeBox.appendChild(judgeText);
+      }
+      if (Array.isArray(fb.judge.flags) && fb.judge.flags.length) {
+        var judgeFlags = document.createElement('p');
+        judgeFlags.className = 'ai-judge-flags';
+        judgeFlags.textContent = fb.judge.flags.join(' · ');
+        judgeBox.appendChild(judgeFlags);
+      }
+      card.appendChild(judgeBox);
     }
 
     box.appendChild(card);
