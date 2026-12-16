@@ -130,6 +130,8 @@
   }
 
   function renderAISection(container) {
+    if (!window.cloudSync || typeof window.cloudSync.isAuthenticated !== 'function' ||
+        !window.cloudSync.isAuthenticated()) return;
     var localHistory = window.storage.get('aiFeedbackHistory', []);
     var cloudHistory = [];
     if (window.cloudSync && typeof window.cloudSync.getTestResults === 'function') {

@@ -14,6 +14,10 @@ test('playback snapshots Insights and navigation does not replace it', async ({ 
     }]));
   });
   await page.goto('/');
+  await page.evaluate(() => {
+    window.cloudSync = { isAuthenticated: () => true, getTestResults: () => [] };
+    window.dispatchEvent(new Event('cloud-hydrated'));
+  });
   await expect(page.locator('#analytics-workspace')).toContainText('Insights snapshot tip.');
 
   const snapshot = await page.evaluate(() => {

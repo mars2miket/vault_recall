@@ -24,6 +24,10 @@ test('Insights renders after refresh and shows the Groq judge', async ({ page })
   });
 
   await page.goto('/');
+  await page.evaluate(() => {
+    window.cloudSync = { isAuthenticated: () => true, getTestResults: () => [] };
+    window.dispatchEvent(new Event('cloud-hydrated'));
+  });
 
   await expect(page.locator('#analytics-workspace')).toContainText('Insights');
   await expect(page.locator('#analytics-workspace')).toContainText('No quiz results yet.');

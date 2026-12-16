@@ -12,6 +12,7 @@ test('Insights shows signed-in cloud feedback on a device with no local history'
   await page.goto('/');
   await page.evaluate(() => {
     window.cloudSync = {
+      isAuthenticated: () => true,
       getTestResults: () => [{
         test_title: 'Cloud Deck',
         ai_feedback_lang: 'en',
