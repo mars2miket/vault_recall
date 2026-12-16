@@ -142,7 +142,8 @@ test.describe('Mobile section dropdown', () => {
 });
 
 test.describe('Menu exclusivity', () => {
-  test('opening the ⋯ menu closes the deck dropdown', async ({ page }) => {
+  test('mobile: opening the ⋯ menu closes the deck dropdown', async ({ page }) => {
+    await page.setViewportSize({ width: 390, height: 844 });
     await boot(page);
     await page.locator('#vs-btn').click();
     await expect(page.locator('#vs-list')).toHaveClass(/open/);
@@ -151,7 +152,8 @@ test.describe('Menu exclusivity', () => {
     await expect(page.locator('#vs-list')).not.toHaveClass(/open/);
   });
 
-  test('opening the deck dropdown closes the ⋯ menu', async ({ page }) => {
+  test('mobile: opening the deck dropdown closes the ⋯ menu', async ({ page }) => {
+    await page.setViewportSize({ width: 390, height: 844 });
     await boot(page);
     await page.locator('#mgmt-menu-btn').click();
     await expect(page.locator('#mgmt-group')).toHaveClass(/open/);

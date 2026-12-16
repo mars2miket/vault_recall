@@ -1,0 +1,7 @@
+node_modules/
+supabase/.temp/
+supabase/.env
+playwright-report/
+test-results/
+local-files/
+runServer.txt

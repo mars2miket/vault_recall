@@ -41,6 +41,13 @@ window.__LOCALES__.fr = {
   analyticsTopMissed: "Top 5 des erreurs",
   analyticsEmpty: "Aucun résultat de quiz pour le moment. Terminez un quiz pour voir vos statistiques.",
   analyticsPerfect: "Score parfait ! Aucune erreur suivie.",
+  librarySearch: "Rechercher titres et contenu…",
+  libraryNoMatches: "Aucun résultat.",
+  libraryCards: "cartes",
+  libraryWords: "mots",
+  sortRecent: "Ouvert récemment",
+  sortName: "Nom A–Z",
+  sortCount: "Nombre de cartes",
   dashboard: "Analyse des tests",
   questionBank: "Créer une banque de questions",
 

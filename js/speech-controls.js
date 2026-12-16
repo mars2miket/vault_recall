@@ -48,7 +48,7 @@
       // RESUME
       window.setState({ isPaused: false, isSpeaking: true });
       S.setPlayButtonState('playing');
-      var text = S.getReadableText();
+      var text = S.getActiveTextSnapshot ? (S.getActiveTextSnapshot() || S.getReadableText()) : S.getReadableText();
       var remaining = text.substring(st.lastIndex || 0);
       if (remaining.trim() !== '') S.speakText(remaining, true);
     } else {
@@ -71,6 +71,7 @@
     S.disarmWatchdog();
     window.setState({ isPaused: false, isSpeaking: false, lastIndex: 0 });
     S.currentUtterance = null;
+    if (S.clearActiveTextSnapshot) S.clearActiveTextSnapshot();
     S.setPlayButtonState('idle');
   };
 
@@ -83,7 +84,7 @@
   S.seekBy = function (wordDelta) {
     var st = window.getState();
     var wasActive = st.isSpeaking && !st.isPaused;
-    var txt = S.getReadableText();
+    var txt = S.getActiveTextSnapshot ? (S.getActiveTextSnapshot() || S.getReadableText()) : S.getReadableText();
     var idx = st.lastIndex || 0;
     if (wordDelta > 0) {
       for (var i = 0; i < wordDelta; i++) {
@@ -120,7 +121,7 @@
       S.disarmWatchdog();
       try { S.synth.cancel(); } catch (e) {}
       S.isChunkTransitionCancelled = false;
-      var remaining = S.getReadableText().substring(st.lastIndex || 0);
+      var remaining = (S.getActiveTextSnapshot ? (S.getActiveTextSnapshot() || S.getReadableText()) : S.getReadableText()).substring(st.lastIndex || 0);
       if (remaining.trim() !== '') S.speakText(remaining, true);
     }
   };

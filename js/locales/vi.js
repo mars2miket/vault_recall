@@ -41,6 +41,13 @@ window.__LOCALES__.vi = {
   analyticsTopMissed: "5 mục sai nhiều nhất",
   analyticsEmpty: "Chưa có kết quả bài kiểm tra. Hoàn thành một bài kiểm tra để xem thông tin chi tiết.",
   analyticsPerfect: "Điểm tuyệt đối! Không có mục nào bị sai.",
+  librarySearch: "Tìm tiêu đề và nội dung…",
+  libraryNoMatches: "Không có kết quả.",
+  libraryCards: "thẻ",
+  libraryWords: "từ",
+  sortRecent: "Mở gần đây",
+  sortName: "Tên A–Z",
+  sortCount: "Số thẻ",
   dashboard: "Bảng điều khiển",
   questionBank: "Tạo ngân hàng câu hỏi",
 

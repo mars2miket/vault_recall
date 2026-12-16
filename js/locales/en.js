@@ -41,6 +41,13 @@ window.__LOCALES__.en = {
   analyticsTopMissed: "Top 5 Missed Items",
   analyticsEmpty: "No quiz results yet. Complete a quiz to see your insights.",
   analyticsPerfect: "Perfect score! No missed items tracked.",
+  librarySearch: "Search titles and content…",
+  libraryNoMatches: "No matches.",
+  libraryCards: "cards",
+  libraryWords: "words",
+  sortRecent: "Recently opened",
+  sortName: "Name A–Z",
+  sortCount: "Card count",
   dashboard: "Insights",
   questionBank: "Create Question Bank",
 

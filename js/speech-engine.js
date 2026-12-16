@@ -28,9 +28,11 @@
       var noteArea = document.getElementById('note-area');
       return noteArea ? noteArea.value.replace(/\t/g, ' ').replace(/\n/g, ' ') : '';
     }
-    if (st.viewMode === 'privacy') {
-      var privacyEl = document.getElementById('privacy-workspace');
-      return privacyEl ? privacyEl.innerText.replace(/\s+/g, ' ').trim() : '';
+    if (st.viewMode === 'privacy' || st.viewMode === 'analytics' || st.viewMode === 'governance') {
+      var pageId = st.viewMode === 'privacy' ? 'privacy-workspace'
+        : st.viewMode === 'analytics' ? 'analytics-workspace' : 'governance-workspace';
+      var pageEl = document.getElementById(pageId);
+      return pageEl ? pageEl.innerText.replace(/\s+/g, ' ').trim() : '';
     }
     var rows = st.rows || [];
     var parts = [];
@@ -40,6 +42,9 @@
     });
     return parts.join(' ').replace(/\t/g, ' ').replace(/\n/g, ' ');
   };
+
+  S.getActiveTextSnapshot = function () { return activeTextSnapshot; };
+  S.clearActiveTextSnapshot = function () { activeTextSnapshot = ''; };
 
   S.speakText = function (textOverride, isMidSentenceResume) {
     if (!isMidSentenceResume && !textOverride) {
@@ -112,7 +117,7 @@
       } else {
         if (window.getState().isLooping) {
           window.setState({ lastIndex: 0 });
-          S.speakText();
+          S.speakText(activeTextSnapshot);
         } else {
           S.finishReading();
         }

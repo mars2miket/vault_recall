@@ -65,7 +65,19 @@
 
         <img class="brand-icon" src="icons/icon-192.png" alt="" width="28" height="28">
         <span class="brand-name">Vault Recall</span>
+      </div>
 
+      <nav class="desktop-study-nav" aria-label="Study">
+        <div class="seg-toggle" id="seg-toggle">
+          <button class="seg-btn active" data-mode="lists" type="button" data-i18n="decks">Decks</button>
+          <button class="seg-btn" data-mode="notes" type="button" data-i18n="notes">Notes</button>
+          <button id="qbank-open-btn" class="seg-btn" type="button" data-i18n="qbankBtn" data-i18n-title="questionBank">Q Bank</button>
+          <button class="seg-btn" data-mode="analytics" type="button" data-i18n="dashboard">Insights</button>
+        </div>
+      </nav>
+
+      <div class="topbar-actions">
+        <button class="seg-btn governance-nav-btn" data-mode="governance" type="button" data-i18n="aiGovernance">AI Governance</button>
         <button id="sync-pill" class="sync-pill" type="button" data-i18n="syncNotSynced" data-i18n-title="privacyConsentTitle">Not synced</button>
 
         <button id="settings-toggle" class="icon-btn" type="button" aria-label="Settings">
@@ -78,6 +90,19 @@
     <!-- ══════════════════ LAYOUT ══════════════════ -->
     <div class="app-layout-container">
       <div class="sidebar-wrapper open" id="sidebar-wrapper">
+        <aside class="library-sidebar" id="library-sidebar" aria-label="Library">
+          <div class="library-head">
+            <strong id="library-title">Decks</strong>
+            <select id="library-sort" class="library-sort" aria-label="Sort">
+              <option value="recent" data-i18n="sortRecent">Recently opened</option>
+              <option value="name" data-i18n="sortName">Name A–Z</option>
+              <option value="count" data-i18n="sortCount">Card count</option>
+            </select>
+            <button id="library-sort-dir" class="library-sort-dir" type="button" aria-label="Reverse sort">↓</button>
+          </div>
+          <input id="library-search" class="library-search" type="search" data-i18n-placeholder="librarySearch" placeholder="Search titles and content…">
+          <div id="library-list" class="library-list"></div>
+        </aside>
 
         <!-- ══════════════════ MAIN WORKSPACE ══════════════════ -->
         <main class="input-workspace">
@@ -101,13 +126,6 @@
           <!-- View toggle + dynamic dropdown + management -->
           <div class="view-switch">
             <div class="view-switch-top">
-              <div class="seg-toggle" id="seg-toggle">
-                <button class="seg-btn active" data-mode="lists" type="button" data-i18n="decks">Decks</button>
-                <button class="seg-btn" data-mode="notes" type="button" data-i18n="notes">Notes</button>
-                <button id="qbank-open-btn" class="seg-btn" type="button" data-i18n="qbankBtn" data-i18n-title="questionBank">Q Bank</button>
-                <button class="seg-btn" data-mode="analytics" type="button" data-i18n="dashboard">Insights</button>
-                <button class="seg-btn" data-mode="governance" type="button" data-i18n="aiGovernance">AI Governance</button>
-              </div>
               <div class="mobile-nav" id="mobile-nav">
                 <button id="mobile-nav-btn" class="mobile-nav-btn" type="button" aria-haspopup="true" aria-expanded="false">
                   <span id="mobile-nav-label">Decks</span><span aria-hidden="true">▾</span>
