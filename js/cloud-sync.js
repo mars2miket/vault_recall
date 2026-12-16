@@ -821,6 +821,7 @@
     signOut: signOut,
     flushPending: flushPending,
     getDeckId: function (listName) { return listIds[listName] || null; },
+    getNoteId: function (title) { return noteIds[title] || null; },
     saveTestResult: saveTestResultCloud,
     updateTestResultAIFeedback: updateTestResultAIFeedback,
     getTestResults: getTestResultsCloud,

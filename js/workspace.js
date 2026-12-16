@@ -166,6 +166,7 @@
 
   // ─── Desktop library sidebar ───────────────────────────────────────────
   var libraryQuery = '';
+  var libraryFolderFilter = 'all';
   var librarySort = 'recent';
   var librarySortDir = -1;
   try { librarySort = localStorage.getItem('vault-recall:librarySort') || 'recent'; } catch (e) {}
@@ -218,6 +219,23 @@
     var opened = lastOpenedMap();
 
     if (title) title.textContent = libraryText(mode === 'notes' ? 'notes' : 'decks', mode === 'notes' ? 'Notes' : 'Decks');
+    var activeTitle = document.getElementById('active-item-title');
+    if (activeTitle) activeTitle.textContent = window.getDisplayName ? window.getDisplayName(active, mode) : active;
+    var org = window.libraryOrg ? window.libraryOrg.load() : { folders: [], decks: {}, notes: {} };
+    var kind = mode === 'notes' ? 'note' : 'deck';
+    var folderFilter = document.getElementById('library-folder-filter');
+    if (folderFilter) {
+      var currentFilter = libraryFolderFilter;
+      folderFilter.replaceChildren();
+      [['all','All'],['unfiled','Unfiled'],['favorites','Favorites'],['archived','Archived']].forEach(function (pair) {
+        var opt = document.createElement('option'); opt.value = pair[0]; opt.textContent = pair[1]; folderFilter.appendChild(opt);
+      });
+      org.folders.filter(function (f) { return f.kind === kind; }).forEach(function (f) {
+        var opt = document.createElement('option'); opt.value = f.id; opt.textContent = '📁 ' + f.name; folderFilter.appendChild(opt);
+      });
+      folderFilter.value = Array.from(folderFilter.options).some(function (o) { return o.value === currentFilter; }) ? currentFilter : 'all';
+      libraryFolderFilter = folderFilter.value;
+    }
     if (sort && sort.value !== librarySort) sort.value = librarySort;
 
     var items = Object.keys(source).map(function (name) {
@@ -233,7 +251,13 @@
         snippet: query ? snippetFor(raw, query) : ''
       };
     }).filter(function (item) {
-      return !query || item.titleMatch || item.snippet;
+      var metaOrg = window.libraryOrg ? window.libraryOrg.getItem(kind, item.name) : {};
+      var folderOk = libraryFolderFilter === 'all' ? !metaOrg.archived_at
+        : libraryFolderFilter === 'unfiled' ? !metaOrg.folder_id && !metaOrg.archived_at
+        : libraryFolderFilter === 'favorites' ? !!metaOrg.is_favorite && !metaOrg.archived_at
+        : libraryFolderFilter === 'archived' ? !!metaOrg.archived_at
+        : metaOrg.folder_id === libraryFolderFilter && !metaOrg.archived_at;
+      return folderOk && (!query || item.titleMatch || item.snippet);
     });
 
     items.sort(function (a, b) {
@@ -326,6 +350,29 @@
         renderLibrary();
       });
     }
+    var folderFilter = document.getElementById('library-folder-filter');
+    if (folderFilter) folderFilter.addEventListener('change', function () { libraryFolderFilter = folderFilter.value; renderLibrary(); });
+    var newFolder = document.getElementById('library-new-folder');
+    if (newFolder) newFolder.addEventListener('click', async function () {
+      var name = window.prompt('Folder name');
+      if (!name || !name.trim()) return;
+      var state = window.getState(); var kind = state.viewMode === 'notes' ? 'note' : 'deck';
+      var folder = null;
+      if (window.cloudSync && window.cloudSync.isAuthenticated() && window.cloudSync.createFolder) folder = await window.cloudSync.createFolder(kind, name);
+      if (!folder && window.libraryOrg) folder = window.libraryOrg.createFolder(kind, name);
+      if (folder && window.libraryOrg) {
+        var org = window.libraryOrg.load();
+        if (!org.folders.some(function (f) { return f.id === folder.id; })) { org.folders.push(folder); window.libraryOrg.save(org); }
+        var activeName = kind === 'note' ? state.activeNote : state.activeList;
+        window.libraryOrg.setItem(kind, activeName, { folder_id: folder.id });
+        if (window.cloudSync && window.cloudSync.setItemOrganization) {
+          var itemId = kind === 'deck' ? window.cloudSync.getDeckId(activeName) : window.cloudSync.getNoteId(activeName);
+          if (itemId) await window.cloudSync.setItemOrganization(kind, itemId, { folder_id: folder.id });
+        }
+        libraryFolderFilter = folder.id;
+      }
+      renderLibrary();
+    });
     var dir = document.getElementById('library-sort-dir');
     if (dir) dir.addEventListener('click', function () {
       librarySortDir *= -1;

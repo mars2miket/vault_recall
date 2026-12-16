@@ -100,6 +100,10 @@
             </select>
             <button id="library-sort-dir" class="library-sort-dir" type="button" aria-label="Reverse sort">↓</button>
           </div>
+          <div class="library-folder-tools">
+            <select id="library-folder-filter" class="library-sort" aria-label="Folder filter"></select>
+            <button id="library-new-folder" class="library-sort-dir" type="button">+ Folder</button>
+          </div>
           <input id="library-search" class="library-search" type="search" data-i18n-placeholder="librarySearch" placeholder="Search titles and content…">
           <div id="library-list" class="library-list"></div>
         </aside>
@@ -158,6 +162,7 @@
             </div>
           </div>
 
+          <h2 id="active-item-title" class="active-item-title"></h2>
           <!-- ═══════════════ ANALYTICS WORKSPACE ═══════════════ -->
           <div id="analytics-workspace"></div>
 
