@@ -723,6 +723,7 @@
     if (typeof window.__gridRerender__ === 'function') window.__gridRerender__();
     if (typeof window.updateCharCount === 'function') window.updateCharCount();
     if (typeof window.syncStartTestButton === 'function') window.syncStartTestButton();
+    window.dispatchEvent(new Event('cloud-hydrated'));
   }
 
   async function initCloudSync() {

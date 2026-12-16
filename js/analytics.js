@@ -21,6 +21,10 @@
       }
     });
 
+    window.addEventListener('cloud-hydrated', function () {
+      if (window.getState().viewMode === 'analytics') renderAnalytics();
+    });
+
     window.addEventListener('language-changed', function () {
       if (window.getState().viewMode === 'analytics') {
         renderAnalytics();
@@ -126,7 +130,28 @@
   }
 
   function renderAISection(container) {
-    var aiHistory = window.storage.get('aiFeedbackHistory', []);
+    var localHistory = window.storage.get('aiFeedbackHistory', []);
+    var cloudHistory = [];
+    if (window.cloudSync && typeof window.cloudSync.getTestResults === 'function') {
+      cloudHistory = window.cloudSync.getTestResults()
+        .filter(function (row) { return row && row.ai_feedback; })
+        .map(function (row) {
+          var item = Object.assign({}, row.ai_feedback);
+          item.title = item.title || row.test_title || '';
+          item.lang = item.lang || row.ai_feedback_lang || 'en';
+          item.takenAt = row.taken_at || item.takenAt || '';
+          return item;
+        });
+    }
+    var seen = {};
+    var aiHistory = cloudHistory.concat(Array.isArray(localHistory) ? localHistory : [])
+      .filter(function (item) {
+        if (!item) return false;
+        var key = [item.title || '', item.tip || '', item.takenAt || ''].join('|');
+        if (seen[key]) return false;
+        seen[key] = true;
+        return true;
+      });
     if (!Array.isArray(aiHistory) || aiHistory.length === 0) return;
 
     // Prefer the newest review written in the current language; cached AI
