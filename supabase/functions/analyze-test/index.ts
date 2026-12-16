@@ -150,7 +150,8 @@ Deno.serve(async (req: Request): Promise<Response> => {
     .from("ai_usage_logs")
     .select("id", { count: "exact", head: true })
     .eq("user_id", user.id)
-    .gte("created_at", since);
+    .gte("created_at", since)
+    .or("provider.is.null,provider.eq.gemini");
 
   if (countError) {
     console.error(`[analyze-test] rate-limit count failed: ${countError.message}`);
@@ -182,6 +183,7 @@ Deno.serve(async (req: Request): Promise<Response> => {
       `https://generativelanguage.googleapis.com/v1beta/models/` +
       `${encodeURIComponent(GEMINI_MODEL)}:generateContent?key=${geminiKey}`;
 
+    const geminiStarted = Date.now();
     const aiRes = await fetch(endpoint, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
@@ -271,6 +273,15 @@ Deno.serve(async (req: Request): Promise<Response> => {
       );
     }
 
+    const geminiUsage = {
+      provider: "gemini",
+      model: GEMINI_MODEL,
+      promptTokens: Number(aiData?.usageMetadata?.promptTokenCount) || 0,
+      completionTokens: Number(aiData?.usageMetadata?.candidatesTokenCount) || 0,
+      totalTokens: Number(aiData?.usageMetadata?.totalTokenCount) || 0,
+      latencyMs: Date.now() - geminiStarted,
+    };
+
     const feedback = {
       tip: truncate(parsed.tip, MAX_TIP_CHARS),
       explanations: parsed.explanations
@@ -285,11 +296,13 @@ Deno.serve(async (req: Request): Promise<Response> => {
     // deck cards and the user's wrong answers. Fail open: a Groq outage,
     // missing key, or bad response must never block Gemini feedback.
     let judge: Record<string, unknown> | null = null;
+    let groqUsage: Record<string, unknown> | null = null;
     const groqKey = Deno.env.get("GROQ_API_KEY");
     if (groqKey) {
       const judgeController = new AbortController();
       const judgeTimer = setTimeout(() => judgeController.abort(), GROQ_TIMEOUT_MS);
       try {
+        const groqStarted = Date.now();
         const judgeRes = await fetch(
           "https://api.groq.com/openai/v1/chat/completions",
           {
@@ -327,6 +340,14 @@ Deno.serve(async (req: Request): Promise<Response> => {
           const judgeData = await judgeRes.json();
           const judgeText = judgeData?.choices?.[0]?.message?.content ?? "";
           const judgeParsed = JSON.parse(judgeText);
+          groqUsage = {
+            provider: "groq",
+            model: GROQ_MODEL,
+            promptTokens: Number(judgeData?.usage?.prompt_tokens) || 0,
+            completionTokens: Number(judgeData?.usage?.completion_tokens) || 0,
+            totalTokens: Number(judgeData?.usage?.total_tokens) || 0,
+            latencyMs: Date.now() - groqStarted,
+          };
           const score = Math.max(0, Math.min(100, Math.round(Number(judgeParsed?.score))));
           const verdict = ["supported", "mixed", "unsupported"].includes(judgeParsed?.verdict)
             ? judgeParsed.verdict
@@ -358,9 +379,19 @@ Deno.serve(async (req: Request): Promise<Response> => {
       }
     }
 
+    const usageRows = [geminiUsage, groqUsage].filter(Boolean).map((u: any) => ({
+      user_id: user.id,
+      provider: u.provider,
+      model: u.model,
+      prompt_tokens: u.promptTokens,
+      completion_tokens: u.completionTokens,
+      total_tokens: u.totalTokens,
+      latency_ms: u.latencyMs,
+      status: "success",
+    }));
     const { error: insertError } = await supabase
       .from("ai_usage_logs")
-      .insert({ user_id: user.id });
+      .insert(usageRows);
     if (insertError) {
       console.error(`[analyze-test] insert failed: ${insertError.message}`);
     }
@@ -370,6 +401,7 @@ Deno.serve(async (req: Request): Promise<Response> => {
         available: true,
         ...feedback,
         judge,
+        usage: { gemini: geminiUsage, groq: groqUsage },
       },
       200,
       cors,

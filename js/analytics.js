@@ -227,6 +227,31 @@
       aiSec.appendChild(judgeBox);
     }
 
+    if (latestAI.usage) {
+      var usageGrid = document.createElement('div');
+      usageGrid.className = 'ai-usage-grid';
+      ['gemini', 'groq'].forEach(function (provider) {
+        var u = latestAI.usage[provider];
+        if (!u) return;
+        var card = document.createElement('div');
+        card.className = 'ai-usage-card';
+        var label = document.createElement('span');
+        label.className = 'ai-usage-label';
+        label.textContent = provider === 'gemini' ? 'Gemini usage' : 'Groq usage';
+        var value = document.createElement('strong');
+        value.className = 'ai-usage-value';
+        value.textContent = (u.totalTokens || 0).toLocaleString() + ' tokens';
+        var meta = document.createElement('span');
+        meta.className = 'ai-usage-meta';
+        meta.textContent = (u.latencyMs || 0).toLocaleString() + ' ms';
+        card.appendChild(label);
+        card.appendChild(value);
+        card.appendChild(meta);
+        usageGrid.appendChild(card);
+      });
+      if (usageGrid.children.length) aiSec.appendChild(usageGrid);
+    }
+
     container.appendChild(aiSec);
   }
 

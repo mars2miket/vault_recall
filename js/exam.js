@@ -759,7 +759,8 @@
         date: formatDate(new Date()),
         tip: data.tip,
         explanations: Array.isArray(data.explanations) ? data.explanations : [],
-        judge: data.judge && typeof data.judge === 'object' ? data.judge : null
+        judge: data.judge && typeof data.judge === 'object' ? data.judge : null,
+        usage: data.usage && typeof data.usage === 'object' ? data.usage : null
       };
 
       var history = window.storage.get('aiFeedbackHistory', []);
@@ -773,7 +774,8 @@
             window.cloudSync.updateTestResultAIFeedback(dbResultId, {
               tip: aiFeedback.tip,
               explanations: aiFeedback.explanations,
-              judge: aiFeedback.judge
+              judge: aiFeedback.judge,
+              usage: aiFeedback.usage
             }, aiFeedback.lang);
           }
         });
