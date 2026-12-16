@@ -1,0 +1,21 @@
+// @ts-check
+const { test, expect } = require('@playwright/test');
+
+test('Voices modal fills when Edge voices arrive late', async ({ page }) => {
+  await page.addInitScript(() => {
+    localStorage.setItem('vault-recall:hintDismissed', 'true');
+    localStorage.setItem('vault-recall:onboarded', 'true');
+    let calls = 0;
+    const synth = new EventTarget();
+    synth.getVoices = () => (++calls < 3 ? [] : [{ name: 'Microsoft Aria Online', lang: 'en-US' }]);
+    synth.speak = () => {};
+    synth.cancel = () => {};
+    synth.pause = () => {};
+    synth.resume = () => {};
+    Object.defineProperty(window, 'speechSynthesis', { value: synth, configurable: true });
+  });
+  await page.goto('/');
+  await page.locator('#m-menu-btn').click();
+  await page.locator('#m-voices-open-btn').click();
+  await expect(page.locator('#vm-select')).toContainText('Microsoft Aria Online');
+});

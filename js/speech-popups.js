@@ -87,10 +87,19 @@
         vSelect.selectedIndex = voiceSelect.selectedIndex;
       }
 
+      window.addEventListener('speech-voices-updated', syncVoices);
+
       vOpen.addEventListener('click', function (e) {
         e.stopPropagation();
         closeAll();
+        if (typeof S.populateVoices === 'function') S.populateVoices();
         syncVoices();
+        [250, 750, 1500].forEach(function (delay) {
+          setTimeout(function () {
+            if (typeof S.populateVoices === 'function') S.populateVoices();
+            syncVoices();
+          }, delay);
+        });
         vModal.classList.add('visible');
         vModal.setAttribute('aria-hidden', 'false');
       });

@@ -11,7 +11,8 @@
   S.filteredVoices = [];
 
   S.populateVoices = function () {
-    S.allVoices = S.synth.getVoices();
+    if (!S.synth || typeof S.synth.getVoices !== 'function') return;
+    S.allVoices = S.synth.getVoices() || [];
     if (S.allVoices.length === 0) return;
 
     S.allVoices.sort(function (a, b) { return a.name.localeCompare(b.name); });
@@ -46,6 +47,7 @@
     }
 
     window.setState({ voices: S.allVoices, filteredVoices: S.filteredVoices });
+    window.dispatchEvent(new Event('speech-voices-updated'));
   };
 
   S.onVoiceSelectChange = function () {
@@ -57,9 +59,18 @@
 
   S.initVoices = function () {
     S.populateVoices();
-    if (S.synth.onvoiceschanged !== undefined) {
+    if (S.synth && typeof S.synth.addEventListener === 'function') {
+      S.synth.addEventListener('voiceschanged', S.populateVoices);
+    } else if (S.synth && S.synth.onvoiceschanged !== undefined) {
       S.synth.onvoiceschanged = S.populateVoices;
     }
+    // Edge can return an empty list for several seconds before its
+    // local/online voices arrive, sometimes without voiceschanged.
+    [250, 500, 1000, 2000, 4000].forEach(function (delay) {
+      setTimeout(function () {
+        if (!S.allVoices.length) S.populateVoices();
+      }, delay);
+    });
     if (S.voiceSearch) {
       var searchDebounce;
       S.voiceSearch.addEventListener('input', function () {
