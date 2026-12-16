@@ -26,14 +26,8 @@
 
   S.handleReadClick = function () {
     if (S.allVoices.length === 0) S.populateVoices();
-    if (S.allVoices.length === 0) {
-      S.setPlayButtonState('idle');
-      setTimeout(function () {
-        S.populateVoices();
-        if (S.allVoices.length > 0) S.handleReadClick();
-      }, 400);
-      return;
-    }
+    // Edge mobile may never expose a voice list. Do not block playback:
+    // speakText() leaves utterance.voice unset, so the browser default is used.
 
     var st = window.getState();
 

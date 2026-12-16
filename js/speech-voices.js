@@ -13,7 +13,19 @@
   S.populateVoices = function () {
     if (!S.synth || typeof S.synth.getVoices !== 'function') return;
     S.allVoices = S.synth.getVoices() || [];
-    if (S.allVoices.length === 0) return;
+    if (S.allVoices.length === 0) {
+      S.filteredVoices = [];
+      if (S.voiceSelect) {
+        S.voiceSelect.innerHTML = '';
+        var defaultOption = document.createElement('option');
+        defaultOption.value = '-1';
+        defaultOption.textContent = 'Default voice';
+        S.voiceSelect.appendChild(defaultOption);
+      }
+      window.setState({ voices: [], filteredVoices: [] });
+      window.dispatchEvent(new Event('speech-voices-updated'));
+      return;
+    }
 
     S.allVoices.sort(function (a, b) { return a.name.localeCompare(b.name); });
 
