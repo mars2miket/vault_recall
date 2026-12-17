@@ -93,18 +93,23 @@
         <aside class="library-sidebar" id="library-sidebar" aria-label="Library">
           <div class="library-head">
             <strong id="library-title">Decks</strong>
-            <select id="library-sort" class="library-sort" aria-label="Sort">
+            <select id="library-sort" hidden class="library-sort" aria-label="Sort">
               <option value="recent" data-i18n="sortRecent">Recently opened</option>
               <option value="name" data-i18n="sortName">Name A–Z</option>
               <option value="count" data-i18n="sortCount">Card count</option>
             </select>
-            <button id="library-sort-dir" class="library-sort-dir" type="button" aria-label="Reverse sort">↓</button>
+            <button id="library-sort-dir" hidden class="library-sort-dir" type="button" aria-label="Reverse sort">↓</button>
           </div>
           <div class="library-folder-tools">
-            <select id="library-folder-filter" class="library-sort" aria-label="Folder filter"></select>
+            <input id="library-search" class="library-search" type="search" data-i18n-placeholder="librarySearch" placeholder="Search titles and content…">
+            <div class="library-select-row"><button id="library-select-mode" type="button">Select</button><span id="library-add-folder-slot"></span></div>
             <button id="library-new-folder" class="library-sort-dir" type="button">+ Folder</button>
           </div>
-          <input id="library-search" class="library-search" type="search" data-i18n-placeholder="librarySearch" placeholder="Search titles and content…">
+          <div id="library-bulk-tools" class="library-bulk-tools" hidden>
+            <div id="library-move-choices" class="library-move-choices" hidden></div>
+            <button id="library-bulk-move" type="button">Move selected</button>
+          </div>
+          
           <div id="library-list" class="library-list"></div>
         </aside>
 

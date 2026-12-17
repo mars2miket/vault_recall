@@ -33,10 +33,8 @@ test('desktop nav groups study tools and sidebar searches content', async ({ pag
   await expect(page.locator('#library-list')).not.toContainText('Beta Deck');
 
   await page.locator('#library-search').fill('');
-  await page.locator('#library-sort').selectOption('name');
   await expect(page.locator('.library-item-name').first()).toHaveText('Alpha Deck');
-  await page.locator('#library-sort-dir').click();
-  await expect(page.locator('.library-item-name').first()).toHaveText('Beta Deck');
+  await expect(page.locator('.library-item-name').nth(1)).toHaveText('Beta Deck');
 
   const playback = await page.locator('.mobile-playback-bar').boundingBox();
   const sidebar = await page.locator('#library-sidebar').boundingBox();
