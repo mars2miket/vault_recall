@@ -2011,3 +2011,6 @@ button.deck-review-row { cursor: pointer; }
 
 .library-folder-nested{margin-left:28px;width:calc(100% - 28px)}
 
+
+.library-rename{opacity:1!important;margin-left:auto;flex:0 0 auto}
+
