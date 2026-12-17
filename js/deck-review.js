@@ -37,7 +37,7 @@
   function policyVersion() {
     return (
       (typeof window !== 'undefined' && window.PRIVACY_POLICY_VERSION) ||
-      '2026-12.1'
+      '2026-12.2'
     );
   }
 
@@ -126,20 +126,16 @@
   }
 
   async function currentUser() {
-    if (
-      typeof window !== 'undefined' &&
-      window.cloudSync &&
-      typeof window.cloudSync.getUser === 'function'
-    ) {
-      var syncedUser = window.cloudSync.getUser();
-      if (syncedUser) return syncedUser;
-    }
-
     var c = requireClient();
-    if (!c.auth || typeof c.auth.getSession !== 'function') return null;
-    var res = await c.auth.getSession();
-    if (res.error) throw res.error;
-    return (res.data && res.data.session && res.data.session.user) || null;
+    if (c.auth && typeof c.auth.getUser === 'function') {
+      var userRes = await c.auth.getUser();
+      if (userRes.error) throw userRes.error;
+      if (userRes.data && userRes.data.user) return userRes.data.user;
+    }
+    if (typeof window !== 'undefined' && window.cloudSync && typeof window.cloudSync.getUser === 'function') {
+      return window.cloudSync.getUser();
+    }
+    return null;
   }
 
   async function requireConsentedUser() {

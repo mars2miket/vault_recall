@@ -52,6 +52,7 @@
     SUPABASE_ANON_KEY !== 'YOUR_SUPABASE_ANON_KEY'
   ) {
     clientInstance = window.supabase.createClient(SUPABASE_URL.trim(), SUPABASE_ANON_KEY.trim(), {
+      global: { headers: { apikey: SUPABASE_ANON_KEY.trim() } },
       auth: {
         persistSession: true,
         autoRefreshToken: true,

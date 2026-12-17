@@ -28,10 +28,16 @@
   }
 
   async function agreeAndSync() {
-    if (!pendingClient || !pendingUser) return;
+    const supabase = pendingClient || window.supabaseClient;
+    if (!supabase) throw new Error('Supabase client unavailable');
+    const { data, error } = await supabase.auth.getUser();
+    if (error) throw error;
+    const user = data && data.user;
+    if (!user) throw new Error('Sign in before accepting Privacy Policy');
+    pendingClient = supabase; pendingUser = user; pendingUserId = user.id;
     clearSnooze();
-    await recordConsent(pendingClient, pendingUser.id);
-    cachedUserId = pendingUser.id;
+    await recordConsent(supabase, user.id);
+    cachedUserId = user.id;
     cachedOk = true;
     setConsentPendingUI(false);
     window.dispatchEvent(new CustomEvent('privacy-consent-granted'));
@@ -162,5 +168,7 @@
 
 
 window.ensurePrivacyConsent = ensurePrivacyConsent;
+  window.openPrivacyConsent = async function(){ var supabase=pendingClient||window.supabaseClient; var user=null; if(supabase){var res=await supabase.auth.getUser(); user=res.data&&res.data.user;} if(supabase&&user){pendingClient=supabase;pendingUser=user;pendingUserId=user.id;showConsentModal(agreeAndSync);} };
+  document.addEventListener('click',function(e){if(e.target&&e.target.id==='deck-review-accept-privacy')window.openPrivacyConsent();});
   window.PRIVACY_POLICY_VERSION = POLICY_VERSION;
 })();

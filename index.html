@@ -564,7 +564,7 @@
   </div><!-- end app-shell -->
 
   <!-- Privacy Consent Gate modal (Step 3) -->
-  <div id="privacy-consent-modal" class="modal-overlay" role="dialog" aria-hidden="true" aria-modal="true" aria-labelledby="privacy-consent-title">
+  <div id="privacy-consent-modal" class="modal-overlay" style="z-index:10000" role="dialog" aria-hidden="true" aria-modal="true" aria-labelledby="privacy-consent-title">
     <div class="modal-card">
       <h2 id="privacy-consent-title" data-i18n="privacyConsentTitle">Privacy Policy</h2>
       <p data-i18n="privacyConsentBody">Cloud sync and AI feedback need your acceptance of the current Privacy Policy (Version 2026-12.2). Your decks, notes, and test results stay on this device until you agree.</p>
@@ -621,6 +621,7 @@
       <h3 class="modal-title" id="deck-review-title" data-i18n="drTitle">Governed Deck Review</h3>
       <p class="cloud-login-desc" data-i18n="drIntro">Submit the current synced deck, track your requests, and complete reviews assigned to you.</p>
       <p id="deck-review-status" class="deck-review-status" role="status" aria-live="polite"></p>
+      <button id="deck-review-accept-privacy" class="modal-btn confirm" type="button">Accept Privacy Policy</button>
       <section class="deck-review-section">
         <h4 data-i18n="drSubmitCurrent">Submit current deck</h4>
         <p id="deck-review-current" class="deck-review-muted"></p>
