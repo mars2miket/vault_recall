@@ -142,23 +142,23 @@ test.describe('Mobile section dropdown', () => {
 });
 
 test.describe('Menu exclusivity', () => {
-  test('mobile: opening the ⋯ menu closes the deck dropdown', async ({ page }) => {
+  test('mobile: opening the ⋯ menu closes the mobile nav dropdown', async ({ page }) => {
     await page.setViewportSize({ width: 390, height: 844 });
     await boot(page);
-    await page.locator('#vs-btn').click();
-    await expect(page.locator('#vs-list')).toHaveClass(/open/);
+    await page.locator('#mobile-nav-btn').click();
+    await expect(page.locator('#mobile-nav-menu')).toBeVisible();
     await page.locator('#mgmt-menu-btn').click();
     await expect(page.locator('#mgmt-group')).toHaveClass(/open/);
-    await expect(page.locator('#vs-list')).not.toHaveClass(/open/);
+    await expect(page.locator('#mobile-nav-menu')).toBeHidden();
   });
 
-  test('mobile: opening the deck dropdown closes the ⋯ menu', async ({ page }) => {
+  test('mobile: opening the mobile nav dropdown closes the ⋯ menu', async ({ page }) => {
     await page.setViewportSize({ width: 390, height: 844 });
     await boot(page);
     await page.locator('#mgmt-menu-btn').click();
     await expect(page.locator('#mgmt-group')).toHaveClass(/open/);
-    await page.locator('#vs-btn').click();
-    await expect(page.locator('#vs-list')).toHaveClass(/open/);
+    await page.locator('#mobile-nav-btn').click();
+    await expect(page.locator('#mobile-nav-menu')).toBeVisible();
     await expect(page.locator('#mgmt-group')).not.toHaveClass(/open/);
   });
 

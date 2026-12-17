@@ -18,6 +18,7 @@ test.beforeEach(async ({ page }) => {
 });
 
 test('desktop nav groups study tools and sidebar searches content', async ({ page }) => {
+  test.skip(test.info().project.name.includes('mobile'), 'Desktop-only layout');
   await page.goto('/');
 
   await expect(page.locator('.desktop-study-nav')).toContainText('Decks');

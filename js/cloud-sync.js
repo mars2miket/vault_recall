@@ -814,6 +814,9 @@
     return !res.error;
   }
 
+  async function renameFolder(folderId, name) { if(!client||!currentUser)return false; var res=await client.from('folders').update({name:String(name||'').trim().slice(0,80)}).eq('id',folderId).eq('user_id',currentUser.id); return !res.error; }
+  async function deleteFolder(kind, folderId, deleteFiles) { if(!client||!currentUser)return false; var table=kind==='deck'?'decks':'notes'; if(deleteFiles){var del=await client.from(table).delete().eq('folder_id',folderId).eq('user_id',currentUser.id); if(del.error)return false;} else {var upd=await client.from(table).update({folder_id:null}).eq('folder_id',folderId).eq('user_id',currentUser.id); if(upd.error)return false;} var res=await client.from('folders').delete().eq('id',folderId).eq('user_id',currentUser.id); return !res.error; }
+  async function moveFolder(folderId,parentId){if(!client||!currentUser)return false;var res=await client.from('folders').update({parent_id:parentId||null}).eq('id',folderId).eq('user_id',currentUser.id);return !res.error;}
   window.cloudSync = {
     isAuthenticated: function () { return !!currentUser; },
     getUser: function () { return currentUser; },
@@ -830,7 +833,10 @@
     loadProfile: loadProfile,
     saveProfile: saveProfile,
     createFolder: createFolder,
-    setItemOrganization: setItemOrganization
+    setItemOrganization: setItemOrganization,
+    renameFolder: renameFolder,
+    deleteFolder: deleteFolder,
+    moveFolder: moveFolder
   };
 
 
