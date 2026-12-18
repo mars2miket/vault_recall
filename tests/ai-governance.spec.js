@@ -39,17 +39,28 @@ test.describe('AI Governance page (guest)', () => {
     await expect(ws).toContainText('53/65');
     await expect(ws).toContainText('Draft set');
     await expect(ws).toContainText('Last verified');
-    await expect(ws.locator('.gov-card')).toHaveCount(6);
+    await expect(ws.locator('.gov-card')).toHaveCount(7);
     await expect(ws.locator('.gov-card').nth(0)).toContainText('Controls');
     await expect(ws.locator('.gov-card').nth(1)).toContainText('Input security');
     await expect(ws.locator('.gov-card').nth(2)).toContainText('AI judge + shadow');
-    await expect(ws.locator('.gov-card').nth(3)).toContainText('Live AI eval');
-    await expect(ws.locator('.gov-card').nth(4)).toContainText('Automated tests');
-    await expect(ws.locator('.gov-card').nth(5)).toContainText('Usage');
+    await expect(ws.locator('.gov-card').nth(3)).toContainText('AI deck review panel');
+    await expect(ws.locator('.gov-card').nth(4)).toContainText('Live AI eval');
+    await expect(ws.locator('.gov-card').nth(5)).toContainText('Automated tests');
+    await expect(ws.locator('.gov-card').nth(6)).toContainText('Usage');
+    await expect(ws.locator('.gov-chevron')).toHaveCount(0);
     await expect(ws).toContainText('Refresh');
     await expect(ws).toContainText('Last refreshed');
     await ws.locator('.gov-card').nth(0).locator('.gov-card-head').click();
     await expect(ws.locator('.gov-card').nth(0)).toContainText('row-level security');
+    await expect(ws.locator('.gov-card').nth(0)).toContainText('2026-12.4');
+    // Click-away closes the expanded tile.
+    await ws.locator('.gov-title').click();
+    await expect(ws.locator('.gov-card.gov-open')).toHaveCount(0);
+    // Escape closes it too.
+    await ws.locator('.gov-card').nth(3).locator('.gov-card-head').click();
+    await expect(ws.locator('.gov-card').nth(3)).toContainText('shadow gap');
+    await page.keyboard.press('Escape');
+    await expect(ws.locator('.gov-card.gov-open')).toHaveCount(0);
     await expect(ws).not.toContainText('Privacy consent gate');
   });
 
@@ -81,7 +92,7 @@ test.describe('AI Governance page (guest)', () => {
     await expect(page.locator('.seg-btn[data-mode="notes"]')).toHaveClass(/active/);
   });
 
-  test('governance view makes no Supabase requests and shows no emails', async ({ page }) => {
+  test('governance view only reads cached aggregates and shows no emails', async ({ page }) => {
     await boot(page);
     const supabaseHits = [];
     page.on('request', (req) => {
@@ -90,7 +101,8 @@ test.describe('AI Governance page (guest)', () => {
     await openSection(page, 'governance');
     await expect(page.locator('#governance-workspace')).toBeVisible();
     await page.waitForTimeout(1000);
-    expect(supabaseHits).toEqual([]);
+    // Only the read-only cached-aggregates RPC may fire on open.
+    expect(supabaseHits.every((u) => u.includes('get_cached_governance_aggregates'))).toBe(true);
     const text = await page.locator('#governance-workspace').innerText();
     expect(text).not.toMatch(/[^\s@]+@[^\s@]+\.[^\s@]+/);
   });

@@ -248,3 +248,13 @@
   .app-layout-container:has(.library-sidebar:not(.library-collapsed):not(.library-hidden-view)) .input-workspace{display:none!important}
   .library-sidebar:not(.library-collapsed):not(.library-hidden-view){max-height:calc(100dvh - 110px)}
 }
+
+/* Governance v3 mobile: Refresh right-aligned like desktop, stamp underneath */
+@media (max-width: 700px) {
+  .gov-top { display: flex; align-items: flex-start; gap: 10px; }
+  .gov-actions { margin-left: auto; }
+  .gov-refresh-wrap { align-items: flex-end; }
+  .gov-stamp { text-align: right; }
+  .gov-bg-controls .gov-card-head-text { max-width: 66%; }
+  .gov-bg-controls { background-position: right center; }
+}

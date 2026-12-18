@@ -365,7 +365,7 @@
     card.appendChild(head);
 
     var NS = 'http://www.w3.org/2000/svg';
-    var W = 640, H = 198, L = 44, R = 16, T = 12, B = 27;
+    var W = 640, H = 148, L = 44, R = 16, T = 12, B = 27;
     var svg = document.createElementNS(NS, 'svg');
     svg.setAttribute('viewBox', '0 0 ' + W + ' ' + H);
     svg.setAttribute('class', 'analytics-graph-svg' +

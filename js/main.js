@@ -471,6 +471,14 @@ document.addEventListener('click', function (e) {
     if (!window.deckReview) throw new Error(t('drUnavailable', 'Deck review module did not load.'));
     var deck = currentDeck();
     currentEl.textContent = t('drCurrentDeck', 'Current deck: {name} · {n} rows', { name: deck.name, n: deck.cards.length });
+    var disclosureEl = document.getElementById('deck-review-ai-disclosure');
+    if (!disclosureEl && submitBtn && submitBtn.parentNode) {
+      disclosureEl = text('p', '', 'deck-review-muted');
+      disclosureEl.id = 'deck-review-ai-disclosure';
+      submitBtn.parentNode.insertBefore(disclosureEl, submitBtn);
+    }
+    if (disclosureEl) disclosureEl.textContent = t('drAiPanelDisclosure',
+      (window.deckReview && window.deckReview.AI_PANEL_DISCLOSURE) || '');
     var results = await Promise.all([
       window.deckReview.listAssignableReviewers('testing'),
       window.deckReview.listMyReviewRequests(),

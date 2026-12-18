@@ -10,9 +10,13 @@
   var HASH = '#/ai-governance';
   var HINT_KEY = 'vault-recall:govHintDismissed';
 
-  function t(key, fallback) {
+  function t(key, fallback, vars) {
     var v = (window.__i18n__ && window.__i18n__.t) ? window.__i18n__.t(key) : null;
-    return (v && v !== key) ? v : fallback;
+    var out = (v && v !== key) ? v : fallback;
+    if (vars) Object.keys(vars).forEach(function (k) {
+      out = out.split('{' + k + '}').join(String(vars[k]));
+    });
+    return out;
   }
 
   function el(tag, className, text) {
@@ -44,7 +48,6 @@
     if (value) headText.appendChild(el('span', 'gov-val', value));
     if (detail) headText.appendChild(el('span', 'gov-detail', detail));
     head.appendChild(headText);
-    head.appendChild(el('span', 'gov-chevron', '▾'));
     card.appendChild(head);
     var body = el('div', 'gov-card-body');
     body.hidden = true;
@@ -67,11 +70,26 @@
     return card;
   }
 
+  function closeAllCards() {
+    document.querySelectorAll('.gov-card.gov-open').forEach(function (card) {
+      card.classList.remove('gov-open');
+      var b = card.querySelector('.gov-card-body'); if (b) b.hidden = true;
+      var h = card.querySelector('.gov-card-head'); if (h) h.setAttribute('aria-expanded', 'false');
+    });
+  }
+  document.addEventListener('click', function (e) {
+    if (!e.target.closest || !e.target.closest('.gov-card')) closeAllCards();
+  });
+  document.addEventListener('keydown', function (e) {
+    if (e.key === 'Escape') closeAllCards();
+  });
+
   function providerLine(name, p) {
-    if (!p) return name + ': no calls logged yet';
-    return name + ': ' + Number(p.calls || 0).toLocaleString() + ' calls · ' +
-      Number(p.totalTokens || 0).toLocaleString() + ' tokens · avg ' +
-      Math.round(Number(p.avgLatencyMs || 0)).toLocaleString() + ' ms';
+    if (!p) return t('govNoCalls', '{name}: no calls logged yet', { name: name });
+    return t('govProviderLine', '{name}: {calls} calls · {tokens} tokens · avg {ms} ms', {
+      name: name, calls: Number(p.calls || 0).toLocaleString(),
+      tokens: Number(p.totalTokens || 0).toLocaleString(),
+      ms: Math.round(Number(p.avgLatencyMs || 0)).toLocaleString() });
   }
 
   function renderGovernance() {
@@ -79,6 +97,16 @@
     var s = stats();
     if (!container || !s) return;
     var agg = cachedAggregates();
+    if (!renderGovernance._cacheFetched && window.supabaseClient &&
+        typeof window.supabaseClient.rpc === 'function') {
+      renderGovernance._cacheFetched = true;
+      window.supabaseClient.rpc('get_cached_governance_aggregates').then(function (res) {
+        if (res && !res.error && res.data) {
+          try { localStorage.setItem(AGG_KEY, JSON.stringify(res.data)); } catch (e) { /* ignore */ }
+          if (window.getState && window.getState().viewMode === 'governance') renderGovernance();
+        }
+      }).catch(function () { /* cached copy still shown */ });
+    }
 
     container.replaceChildren();
 
@@ -113,47 +141,62 @@
 
     grid.appendChild(expandableCard(
       t('govControlsTitle', 'Controls'), null,
-      'Consent v' + s.consent.policyVersion + ' · own-row RLS · 10/day limit · guests never sent to AI',
+      t('govControlsDetail', 'Consent v{version} · own-row RLS · 10/day limit · guests never sent to AI', { version: s.consent.policyVersion }),
       [
-        'Policy version enforced in the app, database, and server — all three must match',
-        'Each signed-in user sees only their own rows (PostgreSQL row-level security)',
-        'Guests: 100% browser storage, AI endpoint never called',
-        'Gemini feedback capped at 10 per rolling 24 hours',
-        'Three providers disclosed: Google Gemini, Groq, and Cloudflare'
+        t('govControlsLine1', 'Policy version enforced in the app, database, and server — all three must match'),
+        t('govControlsLine2', 'Each signed-in user sees only their own rows (PostgreSQL row-level security)'),
+        t('govControlsLine3', 'Guests: 100% browser storage, AI endpoint never called'),
+        t('govControlsLine4', 'Gemini feedback capped at 10 per rolling 24 hours'),
+        t('govControlsLine5', 'Three providers disclosed: Google Gemini, Groq, and Cloudflare')
       ], 'gov-bg-controls'));
 
     grid.appendChild(expandableCard(
-      t('govInputSecurity', 'Input security'), 'Blocked',
-      'Seeded script stopped before AI · risk ' + s.inputSecurity.blockedRisk + ' · ' + s.inputSecurity.date,
+      t('govInputSecurity', 'Input security'), t('govBlocked', 'Blocked'),
+      t('govInputDetail', 'Seeded script stopped before AI · risk {risk} · {date}', { risk: s.inputSecurity.blockedRisk, date: s.inputSecurity.date }),
       [
-        'Deterministic scan runs before any AI call: scripts, secrets, injection phrases',
-        'High-risk content is blocked and logged; the model never sees it',
-        agg ? 'Blocked scans to date: ' + Number(agg.blockedScans || 0).toLocaleString()
-            : 'Refresh for the live blocked-scan count'
+        t('govInputLine1', 'Deterministic scan runs before any AI call: scripts, secrets, injection phrases'),
+        t('govInputLine2', 'High-risk content is blocked and logged; the model never sees it'),
+        agg ? t('govInputLine3', 'Blocked scans to date: {n}', { n: Number(agg.blockedScans || 0).toLocaleString() })
+            : t('govInputRefresh', 'Refresh for the live blocked-scan count')
       ], 'gov-bg-blocked'));
 
     grid.appendChild(expandableCard(
       t('govJudgeShadow', 'AI judge + shadow'),
       s.judge.groqScore + ' / ' + s.judge.shadowScore,
-      'Groq judge · Cloudflare shadow · human review pending',
+      t('govJudgeDetail', 'Groq judge · Cloudflare shadow · human review pending'),
       [
-        'Groq independently grades Gemini feedback against the correct answers',
-        'Cloudflare Llama audits both behind the scenes and tags root causes',
-        'Latest run: both scored ' + s.judge.groqScore + '/100 (' + s.judge.verdict + ')',
+        t('govJudgeLine1', 'Groq independently grades Gemini feedback against the correct answers'),
+        t('govJudgeLine2', 'Cloudflare Llama audits both behind the scenes and tags root causes'),
+        t('govJudgeLine3', 'Latest run: both scored {score}/100 ({verdict})', { score: s.judge.groqScore, verdict: s.judge.verdict }),
         agg && agg.shadowAgreement != null
-          ? 'Average score difference: ' + agg.shadowAgreement + ' points across ' +
-            Number(agg.shadowCalls || 0).toLocaleString() + ' shadow audits'
-          : 'Refresh for live agreement across shadow audits',
-        'A human makes the final call — neither AI overrides the controls'
+          ? t('govJudgeLine4', 'Average score difference: {diff} points across {n} shadow audits', { diff: agg.shadowAgreement, n: Number(agg.shadowCalls || 0).toLocaleString() })
+          : t('govJudgeRefresh', 'Refresh for live agreement across shadow audits'),
+        t('govJudgeLine5', 'A human makes the final call — neither AI overrides the controls')
       ], 'gov-bg-judge'));
+
+    var panel = agg && agg.panel ? agg.panel : null;
+    grid.appendChild(expandableCard(
+      t('govPanelTitle', 'AI deck review panel'),
+      panel ? String(Number(panel.decksReviewed || 0).toLocaleString()) : null,
+      panel
+        ? t('govPanelDetail', 'decks reviewed · average shadow gap {gap} · {wide} wide-gap', {
+            gap: panel.avgGap == null ? '—' : panel.avgGap,
+            wide: Number(panel.wideGap || 0).toLocaleString() })
+        : t('govPanelRefresh', 'Refresh for live panel metrics'),
+      [
+        t('govPanelLine1', 'One AI reviews the submitted deck and flags card problems'),
+        t('govPanelLine2', 'The other two AIs independently score that review'),
+        t('govPanelLine3', 'The shadow gap is their disagreement: a small gap means agreement, a wide gap goes to a human first'),
+        t('govPanelLine4', 'A human makes the final decision — the panel never approves or rejects a deck')
+      ], 'gov-bg-panel'));
 
     var liveCard = expandableCard(
       t('govEvalLive', 'Live AI evaluation'),
       s.eval.live.pct + '%',
       s.eval.live.passed + '/' + s.eval.live.total + ' · ' + s.eval.live.date,
       [
-        '65-case draft evaluation set run against the live model',
-        'Becomes enterprise evidence only after expert review'
+        t('govEvalLine1', '65-case draft evaluation set run against the live model'),
+        t('govEvalLine2', 'Becomes enterprise evidence only after expert review')
       ], 'gov-bg-eval');
     liveCard.querySelector('.gov-card-head-text')
       .appendChild(el('span', 'gov-badge', t('govDraftBadge', 'Draft set — pending expert review')));
@@ -161,21 +204,21 @@
 
     grid.appendChild(expandableCard(
       t('govTests', 'Automated tests'), String(s.tests.count),
-      'passed · +' + s.tests.skippedInCi + ' skipped · CI on every push',
+      t('govTestsDetail2', 'passed · +{skipped} skipped · CI on every push', { skipped: s.tests.skippedInCi }),
       [
-        'Playwright regression coverage in GitHub Actions',
-        'Consent enforcement, governed deck review, mocked AI, rate limits, library, Insights graph'
+        t('govTestsLine1', 'Playwright regression coverage in GitHub Actions'),
+        t('govTestsLine2', 'Consent enforcement, governed deck review, AI panel badges, mocked AI, rate limits, library, Insights graph')
       ], 'gov-bg-tests'));
 
     var usageLines = agg ? [
       providerLine('Gemini', agg.providers && agg.providers.gemini),
       providerLine('Groq', agg.providers && agg.providers.groq),
       providerLine('Cloudflare', agg.providers && agg.providers.cloudflare),
-      'Aggregates only — no user data leaves the server'
-    ] : ['Tap Refresh for live tokens, calls, and average latency per provider'];
+      t('govUsageAgg', 'Aggregates only — no user data leaves the server')
+    ] : [t('govUsageRefresh', 'Tap Refresh for live tokens, calls, and average latency per provider')];
     grid.appendChild(expandableCard(
       t('govUsage', 'Usage'), null,
-      'Tokens · calls · average latency, all three providers', usageLines, 'gov-bg-usage'));
+      t('govUsageDetail', 'Tokens · calls · average latency, all three providers'), usageLines, 'gov-bg-usage'));
 
     container.appendChild(grid);
     container.appendChild(el('p', 'gov-sub',

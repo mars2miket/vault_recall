@@ -2211,3 +2211,14 @@ button.deck-review-row { cursor: pointer; }
 .ai-review-badge-reviewed { background: #dcfce7; color: #166534; }
 .ai-review-badge-pending { background: #fef3c7; color: #92400e; }
 .ai-review-badge-priority { background: #fee2e2; color: #991b1b; }
+
+/* Governance v3: panel tile, no arrows, pointer affordance */
+.gov-card-head { cursor: pointer; }
+.gov-chevron { display: none; }
+.gov-bg-panel { background-size: cover; background-position: center right;
+  background-image: linear-gradient(90deg, rgba(255,255,255,0.96), rgba(255,255,255,0.72) 55%, rgba(255,255,255,0.18) 78%, rgba(255,255,255,0)), url('../assets/gov-panel.webp'); }
+.gov-bg-panel .gov-lbl { color: #5a5078; }
+.gov-bg-panel .gov-detail { color: #4a4066; }
+.gov-bg-panel .gov-val { color: #4f46e5; }
+.gov-bg-controls { background-position: center right; }
+.gov-bg-controls .gov-card-head-text { max-width: 72%; }

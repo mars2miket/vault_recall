@@ -1,4 +1,5 @@
--- Public governance aggregates: cached, global recompute cap 10/day.
+-- Public governance aggregates v3: panel metrics added; cached payload
+-- readable on page open (no recompute), Refresh recomputes capped 10/day.
 -- Returns aggregates only. No user ids, no content.
 create table if not exists public.governance_aggregate_cache (
   id int primary key check (id = 1),
@@ -54,6 +55,14 @@ begin
       select round(avg(abs(score - groq_score))::numeric, 1)
       from public.ai_shadow_evaluations
       where groq_score is not null
+    ),
+    'panel', jsonb_build_object(
+      'decksReviewed', (select count(*) from public.ai_deck_reviews
+                        where status in ('shadow','ai_consensus','pending_human','decided')),
+      'avgGap', (select round(avg(shadow_gap)::numeric, 1)
+                 from public.ai_deck_reviews where shadow_gap is not null),
+      'wideGap', (select count(*) from public.ai_deck_reviews
+                  where shadow_gap > 25 or priority = 'high')
     )
   ) into v_payload;
 
@@ -70,3 +79,17 @@ $$;
 
 revoke all on function public.get_governance_aggregates() from public;
 grant execute on function public.get_governance_aggregates() to anon, authenticated;
+
+-- Read-only cached payload for page open: never recomputes, so the
+-- Last refreshed stamp is server-persisted and identical for all visitors.
+create or replace function public.get_cached_governance_aggregates()
+returns jsonb
+language sql
+security definer
+set search_path = public
+as $$
+  select payload from public.governance_aggregate_cache where id = 1;
+$$;
+
+revoke all on function public.get_cached_governance_aggregates() from public;
+grant execute on function public.get_cached_governance_aggregates() to anon, authenticated;
