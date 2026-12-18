@@ -228,6 +228,48 @@
     actions.appendChild(cancel);actions.appendChild(confirm);box.appendChild(actions);overlay.appendChild(box);document.body.appendChild(overlay);
     if(input){input.focus();input.select();input.addEventListener('keydown',function(e){if(e.key==='Enter')confirm.click();if(e.key==='Escape')overlay.remove();});}
   }
+  // AI deck-review badges (slice 2): own latest status per deck title via
+  // security-definer RPC. No badge when unreviewed. Guests get nothing:
+  // the RPC returns no rows without a signed-in user.
+  var aiReviewStatuses = {}; // deck title -> {status, priority, created_at}
+  var aiReviewFetchedAt = 0;
+  var aiReviewFetching = false;
+  function refreshAiReviewStatuses() {
+    var now = Date.now();
+    if (aiReviewFetching || now - aiReviewFetchedAt < 30000) return;
+    var c = window.supabaseClient;
+    if (!c || typeof c.rpc !== 'function') return;
+    try { var _auth = JSON.parse(localStorage.getItem('vault-recall:supabase-auth') || 'null'); if (!_auth || !_auth.access_token) return; } catch (e) { return; }
+    aiReviewFetching = true;
+    c.rpc('get_my_ai_deck_review_statuses').then(function (res) {
+      aiReviewFetching = false;
+      aiReviewFetchedAt = Date.now();
+      if (res.error || !Array.isArray(res.data)) return;
+      var next = {};
+      res.data.forEach(function (r) { if (r && r.deck_title) next[r.deck_title] = r; });
+      aiReviewStatuses = next;
+      renderLibrary();
+    }).catch(function () { aiReviewFetching = false; aiReviewFetchedAt = Date.now(); });
+  }
+  window.addEventListener('ai-deck-review-submitted', function () {
+    aiReviewFetchedAt = 0; refreshAiReviewStatuses();
+  });
+  function aiReviewBadge(item) {
+    var r = aiReviewStatuses[item.display] || aiReviewStatuses[item.name];
+    if (!r) return null;
+    if (r.status === 'pending_human' && r.priority === 'high') {
+      return { cls: 'ai-review-badge-priority', text: 'Priority review', sub: 'Wide gap in AI panel review' };
+    }
+    if (r.status === 'pending_human') {
+      return { cls: 'ai-review-badge-pending', text: 'Pending human', sub: 'AI reviewed \u00b7 awaiting human' };
+    }
+    if (r.status === 'ai_consensus' || r.status === 'decided' || r.status === 'shadow') {
+      var d = r.created_at ? new Date(r.created_at) : null;
+      var when = d && !isNaN(d) ? ' \u00b7 ' + d.toLocaleDateString(undefined, { month: 'short', day: 'numeric' }) : '';
+      return { cls: 'ai-review-badge-reviewed', text: 'AI reviewed', sub: 'AI reviewed' + when };
+    }
+    return null; // blocked_deterministic / superseded: no badge
+  }
   function renderLibrary() {
     var list = document.getElementById('library-list');
     var title = document.getElementById('library-title');
@@ -249,6 +291,7 @@
       var displayTitle = window.getDisplayName ? window.getDisplayName(active, mode) : active;
       activeTitle.textContent = folderForTitle ? folderForTitle.name + '/' + displayTitle : displayTitle;
     }
+    if (mode === 'lists') refreshAiReviewStatuses();
     var org = window.libraryOrg ? window.libraryOrg.load() : { folders: [], decks: {}, notes: {} };
     var kind = mode === 'notes' ? 'note' : 'deck';
     {var collapsed=collapsedFolderKeys();org.folders.filter(function(f){return f.kind===kind;}).forEach(function(f){if(!collapsed.has(folderKey(kind,f)))libraryExpandedFolders.add(folderKey(kind,f));else libraryExpandedFolders.delete(folderKey(kind,f));});}
@@ -290,8 +333,8 @@
 
     org.folders.filter(function(f,idx,arr){return f.kind===kind&&arr.findIndex(function(x){return x.kind===f.kind&&x.name.toLowerCase()===f.name.toLowerCase();})===idx;}).forEach(function(f){if(!items.some(function(it){var o=window.libraryOrg?window.libraryOrg.getItem(kind,it.name):{};var ff=org.folders.find(function(x){return x.id===o.folder_id;});return ff&&ff.name.toLowerCase()===f.name.toLowerCase();}))items.push({name:'__empty_folder__'+f.id,display:f.name,raw:'',count:0,opened:0,titleMatch:true,snippet:'',folderOnly:f});});
     {var folderOf=function(it){var o=window.libraryOrg?window.libraryOrg.getItem(kind,it.name):{};return it.folderOnly||org.folders.find(function(f){return f.id===o.folder_id;});};
-    var sortKey=function(it){var f=folderOf(it);if(!f)return ['~','0','',it.display.toLowerCase()];var parent=f.parent_id?org.folders.find(function(x){return x.id===f.parent_id;}):null;if(parent)return [parent.name.toLowerCase(),'1',f.name.toLowerCase(),it.folderOnly?'':it.display.toLowerCase()];return [f.name.toLowerCase(),'0','',it.folderOnly?'':it.display.toLowerCase()];};
-    items.sort(function(a,b){var ka=sortKey(a),kb=sortKey(b);for(var i=0;i<ka.length;i++){var c=ka[i].localeCompare(kb[i]);if(c)return c;}return 0;});}
+    var sortKey=function(it){var f=folderOf(it);if(!f)return [1,'','0','',it.display.toLowerCase()];var parent=f.parent_id?org.folders.find(function(x){return x.id===f.parent_id;}):null;if(parent)return [0,parent.name.toLowerCase(),'1',f.name.toLowerCase(),it.folderOnly?'':it.display.toLowerCase()];return [0,f.name.toLowerCase(),'0','',it.folderOnly?'':it.display.toLowerCase()];};
+    items.sort(function(a,b){var ka=sortKey(a),kb=sortKey(b);for(var i=0;i<ka.length;i++){var c=(typeof ka[i]==='number')?ka[i]-kb[i]:ka[i].localeCompare(kb[i]);if(c)return c;}return 0;});}
     if(false) items.sort(function (a, b) {
       var result;
       if (query && a.titleMatch !== b.titleMatch) return a.titleMatch ? -1 : 1;
@@ -331,6 +374,13 @@
         : item.count + ' ' + libraryText('libraryCards', 'cards');
       main.appendChild(nameEl);
       main.appendChild(meta);
+      var aiBadge = mode === 'lists' ? aiReviewBadge(item) : null;
+      if (aiBadge) {
+        var aiSub = document.createElement('span');
+        aiSub.className = 'library-item-ai-sub';
+        aiSub.textContent = aiBadge.sub;
+        main.appendChild(aiSub);
+      }
       if (item.snippet && !item.titleMatch) {
         var snip = document.createElement('span');
         snip.className = 'library-item-snippet';
@@ -346,6 +396,12 @@
         row.appendChild(check);
       }
       row.appendChild(main);
+      if (aiBadge) {
+        var badgeEl = document.createElement('span');
+        badgeEl.className = 'ai-review-badge ' + aiBadge.cls;
+        badgeEl.textContent = aiBadge.text;
+        row.appendChild(badgeEl);
+      }
 
       if (LOCKED.indexOf(item.name) === -1) {
         var pen = document.createElement('button');

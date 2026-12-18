@@ -99,7 +99,7 @@ Deno.serve(async (req: Request): Promise<Response> => {
 
   // Consent enforcement: AI runs only for users who accepted the current
   // privacy policy version. The browser gate is UX; this check is the wall.
-  const POLICY_VERSION = "2026-12.3";
+  const POLICY_VERSION = "2026-12.4";
   const { data: consentRow, error: consentError } = await supabase
     .from("user_consents")
     .select("policy_version")

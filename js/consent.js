@@ -4,7 +4,7 @@
 // Fail-closed: if the check cannot complete, cloud features stay blocked.
 
 (function () {
-  const POLICY_VERSION = '2026-12.3';
+  const POLICY_VERSION = '2026-12.4';
   const SNOOZE_KEY = 'vault-recall:consent-snooze';
   const isSnoozed = (userId) => {
     try { return sessionStorage.getItem(SNOOZE_KEY) === userId; } catch (e) { return false; }

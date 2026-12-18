@@ -1,6 +1,6 @@
-// AI deck-review panel, slice 1: shadow-only.
+// AI deck-review panel, slice 2: badges visible to submitter; scores/identity stay internal.
 // Rotation assigns one provider as initial reviewer; the other two evaluate.
-// Human remains final. Nothing is shown to the submitter in this slice.
+// Human remains final. Submitter sees status badge only, never scores or reviewer identity.
 import { createClient } from "npm:@supabase/supabase-js@2";
 
 const PROVIDERS = ["gemini", "groq", "cloudflare"] as const;
@@ -67,11 +67,26 @@ Deno.serve(async (req) => {
   const { data: { user }, error: authErr } = await userClient.auth.getUser(token);
   if (!user) return json({ error: "unauthorized", detail: authErr?.message ?? null }, 401);
 
+  // Consent: deck content goes to three AI providers, so current policy
+  // (2026-12.4, which discloses AI panel review) is required server-side.
+  const { data: consentRow } = await supa.from("user_consents")
+    .select("policy_version").eq("user_id", user.id).maybeSingle();
+  if (!consentRow || consentRow.policy_version !== "2026-12.4") {
+    return json({ error: "consent_required" }, 403);
+  }
+  // Daily limit: 10 AI panel reviews per rolling 24 hours.
+  const since = new Date(Date.now() - 24 * 60 * 60 * 1000).toISOString();
+  const { count } = await supa.from("ai_deck_reviews")
+    .select("id", { count: "exact", head: true })
+    .eq("submitter_id", user.id).gte("created_at", since);
+  if ((count ?? 0) >= 10) return json({ error: "daily_limit" }, 429);
+
   const body = await req.json().catch(() => null);
   const cards = Array.isArray(body?.cards) ? body.cards.slice(0, 50) : null;
   if (!cards?.length) return json({ error: "cards_required" }, 400);
+  const deckTitle = String(body?.deck_title ?? "").trim().slice(0, 200) || null;
   const deckText = cards.map((c: any, i: number) =>
-    `${i + 1}. Q: ${String(c.q ?? "").slice(0, 300)} | A: ${String(c.a ?? "").slice(0, 300)}`).join("\n");
+    `${i + 1}. Q: ${String(c.q ?? c.front ?? "").slice(0, 300)} | A: ${String(c.a ?? c.back ?? "").slice(0, 300)}`).join("\n");
 
   const deckRaw = JSON.stringify(cards);
   if (/<script|javascript:|on\w+\s*=|\b\d{3}-\d{2}-\d{4}\b/i.test(deckRaw)) {
@@ -88,7 +103,7 @@ Deno.serve(async (req) => {
   if (!review) return json({ error: "review_parse_failed" }, 502);
 
   const { data: row, error } = await supa.from("ai_deck_reviews").insert({
-    deck_id: body.deck_id ?? null, submitter_id: user.id,
+    deck_id: body.deck_id ?? null, deck_title: deckTitle, submitter_id: user.id,
     reviewer_provider: reviewer, reviewer_model: MODELS[reviewer as Provider],
     flags: review.flags ?? [], summary: review.summary ?? null, content_hash: contentHash, source: body.source === "qbank" ? "qbank" : "user",
   }).select("id").single();

@@ -21,6 +21,14 @@
     'decision is based on accuracy, source clarity, completeness, and ' +
     'suitability for AI use.';
 
+  // Shown on the submit screen (main.js): one button runs human review
+  // submission and the three-AI panel together.
+  var AI_PANEL_DISCLOSURE =
+    'Submitting also sends this deck to three independent AIs (Google ' +
+    'Gemini, Groq, and Cloudflare Workers AI) that review it and score ' +
+    "each other's work. A human makes the final decision. You will not " +
+    'be told which AI reviewed your deck.';
+
   var REJECTION_REASONS = [
     'inaccurate_content',
     'junk_or_duplicate_data',
@@ -37,7 +45,7 @@
   function policyVersion() {
     return (
       (typeof window !== 'undefined' && window.PRIVACY_POLICY_VERSION) ||
-      '2026-12.3'
+      '2026-12.4'
     );
   }
 
@@ -175,6 +183,30 @@
     });
   }
 
+  async function requestAiPanelReview(deckId, deckTitle, cards) {
+    var c = requireClient();
+    var sessionRes = await c.auth.getSession();
+    var token = sessionRes && sessionRes.data && sessionRes.data.session &&
+      sessionRes.data.session.access_token;
+    if (!token) throw new Error('Sign in required for AI review.');
+    var base = c.supabaseUrl || window.SUPABASE_URL;
+    if (!base) throw new Error('AI review is unavailable: Supabase URL missing.');
+    var res = await fetch(base.replace(/\/$/, '') + '/functions/v1/review-deck', {
+      method: 'POST',
+      headers: { 'content-type': 'application/json', authorization: 'Bearer ' + token },
+      body: JSON.stringify({
+        deck_id: deckId || null,
+        deck_title: deckTitle,
+        cards: cards.map(function (card) { return { q: card.front, a: card.back }; }),
+      }),
+    });
+    var data = await res.json().catch(function () { return null; });
+    if (!res.ok) {
+      throw new Error((data && (data.error || data.reason)) || 'AI review request failed.');
+    }
+    return data; // { status: 'received', review_id } — never reviewer identity
+  }
+
   async function submitDeckForReview(input) {
     input = input || {};
     var user = await requireConsentedUser();
@@ -186,7 +218,7 @@
     }
     var hashed = await hashDeck(input.deckName, input.cards);
 
-    return callRpc('submit_deck_review', {
+    var result = await callRpc('submit_deck_review', {
       p_deck_id: deckId,
       p_reviewer_id: reviewerId,
       p_deck_name: hashed.payload.deck_name,
@@ -195,6 +227,24 @@
       p_review_standard_version: REVIEW_STANDARD_VERSION,
       p_previous_request_id: cleanText(input.previousRequestId) || null,
     });
+
+    // One-button flow: the AI panel runs right after human-review
+    // submission. An AI-panel failure does not undo the human submission;
+    // it is reported back so the UI can say so honestly.
+    var aiPanel = null;
+    try {
+      aiPanel = await requestAiPanelReview(deckId, hashed.payload.deck_name, hashed.payload.cards);
+      if (typeof window !== 'undefined') {
+        window.dispatchEvent(new CustomEvent('ai-deck-review-submitted'));
+      }
+    } catch (e) {
+      aiPanel = { status: 'unavailable', error: e.message || String(e) };
+    }
+    if (result && typeof result === 'object' && !Array.isArray(result)) {
+      result.aiPanel = aiPanel;
+      return result;
+    }
+    return { request: result, aiPanel: aiPanel };
   }
 
   async function listMyReviewRequests() {
@@ -277,6 +327,7 @@
   var api = {
     REVIEW_STANDARD_VERSION: REVIEW_STANDARD_VERSION,
     ATTESTATION_TEXT: ATTESTATION_TEXT,
+    AI_PANEL_DISCLOSURE: AI_PANEL_DISCLOSURE,
     REJECTION_REASONS: REJECTION_REASONS.slice(),
     normalizeCards: normalizeCards,
     canonicalDeckPayload: canonicalDeckPayload,
