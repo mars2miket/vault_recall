@@ -37,7 +37,7 @@
   function policyVersion() {
     return (
       (typeof window !== 'undefined' && window.PRIVACY_POLICY_VERSION) ||
-      '2026-12.2'
+      '2026-12.3'
     );
   }
 

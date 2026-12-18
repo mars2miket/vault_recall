@@ -4,7 +4,7 @@
 // Fail-closed: if the check cannot complete, cloud features stay blocked.
 
 (function () {
-  const POLICY_VERSION = '2026-12.2';
+  const POLICY_VERSION = '2026-12.3';
   const SNOOZE_KEY = 'vault-recall:consent-snooze';
   const isSnoozed = (userId) => {
     try { return sessionStorage.getItem(SNOOZE_KEY) === userId; } catch (e) { return false; }
@@ -28,7 +28,7 @@
   }
 
   async function agreeAndSync() {
-    const supabase = pendingClient || window.supabaseClient;
+    const supabase = window.supabaseClient || pendingClient;
     if (!supabase) throw new Error('Supabase client unavailable');
     const { data, error } = await supabase.auth.getUser();
     if (error) throw error;
@@ -168,7 +168,7 @@
 
 
 window.ensurePrivacyConsent = ensurePrivacyConsent;
-  window.openPrivacyConsent = async function(){ var supabase=pendingClient||window.supabaseClient; var user=null; if(supabase){var res=await supabase.auth.getUser(); user=res.data&&res.data.user;} if(supabase&&user){pendingClient=supabase;pendingUser=user;pendingUserId=user.id;showConsentModal(agreeAndSync);} };
+  window.openPrivacyConsent = async function(){ var supabase=window.supabaseClient||pendingClient; var user=null; if(supabase){var res=await supabase.auth.getUser(); user=res.data&&res.data.user;} if(supabase&&user){pendingClient=supabase;pendingUser=user;pendingUserId=user.id;showConsentModal(agreeAndSync);} };
   document.addEventListener('click',function(e){if(e.target&&e.target.id==='deck-review-accept-privacy')window.openPrivacyConsent();});
   window.PRIVACY_POLICY_VERSION = POLICY_VERSION;
 })();

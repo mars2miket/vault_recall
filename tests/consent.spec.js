@@ -152,7 +152,7 @@ test.describe('Vault Recall — Privacy Consent Gate', () => {
           `${err.message}\nclick reached button: ${clicked}; user_consents requests: ${consentRequests.join(', ') || '(none)'}`
         );
       });
-    expect(calls.consentWrites.join(' ')).toContain('2026-12.2');
+    expect(calls.consentWrites.join(' ')).toContain('2026-12.3');
     await expect(page.locator('#privacy-consent-modal')).not.toHaveClass(/visible/);
 
     // Sync proceeds after consent (re-hydration is async; allow CI headroom)
@@ -164,7 +164,7 @@ test.describe('Vault Recall — Privacy Consent Gate', () => {
   test('user with current consent is not prompted', async ({ page }) => {
     const calls = { consentGets: 0, consentWrites: [], cloudReads: [] };
     await seedSession(page);
-    await mockSupabase(page, { policy_version: '2026-12.2' }, calls);
+    await mockSupabase(page, { policy_version: '2026-12.3' }, calls);
     await boot(page);
 
     await page.waitForTimeout(1500);

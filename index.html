@@ -228,10 +228,10 @@
 <h2 data-i18n="privacySec2Title">2. How We Use Your Information</h2>
 <p data-i18n="privacySec2Body">We use your cloud-synced data to sync your content across your devices, to operate your account, and to generate AI quiz feedback IF that feature is enabled. We do not use your data for marketing or profiling.</p>
 
-<h2 data-i18n="privacySec3Title">3. AI Features, Google Gemini, and Groq</h2>
+<h2 data-i18n="privacySec3Title">3. AI Features, Google Gemini, Groq, and Cloudflare</h2>
 <ul>
-  <li data-i18n="privacySec3Item1">Signed-in users only. AI quiz feedback is available only to signed-in users via our server function. Guests do not have access to AI features, so guest content is never sent to Google or Groq.</li>
-  <li data-i18n="privacySec3Item2">What is sent. When you complete a quiz with missed questions while signed in and online, the relevant quiz details—the question prompt, your selected or skipped answer, and the correct answer—are sent through our secure database to Google's Gemini API. Gemini's feedback, together with those quiz details, may then be sent to Groq so a second AI model can score whether the feedback is accurate and grounded. The feedback and judge score are returned to your browser and saved with the test result.</li>
+  <li data-i18n="privacySec3Item1">Signed-in users only. AI quiz feedback is available only to signed-in users via our server function. Guests do not have access to AI features, so guest content is never sent to Google, Groq, or Cloudflare.</li>
+  <li data-i18n="privacySec3Item2">What is sent. When you complete a quiz with missed questions while signed in and online, the relevant quiz details—the question prompt, your selected or skipped answer, and the correct answer—are sent through our secure database to Google's Gemini API. Gemini's feedback, together with those quiz details, may then be sent to Groq so a second AI model can score whether the feedback is accurate and grounded. The quiz details, Gemini feedback, and Groq judge result may then be sent to Cloudflare Workers AI for an independent behind-the-scenes quality audit. The feedback and judge score are returned to your browser and saved with the test result.</li>
   <li data-i18n="privacySec3Item3">Google Gemini Free Tier. We currently use Google's free Gemini API tier. Under Google's terms for unpaid services, Google may use submitted content and responses to improve its products and may have human reviewers read them. Please DO NOT enter personal, confidential, or sensitive information into decks that may be used in quizzes.</li>
   <li data-i18n="privacySec3Item4">Accuracy. AI-generated feedback is optional and may be inaccurate, so please verify it.</li>
 </ul>
@@ -240,7 +240,7 @@
 <p data-i18n="privacySec4Intro">We do not sell, rent, or trade your personal information or content. We share data only with:</p>
 <ul>
   <li data-i18n="privacySec4Item1">Our database, authentication, and serverless function provider, which stores cloud-synced data and processes AI requests to provide the service.</li>
-  <li data-i18n="privacySec4Item2">Google (Gemini API) and Groq, only when signed-in users trigger AI quiz feedback, as described in Section 3.</li>
+  <li data-i18n="privacySec4Item2">Google (Gemini API), Groq, and Cloudflare (Workers AI), only when signed-in users trigger AI quiz feedback, as described in Section 3.</li>
 </ul>
 <p data-i18n="privacySec4Outro">We may also disclose information if required by law.</p>
 
@@ -251,7 +251,7 @@
 <ul>
   <li data-i18n="privacySec6Item1">Guest data never leaves your device. You can erase it at any time by clearing your browser's storage.</li>
   <li data-i18n="privacySec6Item2">Cloud data (decks, notes, test results, and usage logs) is deleted when you request account deletion. We will act on deletion requests within 30 days (automated backups may retain copies for up to 30 days before expiring).</li>
-  <li data-i18n="privacySec6Item3">Data sent to Google or Groq is governed by each provider's terms, and we cannot delete it from their systems.</li>
+  <li data-i18n="privacySec6Item3">Data sent to Google, Groq, or Cloudflare is governed by each provider's terms, and we cannot delete it from their systems.</li>
 </ul>
 <p data-i18n="privacySec6Outro">You can ask us what data we hold about you or request that it be deleted at any time.</p>
 
@@ -567,7 +567,7 @@
   <div id="privacy-consent-modal" class="modal-overlay" style="z-index:10000" role="dialog" aria-hidden="true" aria-modal="true" aria-labelledby="privacy-consent-title">
     <div class="modal-card">
       <h2 id="privacy-consent-title" data-i18n="privacyConsentTitle">Privacy Policy</h2>
-      <p data-i18n="privacyConsentBody">Cloud sync and AI feedback need your acceptance of the current Privacy Policy (Version 2026-12.2). Your decks, notes, and test results stay on this device until you agree.</p>
+      <p data-i18n="privacyConsentBody">Cloud sync and AI feedback need your acceptance of the current Privacy Policy (Version 2026-12.3). Your decks, notes, and test results stay on this device until you agree.</p>
       <div id="privacy-consent-policy" class="consent-policy-scroll"></div>
       <div class="modal-actions">
         <button id="privacy-consent-agree" class="mgmt-btn" type="button" data-i18n="privacyConsentAgree">I Agree</button>
