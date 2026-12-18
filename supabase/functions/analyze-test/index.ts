@@ -417,6 +417,7 @@ Deno.serve(async (req: Request): Promise<Response> => {
     const shadowModel = Deno.env.get("SHADOW_AI_MODEL");
     if (service && shadowKey && shadowUrl && shadowModel && judge) {
       const shadowTask = (async () => {
+        const shadowStarted = Date.now();
         try {
           const res = await fetch(`${shadowUrl.replace(/\/$/,"")}/chat/completions`, {
             method:"POST",
@@ -428,6 +429,13 @@ Deno.serve(async (req: Request): Promise<Response> => {
           });
           if (!res.ok) throw new Error(`shadow HTTP ${res.status}`);
           const data = await res.json();
+          await service.from("ai_usage_logs").insert({
+            user_id: user.id, provider: "cloudflare", model: shadowModel,
+            prompt_tokens: Number(data?.usage?.prompt_tokens) || 0,
+            completion_tokens: Number(data?.usage?.completion_tokens) || 0,
+            total_tokens: Number(data?.usage?.total_tokens) || 0,
+            latency_ms: Date.now() - shadowStarted, status: "success",
+          });
           const parsedShadow = JSON.parse(data?.choices?.[0]?.message?.content ?? "{}");
           await service.from("ai_shadow_evaluations").insert({
             user_id:user.id, provider:"shadow", model:shadowModel,

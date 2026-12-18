@@ -51,8 +51,10 @@
     heading.className = 'analytics-title';
     heading.textContent = t('dashboard', 'Testing Analysis');
     container.appendChild(heading);
+    var hasGraph = renderProgressGraph(container, rawText);
 
     if (stats.totalTests === 0) {
+      if (hasGraph) { renderAISection(container); return; }
       var empty = document.createElement('p');
       empty.className = 'analytics-empty';
       empty.textContent = t('analyticsEmpty', 'No analytics test data found. Complete an exam to see dashboard!');
@@ -255,6 +257,214 @@
     }
 
     container.appendChild(aiSec);
+  }
+
+  // ─── Quiz progress graph ─────────────────────────────────────────────────
+  var graphState = { page: 0, deck: 'all' };
+  var GRAPH_PAGE_SIZE = 20;
+
+  function collectGraphPoints(rawText) {
+    var points = [];
+    if (window.cloudSync && typeof window.cloudSync.isAuthenticated === 'function' &&
+        window.cloudSync.isAuthenticated() &&
+        typeof window.cloudSync.getTestResults === 'function') {
+      points = window.cloudSync.getTestResults()
+        .filter(function (row) { return row && isFinite(Number(row.score_pct)); })
+        .map(function (row) {
+          return { title: row.test_title || '', score: Number(row.score_pct), date: row.taken_at || '' };
+        });
+    }
+    if (!points.length && rawText) {
+      rawText.split('---').map(function (b) { return b.trim(); }).filter(Boolean)
+        .forEach(function (block) {
+          var pct = block.match(/\((\d+)%\)/);
+          if (!pct) return;
+          var lines = block.split('\n');
+          function afterColon(line) {
+            var i = (line || '').indexOf(':');
+            return i === -1 ? '' : line.slice(i + 1).trim();
+          }
+          points.push({
+            title: afterColon(lines[1]),
+            score: parseInt(pct[1], 10),
+            date: afterColon(lines[0])
+          });
+        });
+    }
+    return points.sort(function (a, b) {
+      return String(a.date).localeCompare(String(b.date));
+    });
+  }
+
+  function formatGraphDate(value) {
+    var d = new Date(value);
+    if (isNaN(d.getTime())) return String(value || '');
+    return d.toLocaleDateString(undefined, { month: 'short', day: 'numeric', year: 'numeric' });
+  }
+
+  function renderProgressGraph(container, rawText) {
+    var all = collectGraphPoints(rawText);
+    if (!all.length) return false;
+
+    var decks = [];
+    all.forEach(function (pt) {
+      if (pt.title && decks.indexOf(pt.title) === -1) decks.push(pt.title);
+    });
+    if (graphState.deck !== 'all' && decks.indexOf(graphState.deck) === -1) {
+      graphState.deck = 'all'; graphState.page = 0;
+    }
+    var filtered = graphState.deck === 'all' ? all :
+      all.filter(function (pt) { return pt.title === graphState.deck; });
+    var maxPage = Math.max(0, Math.ceil(filtered.length / GRAPH_PAGE_SIZE) - 1);
+    if (graphState.page > maxPage) graphState.page = maxPage;
+    var end = filtered.length - graphState.page * GRAPH_PAGE_SIZE;
+    var start = Math.max(0, end - GRAPH_PAGE_SIZE);
+    var pagePoints = filtered.slice(start, end);
+
+    var card = document.createElement('div');
+    card.className = 'analytics-graph-card';
+
+    var head = document.createElement('div');
+    head.className = 'analytics-graph-head';
+    var title = document.createElement('h3');
+    title.className = 'analytics-graph-title';
+    title.textContent = t('analyticsQuizProgress', 'Quiz progress');
+    head.appendChild(title);
+
+    var deckWrap = document.createElement('div');
+    deckWrap.className = 'analytics-graph-deck-wrap';
+    var deckBtn = document.createElement('button');
+    deckBtn.type = 'button';
+    deckBtn.className = 'analytics-graph-deck';
+    deckBtn.setAttribute('aria-label', t('analyticsDeckFilter', 'Filter by deck'));
+    deckBtn.textContent = (graphState.deck === 'all'
+      ? t('analyticsAllDecks', 'All decks') : graphState.deck) + ' \u25BE';
+    var deckMenu = document.createElement('div');
+    deckMenu.className = 'analytics-graph-deck-menu';
+    deckMenu.hidden = true;
+    [{ value: 'all', label: t('analyticsAllDecks', 'All decks') }]
+      .concat(decks.map(function (name) { return { value: name, label: name }; }))
+      .forEach(function (item) {
+        var opt = document.createElement('button');
+        opt.type = 'button';
+        opt.className = 'analytics-graph-deck-item';
+        opt.textContent = item.label;
+        opt.addEventListener('click', function () {
+          graphState.deck = item.value; graphState.page = 0; renderAnalytics();
+        });
+        deckMenu.appendChild(opt);
+      });
+    deckBtn.addEventListener('click', function (e) {
+      e.stopPropagation();
+      deckMenu.hidden = !deckMenu.hidden;
+    });
+    document.addEventListener('click', function () { deckMenu.hidden = true; }, { once: true });
+    deckWrap.appendChild(deckBtn);
+    deckWrap.appendChild(deckMenu);
+    head.appendChild(deckWrap);
+    card.appendChild(head);
+
+    var NS = 'http://www.w3.org/2000/svg';
+    var W = 640, H = 198, L = 44, R = 16, T = 12, B = 27;
+    var svg = document.createElementNS(NS, 'svg');
+    svg.setAttribute('viewBox', '0 0 ' + W + ' ' + H);
+    svg.setAttribute('class', 'analytics-graph-svg' +
+      (graphState.slide ? ' analytics-graph-slide-' + graphState.slide : ''));
+    graphState.slide = null;
+    svg.setAttribute('role', 'img');
+    svg.setAttribute('aria-label', title.textContent);
+
+    function el(name, attrs, text) {
+      var node = document.createElementNS(NS, name);
+      Object.keys(attrs).forEach(function (k) { node.setAttribute(k, attrs[k]); });
+      if (text != null) node.textContent = text;
+      svg.appendChild(node);
+      return node;
+    }
+    function yFor(score) { return T + (100 - Math.max(0, Math.min(100, score))) / 100 * (H - T - B); }
+    function xFor(i) {
+      if (pagePoints.length === 1) return L + (W - L - R) / 2;
+      return L + i / (pagePoints.length - 1) * (W - L - R);
+    }
+
+    [100, 50, 0].forEach(function (v) {
+      el('line', { x1: L, y1: yFor(v), x2: W - R, y2: yFor(v), 'class': 'analytics-graph-grid' });
+      el('text', { x: L - 6, y: yFor(v) + 4, 'text-anchor': 'end', 'class': 'analytics-graph-axis' }, v + '%');
+    });
+
+    if (pagePoints.length > 1) {
+      el('polyline', {
+        points: pagePoints.map(function (pt, i) { return xFor(i) + ',' + yFor(pt.score); }).join(' '),
+        'class': 'analytics-graph-line'
+      });
+    }
+
+    var tooltip = document.createElement('div');
+    tooltip.className = 'analytics-graph-tooltip';
+    tooltip.hidden = true;
+
+    pagePoints.forEach(function (pt, i) {
+      var label = (pt.title || 'Quiz') + ' — ' + Math.round(pt.score) + '% · ' + formatGraphDate(pt.date);
+      var circle = el('circle', {
+        cx: xFor(i), cy: yFor(pt.score), r: 5, 'class': 'analytics-graph-point', tabindex: '0'
+      });
+      circle.setAttribute('aria-label', label);
+      function show() {
+        tooltip.textContent = label;
+        tooltip.hidden = false;
+        tooltip.style.left = (xFor(i) / W * 100) + '%';
+        tooltip.style.top = (yFor(pt.score) / H * 100) + '%';
+      }
+      function hide() { tooltip.hidden = true; }
+      circle.addEventListener('mouseenter', show);
+      circle.addEventListener('mouseleave', hide);
+      circle.addEventListener('click', show);
+      circle.addEventListener('focus', show);
+      circle.addEventListener('blur', hide);
+    });
+
+    if (pagePoints.length) {
+      el('text', { x: L, y: H - 8, 'class': 'analytics-graph-axis' },
+        formatGraphDate(pagePoints[0].date));
+      el('text', { x: W - R, y: H - 8, 'text-anchor': 'end', 'class': 'analytics-graph-axis' },
+        formatGraphDate(pagePoints[pagePoints.length - 1].date));
+    }
+    var graphWrap = document.createElement('div');
+    graphWrap.className = 'analytics-graph-wrap';
+    graphWrap.appendChild(svg);
+    graphWrap.appendChild(tooltip);
+    card.appendChild(graphWrap);
+
+    var sum = pagePoints.reduce(function (a, pt) { return a + pt.score; }, 0);
+    var best = pagePoints.reduce(function (a, pt) { return Math.max(a, pt.score); }, 0);
+    var stats = document.createElement('div');
+    stats.className = 'analytics-graph-stats';
+    stats.textContent =
+      t('analyticsAverage', 'Average') + ' ' + Math.round(sum / pagePoints.length) + '% · ' +
+      t('analyticsBest', 'Best') + ' ' + Math.round(best) + '% · ' +
+      pagePoints.length + ' ' + t('analyticsQuizzes', 'quizzes');
+    card.appendChild(stats);
+
+    var nav = document.createElement('div');
+    nav.className = 'analytics-graph-nav';
+    var older = document.createElement('button');
+    older.type = 'button';
+    older.className = 'analytics-graph-arrow';
+    older.textContent = '‹ ' + t('analyticsOlder', 'Older');
+    older.disabled = graphState.page >= maxPage;
+    older.addEventListener('click', function () { graphState.page++; graphState.slide = 'left'; renderAnalytics(); });
+    var newer = document.createElement('button');
+    newer.type = 'button';
+    newer.className = 'analytics-graph-arrow';
+    newer.textContent = t('analyticsNewer', 'Newer') + ' ›';
+    newer.disabled = graphState.page <= 0;
+    newer.addEventListener('click', function () { graphState.page--; graphState.slide = 'right'; renderAnalytics(); });
+    nav.appendChild(older);
+    nav.appendChild(newer);
+    card.appendChild(nav);
+
+    container.appendChild(card);
+    return true;
   }
 
   function parseTestResults(text) {

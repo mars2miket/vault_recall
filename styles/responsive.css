@@ -225,7 +225,7 @@
 
 @media (max-width:700px){#library-title{display:none}.library-head #mobile-nav{width:100%}.library-head .mobile-nav-btn{width:100%;padding:13px;border-radius:12px;text-align:left}.view-row #view-select,.view-row .vs-dd{display:none!important}.view-row{display:flex!important;justify-content:flex-end}}
 
-@media(max-width:700px){.library-head{position:relative;z-index:100}.library-head #mobile-nav{position:relative;z-index:101}.library-head .mobile-nav-menu{position:absolute;left:0;right:0;top:calc(100% + 6px);z-index:102;background:var(--surface,#fff)}}
+@media(max-width:700px){.library-head{position:relative;z-index:100}.library-head #mobile-nav{position:relative;z-index:101}.library-head .mobile-nav-menu{position:absolute;left:0;right:0;top:calc(100% + 6px);z-index:102;background:var(--bg-surface-2);color:var(--text-primary)}}
 
 @media(max-width:700px){.view-row{align-items:center;gap:12px}.view-row #active-item-title{flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;margin:0}.view-row #mgmt-menu-btn{flex:0 0 auto}}
 
@@ -241,7 +241,7 @@
 
 @media(max-width:700px){#library-select-mode{padding-left:12px}}
 
-@media(max-width:700px){.library-head .mobile-nav-menu.open{position:fixed;left:12px;right:12px;top:118px;z-index:150;background:var(--surface,#fff)}}
+@media(max-width:700px){.library-head .mobile-nav-menu.open{position:fixed;left:12px;right:12px;top:118px;z-index:150;background:var(--bg-surface-2);color:var(--text-primary)}}
 
 /* Mobile library false-affordance fix: library open = full screen, no deck peeking */
 @media(max-width:700px){
