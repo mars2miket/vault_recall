@@ -1,23 +1,19 @@
 // @ts-check
 const { test, expect } = require('@playwright/test');
+const { bootApp } = require('./helpers');
 
 // Branches 1–3 wiring tests: grid scroll fix, password eye toggle,
 // settings modal behavior. Runs as a guest (no Supabase session needed):
 // the settings modal and sign-in form are reachable signed-out, and the
 // grid scroll check is pure layout.
 
-async function dismissOnboarding(page) {
-  const dismiss = page.locator('#onboarding-dismiss');
-  if (await dismiss.isVisible().catch(() => false)) {
-    await dismiss.click();
-    await expect(page.locator('#onboarding-hint')).toBeHidden();
-  }
-}
-
 async function boot(page) {
-  await page.goto('/');
-  await expect(page.locator('#settings-toggle')).toBeVisible();
-  await dismissOnboarding(page);
+  // Seeds onboarding dismissal; on mobile also reveals the deck
+  // workspace. That matters here: #onboarding-hint and the grid live
+  // inside .input-workspace, which mobile CSS display:none's while the
+  // library is open, so the help card and grid metrics are unreachable
+  // until the workspace is revealed.
+  await bootApp(page);
 }
 
 async function openSettings(page) {

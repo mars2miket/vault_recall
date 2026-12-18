@@ -1,11 +1,12 @@
 // @ts-check
 const { test, expect } = require('@playwright/test');
+const { bootApp } = require('./helpers');
 test.use({ serviceWorkers: 'block' });
 
 async function boot(page) {
-  await page.goto('/');
-  const dismiss = page.locator('#onboarding-dismiss');
-  if (await dismiss.isVisible().catch(() => false)) await dismiss.click();
+  // Seeds onboarding dismissal; on mobile also reveals the deck
+  // workspace hidden behind the full-screen library.
+  await bootApp(page);
 }
 
 test('CSV import keeps quoted commas in definitions', async ({ page }) => {

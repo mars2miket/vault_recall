@@ -1,13 +1,13 @@
 // @ts-check
 const { test, expect } = require('@playwright/test');
+const { bootApp } = require('./helpers');
 
 // Grid paste regressions: single-line paste must insert at the caret or
 // replace only the selection; block paste must not silently overwrite
 // non-empty cells.
 
 async function boot(page) {
-  await page.goto('/');
-  await expect(page.locator('#settings-toggle')).toBeVisible();
+  await bootApp(page);
   await expect(page.locator('.data-cell[data-row="1"][data-col="A"]')).toBeVisible();
 }
 

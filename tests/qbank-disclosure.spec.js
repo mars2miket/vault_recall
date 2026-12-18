@@ -1,15 +1,20 @@
 // @ts-check
 const { test, expect } = require('@playwright/test');
+const { seedOnboardingDismissed } = require('./helpers');
 
 // Q Bank content is draft/unverified until an expert review is approved.
 // The disclosure must be visible before a user imports any Q Bank deck.
 test.use({ serviceWorkers: 'block' });
 
-async function dismissOnboarding(page) {
-  const dismiss = page.locator('#onboarding-dismiss');
-  if (await dismiss.isVisible().catch(() => false)) {
-    await dismiss.click();
-    await expect(page.locator('#onboarding-hint')).toBeHidden();
+async function openQBank(page) {
+  // Desktop Q Bank button lives in the seg-toggle, hidden on mobile;
+  // there the same modal opens via the mobile section menu.
+  const mobileBtn = page.locator('#mobile-nav-btn');
+  if (await mobileBtn.isVisible().catch(() => false)) {
+    await mobileBtn.click();
+    await page.locator('#mobile-nav-qbank').click();
+  } else {
+    await page.locator('#qbank-open-btn').click();
   }
 }
 
@@ -20,9 +25,10 @@ test('Q Bank shows a persistent not-verified disclosure and stamps', async ({ pa
     body: 'category,question,answer,wrong1,wrong2,wrong3\nTesting,Sample term,Sample definition,Wrong one,Wrong two,Wrong three\n',
   }));
 
+  await seedOnboardingDismissed(page);
   await page.goto('/');
-  await dismissOnboarding(page);
-  await page.locator('#qbank-open-btn').click();
+  await expect(page.locator('#settings-toggle')).toBeVisible();
+  await openQBank(page);
 
   const disclosure = page.locator('.qbank-disclosure');
   await expect(disclosure).toBeVisible();

@@ -7,6 +7,13 @@ test('playback snapshots Insights and navigation does not replace it', async ({ 
     localStorage.setItem('vault-recall:onboarded', 'true');
     localStorage.setItem('vault-recall:viewMode', JSON.stringify('analytics'));
     localStorage.setItem('vault-recall:notes', JSON.stringify({}));
+    // Headless WebKit has no SpeechSynthesisUtterance; stub the
+    // constructor (only where missing) so speakText can run.
+    if (typeof window.SpeechSynthesisUtterance === 'undefined') {
+      window.SpeechSynthesisUtterance = class {
+        constructor(text) { this.text = text; this.voice = null; this.rate = 1; }
+      };
+    }
     localStorage.setItem('vault-recall:aiFeedbackHistory', JSON.stringify([{
       title: 'Snapshot Deck', lang: 'en', tip: 'Insights snapshot tip.',
       explanations: [{ q: 'Term', note: 'Insights snapshot explanation.' }],
@@ -27,7 +34,15 @@ test('playback snapshots Insights and navigation does not replace it', async ({ 
   });
   expect(snapshot).toContain('Insights snapshot tip.');
 
-  await page.locator('.desktop-study-nav .seg-btn[data-mode="lists"]').click();
+  // Navigate to Decks the way each layout allows: desktop seg-toggle
+  // is hidden on mobile, where the section menu does the same switch.
+  const mobileBtn = page.locator('#mobile-nav-btn');
+  if (await mobileBtn.isVisible().catch(() => false)) {
+    await mobileBtn.click();
+    await page.locator('.mobile-nav-item[data-mode="lists"]').click();
+  } else {
+    await page.locator('.desktop-study-nav .seg-btn[data-mode="lists"]').click();
+  }
   const afterNav = await page.evaluate(() => window.__speech__.getActiveTextSnapshot());
   expect(afterNav).toContain('Insights snapshot tip.');
 

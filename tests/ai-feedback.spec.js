@@ -1,16 +1,12 @@
 // @ts-check
 const { test, expect } = require('@playwright/test');
+const { bootApp } = require('./helpers');
 
 test.describe('Vault Recall — Core Quiz & AI Feedback Readiness', () => {
 
   test.beforeEach(async ({ page }) => {
-    await page.goto('/');
-    // Dismiss first-visit onboarding if present; it overlays the app.
-    const dismissOnboarding = page.locator('#onboarding-dismiss');
-    if (await dismissOnboarding.isVisible().catch(() => false)) {
-      await dismissOnboarding.click();
-      await expect(page.locator('#onboarding-hint')).toBeHidden();
-    }
+    // Seeds onboarding dismissal and reveals the deck workspace on mobile.
+    await bootApp(page);
   });
 
   test('Test 1: Pre-loaded sample deck loads, completes quiz offline, and renders score card', async ({ page, context }) => {

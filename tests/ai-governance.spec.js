@@ -1,5 +1,6 @@
 // @ts-check
 const { test, expect } = require('@playwright/test');
+const { bootApp, revealWorkspace } = require('./helpers');
 
 // AI Governance round: public page, mobile section dropdown, menu
 // exclusivity. Runs as a guest — the governance page must work signed-out
@@ -13,10 +14,8 @@ async function dismissOnboarding(page) {
   }
 }
 
-async function boot(page, path = '/') {
-  await page.goto(path);
-  await expect(page.locator('#settings-toggle')).toBeVisible();
-  await dismissOnboarding(page);
+async function boot(page, path = '/', options = {}) {
+  await bootApp(page, path, options);
 }
 
 async function openSection(page, mode) {
@@ -24,6 +23,8 @@ async function openSection(page, mode) {
   if (await mobileBtn.isVisible().catch(() => false)) {
     await mobileBtn.click();
     await page.locator(`.mobile-nav-item[data-mode="${mode}"]`).click();
+    // Mobile nav reopens the library, hiding the workspace again.
+    await revealWorkspace(page);
   } else {
     await page.locator(`.seg-btn[data-mode="${mode}"]`).click();
   }
@@ -158,7 +159,7 @@ test.describe('Mobile section dropdown', () => {
 test.describe('Menu exclusivity', () => {
   test('mobile: opening the ⋯ menu closes the mobile nav dropdown', async ({ page }) => {
     await page.setViewportSize({ width: 390, height: 844 });
-    await boot(page);
+    await boot(page, '/', { reveal: false });
     await page.locator('.library-item-main').first().click();
     await dismissOnboarding(page);
     await page.locator('#mobile-nav-btn').click();
@@ -170,7 +171,7 @@ test.describe('Menu exclusivity', () => {
 
   test('mobile: opening the mobile nav dropdown closes the ⋯ menu', async ({ page }) => {
     await page.setViewportSize({ width: 390, height: 844 });
-    await boot(page);
+    await boot(page, '/', { reveal: false });
     await page.locator('.library-item-main').first().click();
     await dismissOnboarding(page);
     await page.locator('#mgmt-menu-btn').click();
@@ -182,7 +183,7 @@ test.describe('Menu exclusivity', () => {
 
   test('mobile: opening Voices/Speed menu closes the ⋯ menu', async ({ page }) => {
     await page.setViewportSize({ width: 390, height: 844 });
-    await boot(page);
+    await boot(page, '/', { reveal: false });
     await page.locator('.library-item-main').first().click();
     await dismissOnboarding(page);
     await page.locator('#mgmt-menu-btn').click();

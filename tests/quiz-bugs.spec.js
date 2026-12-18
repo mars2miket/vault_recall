@@ -1,5 +1,6 @@
 // @ts-check
 const { test, expect } = require('@playwright/test');
+const { bootApp, revealWorkspace } = require('./helpers');
 
 /**
  * Regression tests for the four quiz bugs fixed in Dec 2026:
@@ -27,9 +28,12 @@ async function seedDeck(page, name, pairs) {
     if (typeof window.__gridRerender__ === 'function') window.__gridRerender__();
     if (typeof window.syncStartTestButton === 'function') window.syncStartTestButton();
   }, { name, pairs });
+  // Seeding can re-render the library; keep the workspace revealed on mobile.
+  await revealWorkspace(page);
 }
 
 async function startQuiz(page) {
+  await revealWorkspace(page); // a reload reopens the mobile library
   const startBtn = page.locator('#start-test-btn');
   await expect(startBtn).toBeEnabled();
   await startBtn.click();
@@ -75,12 +79,7 @@ async function setLanguage(page, code) {
 test.describe('Vault Recall — Quiz Bug Regressions', () => {
 
   test.beforeEach(async ({ page }) => {
-    await page.goto('/');
-    const dismissOnboarding = page.locator('#onboarding-dismiss');
-    if (await dismissOnboarding.isVisible().catch(() => false)) {
-      await dismissOnboarding.click();
-      await expect(page.locator('#onboarding-hint')).toBeHidden();
-    }
+    await bootApp(page);
     await setLanguage(page, 'EN');
   });
 
@@ -165,6 +164,7 @@ test.describe('Vault Recall — Quiz Bug Regressions', () => {
 
     // Reload mid-quiz: same Deck B question resumes, answered state kept
     await page.reload();
+    await revealWorkspace(page);
     await expect(page.locator('#recall-viewer')).toHaveClass(/exam-active/);
     expect(await currentPrompt(page)).toBe(promptBeforeReload);
     await expect(page.locator('#exam-next-btn')).toBeEnabled();

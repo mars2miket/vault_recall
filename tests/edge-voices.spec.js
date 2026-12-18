@@ -34,6 +34,14 @@ test('Edge mobile default voice does not block playback', async ({ page }) => {
     synth.pause = () => {};
     synth.resume = () => {};
     Object.defineProperty(window, 'speechSynthesis', { value: synth, configurable: true });
+    // Headless WebKit has no SpeechSynthesisUtterance; the speech
+    // engine constructs one before calling synth.speak, so stub the
+    // constructor (only where missing) or playback never reaches speak.
+    if (typeof window.SpeechSynthesisUtterance === 'undefined') {
+      window.SpeechSynthesisUtterance = class {
+        constructor(text) { this.text = text; this.voice = null; this.rate = 1; }
+      };
+    }
   });
   await page.goto('/');
   await page.locator('#m-menu-btn').click();

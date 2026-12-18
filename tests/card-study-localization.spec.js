@@ -1,5 +1,6 @@
 // @ts-check
 const { test, expect } = require('@playwright/test');
+const { revealWorkspace } = require('./helpers');
 
 // Card study + localization tests.
 // Guest session only: card study is local/session-only and must not
@@ -27,10 +28,12 @@ async function seedDeck(page) {
       { a: '', b: 'Incomplete row is skipped' },
     ]));
     localStorage.setItem('vault-recall:lang', JSON.stringify('en'));
+    localStorage.setItem('vault-recall:hintDismissed', 'true');
     Math.random = () => 0.999; // deterministic shuffle in tests
   });
   await page.goto('/');
   await dismissOnboarding(page);
+  await revealWorkspace(page);
   await expect(page.locator('#card-study-open-btn')).toBeVisible();
   const cardsBox = await page.locator('#card-study-open-btn').boundingBox();
   const quizBox = await page.locator('#start-test-btn').boundingBox();
@@ -47,6 +50,7 @@ async function switchLanguage(page, lang) {
 test.describe('Onboarding', () => {
   test('first load is blurred and Dismiss closes onboarding', async ({ page }) => {
     await page.goto('/');
+    await revealWorkspace(page);
     await expect(page.locator('#onboarding-hint h4')).toHaveText('Welcome to Vault Recall');
     await expect(page.locator('#onboarding-backdrop')).toBeVisible();
     await expect(page.locator('#onboarding-backdrop')).toHaveCSS('backdrop-filter', /blur/);
@@ -116,9 +120,11 @@ test.describe('Card study', () => {
       localStorage.setItem('vault-recall:lists', JSON.stringify({ 'Long Deck': 'Sandbox\t' + definition }));
       localStorage.setItem('vault-recall:rows', JSON.stringify([{ a: 'Sandbox', b: definition }]));
       localStorage.setItem('vault-recall:lang', JSON.stringify('en'));
+      localStorage.setItem('vault-recall:hintDismissed', 'true');
     });
     await page.goto('/');
     await dismissOnboarding(page);
+    await revealWorkspace(page);
     await page.locator('#card-study-open-btn').click();
     await page.locator('#card-study-reverse').check();
     const text = page.locator('#card-study-text-front');
@@ -136,8 +142,9 @@ test.describe('Card study', () => {
     await page.locator('#card-study-open-btn').click();
     await expect(page.locator('#card-study-modal .card-study-card')).toHaveCSS('animation-name', 'none');
     await expect(page.locator('#card-study-flash')).toHaveCSS('animation-name', 'none');
-    await expect(page.locator('#card-study-flip-inner')).toHaveCSS('transition-duration', /^(0s|1e-05s)$/);
-    await expect(page.locator('#card-study-bar-fill')).toHaveCSS('transition-duration', /^(0s|1e-05s)$/);
+    // WebKit serializes 1e-05s as 0.00001s; same duration.
+    await expect(page.locator('#card-study-flip-inner')).toHaveCSS('transition-duration', /^(0s|1e-05s|0\.00001s)$/);
+    await expect(page.locator('#card-study-bar-fill')).toHaveCSS('transition-duration', /^(0s|1e-05s|0\.00001s)$/);
     await page.locator('#card-study-flash').click();
     await expect(page.locator('#card-study-flash')).toHaveClass(/is-flipped/);
     await expect(page.locator('#card-study-text-back')).toHaveText('Definition one');

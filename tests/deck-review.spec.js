@@ -1,5 +1,6 @@
 // @ts-check
 const { test, expect } = require('@playwright/test');
+const { revealWorkspace } = require('./helpers');
 
 // Governed deck review UI tests.
 // Supabase is fully mocked. These tests never write to the live database.
@@ -140,6 +141,9 @@ async function openAndSubmit(page) {
     await expect(page.locator('#onboarding-hint')).toBeHidden();
   }
 
+  // Mobile: library opens full-screen and hides the workspace (and
+  // #mgmt-menu-btn) until a deck is picked.
+  await revealWorkspace(page);
   await page.locator('#mgmt-menu-btn').click();
   await expect(page.locator('#deck-review-open-btn')).toBeVisible();
   await page.locator('#deck-review-open-btn').click();
@@ -229,6 +233,7 @@ test('current user is not offered as their own reviewer', async ({ page }) => {
   if (await dismissOnboarding.isVisible().catch(() => false)) {
     await dismissOnboarding.click();
   }
+  await revealWorkspace(page);
   await page.locator('#mgmt-menu-btn').click();
   await page.locator('#deck-review-open-btn').click();
 
