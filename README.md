@@ -1,113 +1,42 @@
 # Vault Recall
 
-A local-first, multilingual study app built to enterprise AI governance standards: consent enforcement, data isolation, and controlled AI access — verified by automated testing on every release.
+A study app I built to learn Vietnamese — and to learn how to run AI safely.
 
-**Live app:** https://mars2miket.github.io/vault_recall  
-**AI Governance dashboard:** https://mars2miket.github.io/vault_recall/#/ai-governance
+**Live app:** https://mars2miket.github.io/vault_recall
+**Public AI governance page:** https://mars2miket.github.io/vault_recall/#/ai-governance
 
-The governance dashboard is public and read-only. No sign-in is required to view the proof page.
+I am not a software developer, and this is not a developer credential. I made the decisions — what to build, what not to build, how to protect user data, and how to test it. AI wrote much of the code under my direction. The app is live since August 2025, but it is not for sale.
 
-## Why it exists
+## Privacy came first
 
-Vault Recall started as a personal tool for learning Vietnamese. It became a working demonstration of a question every enterprise AI rollout faces: how do you give people useful AI help without giving up control of their data?
+- Guests need no account. Their decks and notes stay in their own browser, and guests never touch the AI.
+- Cloud sync is invite-only. Each signed-in user can see only their own data — PostgreSQL row-level security enforces that in the database, not just on screen.
+- Consent comes before AI. A signed-in user must accept the current privacy policy before cloud sync or AI turns on, and the server checks again before calling any model. The policy names all three AI providers and states that guest content is never sent to any of them.
+- Interface in English, Vietnamese, and French. Zero-build progressive web app in vanilla JavaScript — no framework, no build step.
 
-The answer built into this app: AI stays off until the user approves it, guests' data never leaves their device, cloud data is isolated per user at the database level, and those controls are covered by automated tests that run on every push.
+## Three AI providers, so none checks itself
 
-## Enterprise controls at a glance
+1. **Gemini** gives feedback. When a learner misses a question, it explains why — not just right or wrong. Keys stay server-side in a Supabase Edge Function. Limit: 10 feedback calls per user per rolling 24 hours. Cost and speed are logged per provider.
+2. **Groq** scores Gemini's feedback against the deck and the learner's wrong answers, so quality is measured, not trusted. It fails open if unavailable, and a human is always the final judge.
+3. **Cloudflare Workers AI** (Llama 3.3 70B) audits both in the background. Learners never see it. It scores independently, tags likely root causes, and drafts fixes that wait for human approval. In the first live run, Groq and Cloudflare agreed on their own: 92 of 100, supported.
 
-| Control | What it does | How it is verified |
-| --- | --- | --- |
-| Consent gate | Cloud sync and AI stay blocked until the user accepts the current privacy policy | Client gate plus server-side check in the Edge Function; regression tests |
-| Data isolation | PostgreSQL Row-Level Security restricts each signed-in user to their own rows | RLS policies on user tables |
-| Controlled AI access | Gemini calls go through a Supabase Edge Function, never directly from the browser; rolling limit of 10 requests/day | Mocked AI contract tests and rate-limit handling tests |
-| Guest privacy | Guests run 100% in browser storage — no sign-up, no data leaves the device, and the AI endpoint is never touched | Playwright guest-mode tests |
-| Release verification | Playwright regression suite runs in GitHub Actions CI on every push | GitHub Actions results and the public AI Governance dashboard |
+Before any AI sees a card, a deterministic safety screen checks it for personal data, prompt injection, and unsafe HTML. In live testing, a clean card passed at risk 0 and a seeded script card was blocked at risk 70, with no feedback generated. Simple rules enforce; AI only advises.
 
-## What the app does
+## Human review and public proof
 
-- Build decks of term/definition cards, or take notes.
-- Quiz yourself from a deck and track results over time.
-- Get optional AI study feedback on missed items when signed in and after consent.
-- Use the interface in English, Vietnamese, or French.
-- Run offline as an installable progressive web app. Guests need no account.
+- Decks can go through governed review: an assigned reviewer sees the exact version, attests to their qualification and what they checked, then approves a locked snapshot or rejects with reasons. Self-review is blocked in the app and the database.
+- The public AI governance page shows six tiles — consent and data controls, input security, judge and shadow scores, evaluation results, automated tests, and usage by provider. Refresh loads totals only, never user content, with a global recompute cap of 10 per day.
+- Learners get a quiz-progress graph: score per quiz, 20 at a time, filterable by deck.
+- 69 Playwright tests, 1 skipped, run in GitHub Actions on every push — consent, governed review, mocked AI, rate limits, governance, and the progress graph.
 
-## How privacy and AI access work
+## Known limits
 
-**Guests:** Everything stays in browser storage. There is no account, no cloud sync, and no AI call.
+- The AI evaluation set is still a draft: 53 of 65 live (81.5%) is a baseline, not a quality claim.
+- Both deck reviewers today are my own test accounts. The process works; expert review does not exist yet.
+- No in-app feedback channel yet, and voice playback still stutters in Chrome.
+- No RAG or vector search, no unified audit log, and no automated security scanning in CI. Each is designed or backlogged, not built.
+- Guest work can still be lost when signing in. The merge fix is next, not done.
 
-**Signed-in users:** Cloud sync is invite-only. Before sync or AI unlocks, the user must accept the current privacy policy (v2026-12.1). Choosing “Not Now” keeps sync and AI blocked; the user can opt in later.
+## What is next
 
-**Server-side enforcement:** The `analyze-test` Edge Function checks consent after login verification and returns `consent_required` (403) before any AI call is made. The gate is not just a UI prompt.
-
-**Data isolation:** Supabase/PostgreSQL Row-Level Security restricts each signed-in user to their own rows.
-
-**AI boundary:** The browser never calls Gemini directly. Requests go through the Edge Function and are capped at 10 per rolling 24 hours. For signed-in cloud quizzes, saved AI feedback text and language are stored in Supabase for review and quality checks, disclosed in the privacy policy, and deleted with account data on deletion request.
-
-## Proof: tests, CI, and AI evaluations
-
-- Automated Playwright regression testing covers app behavior, privacy consent gating, mocked AI responses, rate-limit handling, and AI quality evaluations, running in GitHub Actions CI on every push.
-- AI feedback evaluations are scored against an eval set in live and mock modes. Current scores are labeled **draft** until expert review; the public dashboard shows the measured numbers and that label.
-- The AI Governance dashboard is public for every visitor, signed in or not, and shows real measured numbers only.
-
-## Architecture
-
-- Framework-free vanilla JavaScript progressive web app; no build step.
-- The only runtime library is the Supabase client, loaded from CDN. Playwright and local static-server tooling are development dependencies.
-- Supabase/PostgreSQL provides invite-only cloud sync with Row-Level Security.
-- Gemini AI feedback runs through a Supabase Edge Function so API keys never reach the browser.
-- A service worker provides offline caching; cache-version bumps ship updates.
-
-The architecture choices are deliberate: local-first for privacy, zero-build for simplicity, and a server-side AI boundary for control.
-
-## Known limitations
-
-- Mobile speech playback can pause or stutter when switching tabs or locking the screen. Mobile browsers throttle background audio; sentence chunking and heartbeat checks help but do not fully overcome operating-system limits.
-- Cloud sync is invite-only; there is no public sign-up.
-- AI evaluation scores are draft until expert review.
-- A few friends have tried the app and liked it, but it has not yet had extensive user testing because the feedback-capture feature is still planned.
-
-## Roadmap — planned, not yet built
-
-1. Human-review loop for saved AI feedback, so reviewed results become the quality evidence bar.
-2. Deck governance: reviewer assignment, expert-reviewed status, and category/tag/source cleanup.
-3. Feedback-capture MVP to support wider user testing.
-4. Security hardening: access-control tests, server-side rate-limit enforcement test, Content Security Policy, secret/dependency scanning in CI, and encrypted backups with a restore drill.
-5. Anomaly-detection checks for unusual AI, sync, auth, and import activity.
-6. Large-deck performance test (1,000–5,000 rows) with a stated performance budget.
-7. Per-deck/per-note opt-in RAG. The design is settled, but RAG, embeddings, and vector search are not built yet.
-
-## Running it locally
-
-Guest mode needs no configuration. Clone the repo and serve the folder with any static server:
-
-```bash
-git clone https://github.com/mars2miket/vault_recall.git
-cd vault_recall
-npx http-server .
-```
-
-Then open the local URL printed by the server.
-
-To run the desktop Chromium test project:
-
-```bash
-npm install
-npx playwright install chromium
-npx playwright test --project=chromium-desktop
-```
-
-Signed-in cloud sync and AI feedback require the project's Supabase configuration and an invited account.
-
-## Repository layout
-
-- `index.html` — app entry point
-- `js/` — application modules, including consent, cloud sync, grid, notes, quiz, speech, and AI Governance
-- `styles/` — CSS tokens, layout, components, and responsive rules
-- `tests/` — Playwright regression tests
-- `evals/` — AI feedback evaluation set and runner
-- `banks/` — starter deck content
-- `supabase/functions/analyze-test/` — serverless AI feedback endpoint with consent and rate-limit checks
-
-## About the builder
-
-Built solo by Michael Tran, an enterprise project/product professional (Visa, Wells Fargo) repositioning into business systems analysis and implementation work. AI was used as a co-builder; product vision, scope, architecture and privacy tradeoffs, UAT, and release decisions were mine. The project is a learning and portfolio piece — it is not a product for sale.
+A content-security policy, the guest-work merge, one clean PII-safe audit log, and security tests in CI. The pattern stays the same: gate the input, grade the output, audit the grader, keep a human final. Controls first, capability second, claims only as strong as the evidence.
