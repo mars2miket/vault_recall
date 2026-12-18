@@ -2014,3 +2014,54 @@ button.deck-review-row { cursor: pointer; }
 
 .library-rename{opacity:1!important;margin-left:auto;flex:0 0 auto}
 
+
+/* Library UI v2: folder facelift, New deck/note, tree indent */
+.library-select-row{gap:10px}
+.library-new-item{border:0;background:transparent;cursor:pointer;font-size:.85em;padding:6px 0;margin-left:auto;color:inherit}
+.library-folder-heading{display:flex;align-items:center;gap:7px;font-weight:600;padding:8px 6px}
+.library-folder-triangle{font-size:11px;width:12px;flex:0 0 auto;opacity:.75}
+.library-folder-svg{width:19px;height:19px;flex:0 0 auto}
+.library-folder-name{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.library-add-folder{color:inherit;display:grid;place-items:center}
+.library-folder-icon{display:inline-grid;place-items:center;font-size:0}
+.library-folder-icon .library-folder-svg{width:24px;height:24px}
+.library-item-nested{padding-left:56px}
+
+/* Library UI v2.1: Organize row squeeze fix */
+#library-select-mode{flex:0 0 auto;white-space:nowrap;overflow:visible}
+.library-new-item{flex:0 0 auto;white-space:nowrap}
+#library-add-folder-slot{flex:0 0 auto}
+.library-add-folder{padding:4px}
+.library-folder-icon{position:relative;width:28px;height:28px}
+.library-folder-icon .library-folder-svg{width:26px;height:26px}
+.library-folder-plus{right:-4px;bottom:-4px}
+
+/* Library UI v2.2: folder-plus visibility */
+.library-select-row{width:100%;box-sizing:border-box}
+#library-add-folder-slot{display:inline-flex;min-width:36px;min-height:36px;align-items:center;justify-content:center}
+.library-add-folder{display:inline-flex!important;align-items:center;justify-content:center;width:36px;height:36px;color:var(--text,#111827);opacity:1;visibility:visible}
+.library-folder-plus{color:var(--text,#111827)}
+
+/* Library UI v2.3: row fit, smaller fonts, tighter spacing */
+.library-head{margin-bottom:2px}
+.library-folder-tools{margin:2px 0 6px}
+.library-folder-tools #library-search{margin:4px 0 6px}
+.library-select-row .library-new-item,.library-select-row .library-add-folder,.library-select-row #library-select-mode{width:auto}
+#library-select-mode,.library-new-item{font-size:.9em}
+.library-bulk-tools{margin:0 0 6px}
+#library-bulk-move{font-size:.9em;padding:6px 10px;margin:2px 0 6px;width:auto}
+
+/* Folder-plus corner + thinner folder border */
+.library-folder-svg path{stroke-width:1.2}
+.library-folder-plus{right:1px;bottom:1px;background:transparent}
+
+/* Folder-plus sizing */
+.library-folder-icon .library-folder-svg{width:22px;height:22px}
+.library-folder-plus{font-size:18px;width:18px;height:18px;right:-1px;bottom:-2px}
+
+/* Folder-plus inside, folder smaller */
+.library-folder-icon .library-folder-svg{width:19px;height:19px}
+.library-folder-plus{right:3px;bottom:3px}
+
+/* Folder-plus tucked inside */
+.library-folder-plus{font-size:12px;width:12px;height:12px;right:6px;bottom:6px}

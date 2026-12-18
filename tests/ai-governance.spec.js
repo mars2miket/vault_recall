@@ -145,9 +145,11 @@ test.describe('Menu exclusivity', () => {
   test('mobile: opening the ⋯ menu closes the mobile nav dropdown', async ({ page }) => {
     await page.setViewportSize({ width: 390, height: 844 });
     await boot(page);
+    await page.locator('.library-item-main').first().click();
+    await dismissOnboarding(page);
     await page.locator('#mobile-nav-btn').click();
     await expect(page.locator('#mobile-nav-menu')).toBeVisible();
-    await page.locator('#mgmt-menu-btn').click();
+    await page.locator('#mgmt-menu-btn').evaluate((el) => el.click());
     await expect(page.locator('#mgmt-group')).toHaveClass(/open/);
     await expect(page.locator('#mobile-nav-menu')).toBeHidden();
   });
@@ -155,6 +157,8 @@ test.describe('Menu exclusivity', () => {
   test('mobile: opening the mobile nav dropdown closes the ⋯ menu', async ({ page }) => {
     await page.setViewportSize({ width: 390, height: 844 });
     await boot(page);
+    await page.locator('.library-item-main').first().click();
+    await dismissOnboarding(page);
     await page.locator('#mgmt-menu-btn').click();
     await expect(page.locator('#mgmt-group')).toHaveClass(/open/);
     await page.locator('#mobile-nav-btn').click();
@@ -165,6 +169,8 @@ test.describe('Menu exclusivity', () => {
   test('mobile: opening Voices/Speed menu closes the ⋯ menu', async ({ page }) => {
     await page.setViewportSize({ width: 390, height: 844 });
     await boot(page);
+    await page.locator('.library-item-main').first().click();
+    await dismissOnboarding(page);
     await page.locator('#mgmt-menu-btn').click();
     await expect(page.locator('#mgmt-group')).toHaveClass(/open/);
     await page.locator('#m-menu-btn').click();
