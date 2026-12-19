@@ -788,12 +788,13 @@
 
   async function saveProfile(profile) {
     if (!client || !currentUser) return false;
-    if (!String(profile && profile.firstName || '').trim() ||
-        !String(profile && profile.lastName || '').trim()) return false;
+    var namePattern = /^[\p{L}][\p{L} .'-]{0,49}$/u;
+    if (!namePattern.test(String(profile && profile.firstName || '').trim()) ||
+        !namePattern.test(String(profile && profile.lastName || '').trim())) return false;
     var row = {
       user_id: currentUser.id,
-      first_name: String(profile && profile.firstName || '').trim().slice(0, 80),
-      last_name: String(profile && profile.lastName || '').trim().slice(0, 80),
+      first_name: String(profile && profile.firstName || '').trim(),
+      last_name: String(profile && profile.lastName || '').trim(),
       updated_at: new Date().toISOString()
     };
     var res = await client.from('profiles').upsert(row, { onConflict: 'user_id' }).select('first_name,last_name,avatar_url').single();

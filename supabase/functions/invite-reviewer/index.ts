@@ -190,6 +190,23 @@ Deno.serve(async (req) => {
   });
   if (upsertError) return json({ error: upsertError.message }, 500);
 
+  // 4b. Record the invite for admin tracking (best effort: a tracking
+  // failure must not block the invite itself).
+  async function recordInvite(status: string) {
+    const { error } = await admin.from("reviewer_invites").insert({
+      email,
+      deck_name: deckName || null,
+      subject_scope: subjectScope,
+      qualification_basis: qualificationBasis,
+      reviewer_id: reviewerId,
+      invited_by: caller.id,
+      status,
+      sent_at: new Date().toISOString(),
+      updated_at: new Date().toISOString(),
+    });
+    if (error) console.error("Invite tracking insert failed:", error.message);
+  }
+
   // 5. Send the custom invite email through Resend.
   const deckLine = deckName
     ? `You have been assigned to review the deck "${deckName}" (about 15 minutes).`
@@ -225,6 +242,7 @@ Deno.serve(async (req) => {
     body: JSON.stringify({ from: fromEmail, to: [email], subject, html, text }),
   });
   if (!resendRes.ok) {
+    await recordInvite("failed");
     const detail = await resendRes.text().catch(() => "");
     return json(
       {
@@ -239,5 +257,6 @@ Deno.serve(async (req) => {
     );
   }
 
+  await recordInvite("sent");
   return json({ reviewer_id: reviewerId, status, email });
 });

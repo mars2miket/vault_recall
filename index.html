@@ -599,12 +599,12 @@
       <h3 class="modal-title" id="deck-review-title" data-i18n="drTitle">Governed Deck Review</h3>
       <p class="cloud-login-desc" data-i18n="drIntro">Submit the current synced deck, track your requests, and complete reviews assigned to you.</p>
       <p id="deck-review-status" class="deck-review-status" role="status" aria-live="polite"></p>
-      <button id="deck-review-accept-privacy" class="modal-btn confirm" type="button">Accept Privacy Policy</button>
+      <button id="deck-review-accept-privacy" class="modal-btn confirm" type="button" hidden>Accept Privacy Policy</button>
+      <div id="deck-review-main-view">
       <section class="deck-review-section">
         <h4 data-i18n="drSubmitCurrent">Submit current deck</h4>
         <p id="deck-review-current" class="deck-review-muted"></p>
-        <label class="ctrl-label" for="deck-review-reviewer" data-i18n="drReviewer">Reviewer</label>
-        <select id="deck-review-reviewer" class="ctrl-select deck-review-full"></select>
+        <p class="deck-review-muted">An admin assigns a qualified reviewer. You do not pick the reviewer.</p>
         <button id="deck-review-submit" class="modal-btn confirm" type="button" data-i18n="drSubmit">Submit for review</button>
       </section>
       <section class="deck-review-section" id="deck-review-invite-section" hidden>
@@ -618,9 +618,30 @@
         <input id="deck-review-invite-basis" class="ctrl-input deck-review-full" type="text" autocomplete="off" placeholder="Why they are qualified to review this deck" />
         <button id="deck-review-invite-submit" class="modal-btn confirm" type="button">Invite and assign current deck</button>
       </section>
-      <section class="deck-review-section"><h4 data-i18n="drNotifications">Notifications</h4><div id="deck-review-notifications" class="deck-review-list"></div></section>
-      <section class="deck-review-section"><h4 data-i18n="drMyRequests">My requests</h4><div id="deck-review-mine" class="deck-review-list"></div></section>
-      <section class="deck-review-section"><h4 data-i18n="drAssigned">Assigned to me</h4><div id="deck-review-assigned" class="deck-review-list"></div></section>
+      <nav class="deck-review-links" aria-label="Review tracking">
+        <button class="mgmt-btn" type="button" data-review-view="mine">My requests ›</button>
+        <button class="mgmt-btn" type="button" data-review-view="assigned">Assigned to me ›</button>
+        <button class="mgmt-btn" type="button" data-review-view="invites" data-admin-only hidden>Invite tracking ›</button>
+        <button class="mgmt-btn" type="button" data-review-view="queue" data-admin-only hidden>Assignment queue ›</button>
+      </nav>
+      </div>
+      <section class="deck-review-section" id="deck-review-view-mine" hidden>
+        <button class="mgmt-btn" type="button" data-review-back>‹ Back</button>
+        <h4 data-i18n="drNotifications">Notifications</h4><div id="deck-review-notifications" class="deck-review-list"></div>
+        <h4 data-i18n="drMyRequests">My requests</h4><div id="deck-review-mine" class="deck-review-list"></div>
+      </section>
+      <section class="deck-review-section" id="deck-review-view-assigned" hidden>
+        <button class="mgmt-btn" type="button" data-review-back>‹ Back</button>
+        <h4 data-i18n="drAssigned">Assigned to me</h4><div id="deck-review-assigned" class="deck-review-list"></div>
+      </section>
+      <section class="deck-review-section" id="deck-review-view-invites" hidden>
+        <button class="mgmt-btn" type="button" data-review-back>‹ Back</button>
+        <h4>Invite tracking</h4><div id="deck-review-invites" class="deck-review-list"></div>
+      </section>
+      <section class="deck-review-section" id="deck-review-view-queue" hidden>
+        <button class="mgmt-btn" type="button" data-review-back>‹ Back</button>
+        <h4>Assignment queue</h4><div id="deck-review-queue" class="deck-review-list"></div>
+      </section>
       <section class="deck-review-section" id="deck-review-detail" hidden></section>
       <div class="modal-actions"><button id="deck-review-close" class="modal-btn" type="button" data-i18n="drClose">Close</button></div>
     </div>

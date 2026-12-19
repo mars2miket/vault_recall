@@ -174,9 +174,8 @@
     return res.data;
   }
 
-  // Reviewer choices must come from qualification records, not from a free-form
-  // email field. The database should expose only reviewers the signed-in user
-  // is allowed to assign for the selected subject scope.
+  // Reviewer choices are admin-only (enforced in SQL): submitters never
+  // see the reviewer directory. Only the assignment queue calls this.
   async function listAssignableReviewers(subjectScope) {
     var user = await requireConsentedUser();
     var reviewers = await callRpc('list_assignable_deck_reviewers', {
@@ -216,8 +215,9 @@
     var user = await requireConsentedUser();
 
     var deckId = requireText(input.deckId, 'Deck ID');
-    var reviewerId = requireText(input.reviewerId, 'Reviewer');
-    if (reviewerId === user.id) {
+    // No reviewerId = pending_assignment; an admin assigns later.
+    var reviewerId = cleanText(input.reviewerId) || null;
+    if (reviewerId && reviewerId === user.id) {
       throw new Error('You cannot review your own deck.');
     }
     var hashed = await hashDeck(input.deckName, input.cards);
@@ -293,6 +293,43 @@
       throw new Error((data && (data.error || data.reason)) || 'Invite request failed.');
     }
     return data;
+  }
+
+  async function notifyReviewAdmin(requestId) {
+    await requireConsentedUser();
+    var c = requireClient();
+    var sessionRes = await c.auth.getSession();
+    var token = sessionRes && sessionRes.data && sessionRes.data.session &&
+      sessionRes.data.session.access_token;
+    if (!token) throw new Error('Sign in required.');
+    var base = c.supabaseUrl || window.SUPABASE_URL;
+    if (!base) throw new Error('Notification is unavailable: Supabase URL missing.');
+    var res = await fetch(base.replace(/\/$/, '') + '/functions/v1/notify-review-admin', {
+      method: 'POST',
+      headers: { 'content-type': 'application/json', authorization: 'Bearer ' + token },
+      body: JSON.stringify({ request_id: requireText(requestId, 'Review request ID') }),
+    });
+    var data = await res.json().catch(function () { return null; });
+    if (!res.ok) throw new Error((data && (data.error || data.reason)) || 'Admin notification failed.');
+    return data;
+  }
+
+  async function listUnassignedReviewRequests() {
+    await requireConsentedUser();
+    return callRpc('list_unassigned_deck_reviews', {});
+  }
+
+  async function assignReviewer(requestId, reviewerId) {
+    await requireConsentedUser();
+    return callRpc('assign_deck_review', {
+      p_request_id: requireText(requestId, 'Review request ID'),
+      p_reviewer_id: requireText(reviewerId, 'Reviewer'),
+    });
+  }
+
+  async function listReviewerInvites() {
+    await requireConsentedUser();
+    return callRpc('list_reviewer_invites', {});
   }
 
   async function listMyReviewRequests() {
@@ -385,6 +422,10 @@
     listAssignableReviewers: listAssignableReviewers,
     isReviewerInviteAdmin: isReviewerInviteAdmin,
     inviteReviewer: inviteReviewer,
+    notifyReviewAdmin: notifyReviewAdmin,
+    listUnassignedReviewRequests: listUnassignedReviewRequests,
+    assignReviewer: assignReviewer,
+    listReviewerInvites: listReviewerInvites,
     submitDeckForReview: submitDeckForReview,
     listMyReviewRequests: listMyReviewRequests,
     listAssignedReviewRequests: listAssignedReviewRequests,

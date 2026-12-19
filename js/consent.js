@@ -25,6 +25,8 @@
   function setConsentPendingUI(pending) {
     document.getElementById('sync-pill')?.classList.toggle('show', pending);
     document.getElementById('privacy-consent-cta')?.classList.toggle('show', pending);
+    var acceptBtn = document.getElementById('deck-review-accept-privacy');
+    if (acceptBtn) acceptBtn.hidden = !pending;
   }
 
   async function agreeAndSync() {

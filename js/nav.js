@@ -352,9 +352,15 @@
       openModal(accountModal);
     });
     if (profileSave) profileSave.addEventListener('click', async function () {
+      var namePattern = /^[\p{L}][\p{L} .'-]{0,49}$/u;
       if (!profileFirst.value.trim() || !profileLast.value.trim()) {
         if (profileStatus) profileStatus.textContent = 'First and last name are required.';
         (profileFirst.value.trim() ? profileLast : profileFirst).focus();
+        return;
+      }
+      if (!namePattern.test(profileFirst.value.trim()) || !namePattern.test(profileLast.value.trim())) {
+        if (profileStatus) profileStatus.textContent = 'Names may use letters, spaces, hyphens, apostrophes, and periods only (50 characters max).';
+        (!namePattern.test(profileFirst.value.trim()) ? profileFirst : profileLast).focus();
         return;
       }
       profileSave.disabled = true;
@@ -364,6 +370,7 @@
       if (profileStatus) profileStatus.textContent = ok ? 'Profile saved.' : 'Could not save profile.';
       profileSave.disabled = false;
       refreshAccountState();
+      if (ok) closeModal(accountModal);
     });
 
     accBtn.addEventListener('click', function () {

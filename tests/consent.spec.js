@@ -173,6 +173,7 @@ test.describe('Vault Recall — Privacy Consent Gate', () => {
 
     await page.waitForTimeout(1500);
     await expect(page.locator('#privacy-consent-modal')).not.toHaveClass(/visible/);
+    await expect(page.locator('#deck-review-accept-privacy')).toBeHidden();
     await expect.poll(() => calls.cloudReads.length).toBeGreaterThan(0);
   });
 
@@ -183,6 +184,7 @@ test.describe('Vault Recall — Privacy Consent Gate', () => {
     await boot(page);
 
     await expect(page.locator('#privacy-consent-modal')).toHaveClass(/visible/);
+    await expect(page.locator('#deck-review-accept-privacy')).not.toHaveAttribute('hidden', '');
   });
 
   test('Not Now snoozes for the session but keeps sync blocked', async ({ page }) => {

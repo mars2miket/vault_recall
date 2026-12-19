@@ -83,6 +83,16 @@ async function mockSupabase(page, calls, isAdmin) {
     let result = null;
     if (name === 'is_reviewer_invite_admin') result = isAdmin;
     if (name === 'list_assignable_deck_reviewers') result = [];
+    if (name === 'list_unassigned_deck_reviews') result = [];
+    if (name === 'list_reviewer_invites') {
+      result = [{
+        id: 'invite-1', email: 'expert@example.com', deck_name: 'Test Deck',
+        subject_scope: 'testing',
+        qualification_basis: 'Subject expert for workflow validation.',
+        reviewer_id: INVITED_ID, status: 'sent',
+        sent_at: new Date().toISOString(),
+      }];
+    }
     if (name === 'submit_deck_review') {
       result = {
         id: '00000000-0000-4000-8000-000000000301',
@@ -133,12 +143,34 @@ test('admin can invite a reviewer and assign the current deck', async ({ page })
   expect(submit.body.p_deck_id).toBe(DECK_ID);
 });
 
+test('admin sees invite tracking and can resend', async ({ page }) => {
+  const calls = [];
+  await seed(page);
+  await mockSupabase(page, calls, true);
+  await openReview(page);
+
+  await page.getByRole('button', { name: 'Invite tracking ›' }).click();
+  await expect(page.locator('#deck-review-invites')).toContainText('expert@example.com');
+  await expect(page.locator('#deck-review-invites')).toContainText('sent');
+  await page.locator('#deck-review-invites').getByRole('button', { name: 'Resend' }).click();
+  await expect(page.locator('#deck-review-status')).toContainText('Invite resent');
+  const invites = calls.filter((c) => c.name === 'invite-reviewer');
+  expect(invites).toHaveLength(1);
+  expect(invites[0].body.email).toBe('expert@example.com');
+  expect(invites[0].body.deck_name).toBeNull();
+  // Resend does not assign a deck.
+  expect(calls.some((c) => c.name === 'submit_deck_review')).toBe(false);
+  await page.locator('#deck-review-view-invites [data-review-back]').click();
+  await expect(page.locator('#deck-review-invite-section')).toBeVisible();
+});
+
 test('non-admin does not see the invite form', async ({ page }) => {
   const calls = [];
   await seed(page);
   await mockSupabase(page, calls, false);
   await openReview(page);
   await expect(page.locator('#deck-review-invite-section')).toBeHidden();
+  await expect(page.getByRole('button', { name: 'Invite tracking ›' })).toBeHidden();
 });
 
 test('forgot password button is on the sign-in form', async ({ page }) => {

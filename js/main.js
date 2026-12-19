@@ -283,15 +283,19 @@ document.addEventListener('click', function (e) {
   if (!openBtn || !modal) return;
   var statusEl = document.getElementById('deck-review-status');
   var currentEl = document.getElementById('deck-review-current');
-  var reviewerEl = document.getElementById('deck-review-reviewer');
   var submitBtn = document.getElementById('deck-review-submit');
   var mineEl = document.getElementById('deck-review-mine');
   var assignedEl = document.getElementById('deck-review-assigned');
   var notesEl = document.getElementById('deck-review-notifications');
   var detailEl = document.getElementById('deck-review-detail');
+  var invitesEl = document.getElementById('deck-review-invites');
+  var queueEl = document.getElementById('deck-review-queue');
+  var isAdmin = false;
+  var currentView = 'main';
+  var detailReturnView = 'main';
   var selected = null;
   var selectedAssigned = false;
-  var lastMine = null, lastAssigned = null, lastNotes = null, lastReviewers = null;
+  var lastMine = null, lastAssigned = null, lastNotes = null, lastReviewers = null, lastInvites = null, lastQueue = null;
   var lastStatus = null; // {key, isError, vars} so language switch can rerender
 
   function t(key, fb, vars) {
@@ -301,9 +305,9 @@ document.addEventListener('click', function (e) {
     return out;
   }
   function statusLabel(status) {
-    var map = { pending_review: 'drStatusPending', approved: 'drStatusApproved',
+    var map = { pending_assignment: 'drStatusPendingAssignment', pending_review: 'drStatusPending', approved: 'drStatusApproved',
       rejected: 'drStatusRejected', revoked: 'drStatusRevoked', superseded: 'drStatusSuperseded' };
-    return map[status] ? t(map[status], status.replace('_', ' ')) : String(status || '').replace('_', ' ');
+    return map[status] ? t(map[status], status.replace(/_/g, ' ')) : String(status || '').replace(/_/g, ' ');
   }
 
   function syncReviewButtonVisibility() {
@@ -343,6 +347,15 @@ document.addEventListener('click', function (e) {
   }
   function fmtDate(v) { return v ? new Date(v).toLocaleString() : ''; }
   function empty(el, msg) { el.replaceChildren(text('p', msg, 'deck-review-muted')); }
+  function showView(view) {
+    currentView = view;
+    document.getElementById('deck-review-main-view').hidden = view !== 'main';
+    ['mine', 'assigned', 'invites', 'queue'].forEach(function (name) {
+      var el = document.getElementById('deck-review-view-' + name);
+      if (el) el.hidden = view !== name;
+    });
+    if (view !== 'detail') detailEl.hidden = true;
+  }
 
   function renderRequests(el, rows, assigned, emptyMsg) {
     el.replaceChildren();
@@ -377,8 +390,12 @@ document.addEventListener('click', function (e) {
   }
   function showDetail(r, assigned) {
     selected = r; selectedAssigned = assigned;
+    detailReturnView = currentView === 'detail' ? detailReturnView : currentView;
+    showView('detail');
     detailEl.hidden = false;
-    detailEl.replaceChildren();
+    var backBtn = text('button', '‹ Back', 'mgmt-btn'); backBtn.type = 'button';
+    backBtn.addEventListener('click', function () { showView(detailReturnView); });
+    detailEl.replaceChildren(backBtn);
     detailEl.appendChild(text('h4', r.deck_name));
     detailEl.appendChild(text('p', t('drStatusLine', 'Status: {status} · Submitted {date}', { status: statusLabel(r.status), date: fmtDate(r.submitted_at) }), 'deck-review-muted'));
     detailEl.appendChild(text('p', t('drContentHash', 'Content hash: {hash}', { hash: r.content_hash }), 'deck-review-hash'));
@@ -458,7 +475,7 @@ document.addEventListener('click', function (e) {
             reason: finalReason, attestationAccepted: attest.checked
           });
           setStatusKey(decision === 'approved' ? 'drApprovedMsg' : 'drRejectedMsg', 'Review ' + decision + '.');
-          detailEl.hidden = true;
+          showView('assigned');
           await load();
         } catch (e) { setStatus(e.message, true); btn.disabled = false; }
       });
@@ -466,6 +483,61 @@ document.addEventListener('click', function (e) {
     });
     detailEl.append(reasonCode, reason, attestLabel, actions);
     detailEl.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+  }
+  function renderInvites(rows) {
+    if (!invitesEl) return;
+    invitesEl.replaceChildren();
+    if (!rows || !rows.length) { empty(invitesEl, 'No invites sent yet.'); return; }
+    rows.forEach(function (inv) {
+      var row = text('div', '', 'deck-review-row');
+      row.appendChild(text('strong', inv.email));
+      row.appendChild(text('span', (inv.deck_name || 'No deck') + ' · ' + fmtDate(inv.sent_at) + ' · ' + inv.status));
+      var btn = text('button', 'Resend', 'mgmt-btn'); btn.type = 'button';
+      btn.addEventListener('click', async function () {
+        btn.disabled = true;
+        try {
+          await window.deckReview.inviteReviewer({
+            email: inv.email, subjectScope: inv.subject_scope,
+            qualificationBasis: inv.qualification_basis, deckName: null
+          });
+          setStatus('Invite resent to ' + inv.email + '.');
+          await load();
+        } catch (e) { setStatus(e.message, true); btn.disabled = false; }
+      });
+      row.appendChild(btn);
+      invitesEl.appendChild(row);
+    });
+  }
+  function renderQueue(rows, reviewers) {
+    if (!queueEl) return;
+    queueEl.replaceChildren();
+    if (!rows || !rows.length) { empty(queueEl, 'No decks waiting for assignment.'); return; }
+    rows.forEach(function (r) {
+      var row = text('div', '', 'deck-review-row');
+      row.appendChild(text('strong', r.deck_name));
+      row.appendChild(text('span', 'Waiting for assignment · ' + fmtDate(r.submitted_at)));
+      var select = document.createElement('select');
+      select.className = 'ctrl-select deck-review-full';
+      (reviewers || []).filter(function (rev) { return rev.user_id !== r.requester_id; })
+        .forEach(function (rev) {
+          var op = text('option', rev.display_name || 'Reviewer');
+          op.value = rev.user_id; select.appendChild(op);
+        });
+      if (!select.options.length) {
+        var op = text('option', 'No active reviewers'); op.value = ''; select.appendChild(op);
+      }
+      var btn = text('button', 'Assign reviewer', 'modal-btn confirm'); btn.type = 'button';
+      btn.addEventListener('click', async function () {
+        btn.disabled = true;
+        try {
+          await window.deckReview.assignReviewer(r.id, select.value);
+          setStatus('Reviewer assigned for ' + r.deck_name + '.');
+          await load();
+        } catch (e) { setStatus(e.message, true); btn.disabled = false; }
+      });
+      row.append(select, btn);
+      queueEl.appendChild(row);
+    });
   }
   async function load() {
     if (!window.deckReview) throw new Error(t('drUnavailable', 'Deck review module did not load.'));
@@ -479,38 +551,30 @@ document.addEventListener('click', function (e) {
     }
     if (disclosureEl) disclosureEl.textContent = t('drAiPanelDisclosure',
       (window.deckReview && window.deckReview.AI_PANEL_DISCLOSURE) || '');
+    isAdmin = false;
     if (window.deckReview.isReviewerInviteAdmin) {
-      window.deckReview.isReviewerInviteAdmin().then(function (isAdmin) {
-        var sec = document.getElementById('deck-review-invite-section');
-        if (sec) sec.hidden = !isAdmin;
-      }).catch(function () {});
+      try { isAdmin = await window.deckReview.isReviewerInviteAdmin(); } catch (e) { isAdmin = false; }
     }
+    var inviteSec = document.getElementById('deck-review-invite-section');
+    if (inviteSec) inviteSec.hidden = !isAdmin;
+    modal.querySelectorAll('[data-admin-only]').forEach(function (el) { el.hidden = !isAdmin; });
     var results = await Promise.all([
-      window.deckReview.listAssignableReviewers('testing'),
+      isAdmin ? window.deckReview.listAssignableReviewers(null) : Promise.resolve([]),
       window.deckReview.listMyReviewRequests(),
       window.deckReview.listAssignedReviewRequests(),
-      window.deckReview.listNotifications()
+      window.deckReview.listNotifications(),
+      isAdmin ? window.deckReview.listReviewerInvites() : Promise.resolve([]),
+      isAdmin ? window.deckReview.listUnassignedReviewRequests() : Promise.resolve([])
     ]);
-    reviewerEl.replaceChildren();
-    var reviewerNames = results[0].map(function (r) {
-      return String(r.display_name || t('drReviewerFallback', 'Reviewer')).split(' — ')[0].replace(/\s*\([^)]*\)\s*$/, '').trim();
-    });
-    results[0].forEach(function (r, i) {
-      var label = reviewerNames[i];
-      if (reviewerNames.indexOf(label) !== reviewerNames.lastIndexOf(label)) {
-        label += ' (' + (r.subject_scopes || []).join(', ') + ')';
-      }
-      var op = text('option', label);
-      op.value = r.user_id;
-      reviewerEl.appendChild(op);
-    });
-    if (!results[0].length) reviewerEl.appendChild(text('option', t('drNoReviewers', 'No active reviewers')));
-    lastReviewers = results[0]; lastMine = results[1]; lastAssigned = results[2]; lastNotes = results[3];
+    lastReviewers = results[0]; lastMine = results[1]; lastAssigned = results[2]; lastNotes = results[3]; lastInvites = results[4]; lastQueue = results[5];
     renderRequests(mineEl, results[1], false, t('drNoMine', 'No requests submitted yet.'));
     renderRequests(assignedEl, results[2], true, t('drNoAssigned', 'No reviews assigned to you.'));
     renderNotifications(results[3]);
+    renderInvites(results[4]);
+    renderQueue(results[5], results[0]);
   }
   function open() {
+    showView('main');
     modal.classList.add('visible');
     modal.setAttribute('aria-hidden', 'false');
     setStatusKey('drLoading', 'Loading deck review…');
@@ -535,7 +599,15 @@ document.addEventListener('click', function (e) {
     if (lastMine) renderRequests(mineEl, lastMine, false, t('drNoMine', 'No requests submitted yet.'));
     if (lastAssigned) renderRequests(assignedEl, lastAssigned, true, t('drNoAssigned', 'No reviews assigned to you.'));
     if (lastNotes) renderNotifications(lastNotes);
+    if (lastInvites) renderInvites(lastInvites);
+    if (lastQueue) renderQueue(lastQueue, lastReviewers);
     if (selected && !detailEl.hidden) showDetail(selected, selectedAssigned);
+  });
+  modal.querySelectorAll('[data-review-view]').forEach(function (btn) {
+    btn.addEventListener('click', function () { showView(btn.getAttribute('data-review-view')); });
+  });
+  modal.querySelectorAll('[data-review-back]').forEach(function (btn) {
+    btn.addEventListener('click', function () { showView('main'); });
   });
   openBtn.addEventListener('click', open);
   document.getElementById('deck-review-close').addEventListener('click', close);
@@ -582,11 +654,17 @@ document.addEventListener('click', function (e) {
       var deck = currentDeck();
       var deckId = window.cloudSync.getDeckId && window.cloudSync.getDeckId(deck.internalName);
       if (!deckId) throw new Error(t('drNotSynced', 'This deck has not synced yet. Wait for sync to finish, then try again.'));
-      await window.deckReview.submitDeckForReview({
-        deckId: deckId, reviewerId: reviewerEl.value,
+      var submitted = await window.deckReview.submitDeckForReview({
+        deckId: deckId, reviewerId: null,
         deckName: deck.name, cards: deck.cards
       });
-      setStatusKey('drSubmittedMsg', 'Deck submitted for review.');
+      var requestId = submitted && (submitted.id || (submitted.request && submitted.request.id));
+      var notifyNote = '';
+      if (requestId && window.deckReview.notifyReviewAdmin) {
+        try { await window.deckReview.notifyReviewAdmin(requestId); }
+        catch (notifyErr) { notifyNote = ' Admin notification failed: ' + notifyErr.message; }
+      }
+      setStatus('Deck submitted. An admin will assign a reviewer.' + notifyNote, !!notifyNote);
       await load();
     } catch (e) { setStatus(e.message, true); }
     submitBtn.disabled = false;

@@ -45,7 +45,7 @@ async function seed(page) {
   }, USER);
 }
 
-async function mockSupabase(page, calls, reviewers = [REVIEWER]) {
+async function mockSupabase(page, calls, reviewers = [REVIEWER], isAdmin = true) {
   let request = null;
 
   await page.route('**/auth/v1/**', (route) => route.fulfill({
@@ -76,13 +76,33 @@ async function mockSupabase(page, calls, reviewers = [REVIEWER]) {
     }));
   }
 
+  await page.route('**/functions/v1/review-deck', (route) => route.fulfill({
+    status: 200, contentType: 'application/json',
+    body: JSON.stringify({ status: 'received', review_id: 'ai-1' }),
+  }));
+  await page.route('**/functions/v1/notify-review-admin', async (route) => {
+    calls.push({ name: 'notify-review-admin', body: route.request().postDataJSON() });
+    await route.fulfill({
+      status: 200, contentType: 'application/json',
+      body: JSON.stringify({ status: 'notified' }),
+    });
+  });
   await page.route('**/rest/v1/rpc/*', async (route) => {
     const name = new URL(route.request().url()).pathname.split('/').pop();
     const body = route.request().postDataJSON() || {};
     calls.push({ name, body });
     let result = null;
 
+    if (name === 'is_reviewer_invite_admin') result = isAdmin;
     if (name === 'list_assignable_deck_reviewers') result = reviewers;
+    if (name === 'list_reviewer_invites') result = [];
+    if (name === 'list_unassigned_deck_reviews') {
+      result = request && request.status === 'pending_assignment' ? [request] : [];
+    }
+    if (name === 'assign_deck_review') {
+      request = { ...request, reviewer_id: body.p_reviewer_id, status: 'pending_review' };
+      result = request;
+    }
     if (name === 'submit_deck_review') {
       request = {
         id: REQUEST_ID,
@@ -93,7 +113,7 @@ async function mockSupabase(page, calls, reviewers = [REVIEWER]) {
         cards: body.p_cards,
         content_hash: body.p_content_hash,
         review_standard_version: body.p_review_standard_version,
-        status: 'pending_review',
+        status: body.p_reviewer_id ? 'pending_review' : 'pending_assignment',
         submitted_at: new Date().toISOString(),
         decision_reason: null,
       };
@@ -153,13 +173,24 @@ async function openAndSubmit(page) {
   await page.locator('#deck-review-open-btn').click();
   await expect(page.locator('#deck-review-modal')).toHaveClass(/visible/);
   await expect(page.locator('#deck-review-current')).toContainText('Test Deck');
-  await expect(page.locator('#deck-review-reviewer')).toContainText('Test Reviewer');
+  // Submitter never picks (or sees) a reviewer.
+  await expect(page.locator('#deck-review-reviewer')).toHaveCount(0);
 
   await page.locator('#deck-review-submit').click();
-  await expect(page.locator('#deck-review-status')).toContainText('Deck submitted for review.');
-  await expect(page.locator('#deck-review-mine')).toContainText('pending review');
+  await expect(page.locator('#deck-review-status'))
+    .toContainText('Deck submitted. An admin will assign a reviewer.');
+  await page.getByRole('button', { name: 'My requests ›' }).click();
+  await expect(page.locator('#deck-review-mine')).toContainText('pending assignment');
+  await page.locator('#deck-review-view-mine [data-review-back]').click();
+  // Admin assigns from the queue.
+  await page.getByRole('button', { name: 'Assignment queue ›' }).click();
+  await expect(page.locator('#deck-review-queue')).toContainText('Test Deck');
+  await expect(page.locator('#deck-review-queue select')).toContainText('Test Reviewer');
+  await page.locator('#deck-review-queue').getByRole('button', { name: 'Assign reviewer' }).click();
+  await expect(page.locator('#deck-review-status')).toContainText('Reviewer assigned');
+  await page.locator('#deck-review-view-queue [data-review-back]').click();
+  await page.getByRole('button', { name: 'Assigned to me ›' }).click();
   await expect(page.locator('#deck-review-assigned')).toContainText('Test Deck');
-  await expect(page.locator('#deck-review-notifications')).toContainText('assigned to you');
 }
 
 test('submit, assign, attest, and approve a deck with mocked Supabase', async ({ page }) => {
@@ -170,6 +201,9 @@ test('submit, assign, attest, and approve a deck with mocked Supabase', async ({
 
   const submit = calls.find((c) => c.name === 'submit_deck_review');
   expect(submit.body.p_deck_id).toBe(DECK_ID);
+  expect(submit.body.p_reviewer_id).toBeNull();
+  expect(calls.some((c) => c.name === 'notify-review-admin')).toBe(true);
+  expect(calls.some((c) => c.name === 'assign_deck_review')).toBe(true);
   expect(submit.body.p_cards).toEqual([
     { front: 'Term one', back: 'Definition one' },
     { front: 'Term two', back: 'Definition two' },
@@ -186,6 +220,8 @@ test('submit, assign, attest, and approve a deck with mocked Supabase', async ({
   await page.getByRole('button', { name: 'Approve snapshot' }).click();
 
   await expect(page.locator('#deck-review-status')).toContainText('Review approved.');
+  await page.locator('#deck-review-view-assigned [data-review-back]').click();
+  await page.getByRole('button', { name: 'My requests ›' }).click();
   await expect(page.locator('#deck-review-mine')).toContainText('approved');
   await expect(page.locator('#deck-review-notifications')).toContainText('was approved');
 
@@ -214,6 +250,8 @@ test('rejection requires a reason code and attestation', async ({ page }) => {
   await page.getByRole('button', { name: 'Reject', exact: true }).click();
 
   await expect(page.locator('#deck-review-status')).toContainText('Review rejected.');
+  await page.locator('#deck-review-view-assigned [data-review-back]').click();
+  await page.getByRole('button', { name: 'My requests ›' }).click();
   await expect(page.locator('#deck-review-mine')).toContainText('rejected');
   await expect(page.locator('#deck-review-notifications')).toContainText('was rejected');
 
@@ -225,13 +263,10 @@ test('rejection requires a reason code and attestation', async ({ page }) => {
   expect(decision.body.p_attestation_text).toContain('exact submitted version');
 });
 
-test('current user is not offered as their own reviewer', async ({ page }) => {
+test('non-admin sees no assignment queue or invite tracking', async ({ page }) => {
   const calls = [];
   await seed(page);
-  await mockSupabase(page, calls, [
-    { ...REVIEWER, user_id: USER.id, display_name: 'Self Reviewer' },
-    REVIEWER,
-  ]);
+  await mockSupabase(page, calls, [REVIEWER], false);
   await page.goto('/');
   const dismissOnboarding = page.locator('#onboarding-dismiss');
   if (await dismissOnboarding.isVisible().catch(() => false)) {
@@ -241,7 +276,8 @@ test('current user is not offered as their own reviewer', async ({ page }) => {
   await page.locator('#mgmt-menu-btn').click();
   await page.locator('#deck-review-open-btn').click();
 
-  await expect(page.locator('#deck-review-reviewer')).toContainText('Test Reviewer');
-  await expect(page.locator('#deck-review-reviewer')).not.toContainText('Self Reviewer');
-  await expect(page.locator('#deck-review-reviewer option')).toHaveCount(1);
+  await expect(page.getByRole('button', { name: 'My requests ›' })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Assignment queue ›' })).toBeHidden();
+  await expect(page.getByRole('button', { name: 'Invite tracking ›' })).toBeHidden();
+  expect(calls.some((c) => c.name === 'list_assignable_deck_reviewers')).toBe(false);
 });
