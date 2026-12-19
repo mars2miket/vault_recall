@@ -607,6 +607,19 @@
         <select id="deck-review-reviewer" class="ctrl-select deck-review-full"></select>
         <button id="deck-review-submit" class="modal-btn confirm" type="button" data-i18n="drSubmit">Submit for review</button>
       </section>
+      <section class="deck-review-section" id="deck-review-invite-section" hidden>
+        <h4>Invite a reviewer</h4>
+        <p class="deck-review-muted">They get an email link to set their own password. The current deck is assigned to them.</p>
+        <label class="ctrl-label" for="deck-review-invite-email">Reviewer email</label>
+        <input id="deck-review-invite-email" class="ctrl-input deck-review-full" type="email" autocomplete="off" placeholder="expert@example.com" />
+        <label class="ctrl-label" for="deck-review-invite-name">Display name</label>
+        <input id="deck-review-invite-name" class="ctrl-input deck-review-full" type="text" autocomplete="off" placeholder="Jane Smith" />
+        <label class="ctrl-label" for="deck-review-invite-scope">Subject scope</label>
+        <input id="deck-review-invite-scope" class="ctrl-input deck-review-full" type="text" autocomplete="off" placeholder="testing" />
+        <label class="ctrl-label" for="deck-review-invite-basis">Qualification basis</label>
+        <input id="deck-review-invite-basis" class="ctrl-input deck-review-full" type="text" autocomplete="off" placeholder="Why they are qualified to review this deck" />
+        <button id="deck-review-invite-submit" class="modal-btn confirm" type="button">Invite and assign current deck</button>
+      </section>
       <section class="deck-review-section"><h4 data-i18n="drNotifications">Notifications</h4><div id="deck-review-notifications" class="deck-review-list"></div></section>
       <section class="deck-review-section"><h4 data-i18n="drMyRequests">My requests</h4><div id="deck-review-mine" class="deck-review-list"></div></section>
       <section class="deck-review-section"><h4 data-i18n="drAssigned">Assigned to me</h4><div id="deck-review-assigned" class="deck-review-list"></div></section>
@@ -651,6 +664,7 @@
   <script src="js/governance-stats.js"></script>
   <script src="js/ai-governance.js"></script>
   <script src="js/deck-review.js"></script>
+  <script src="js/auth-recovery.js"></script>
   <script src="js/card-study.js"></script>
   
   <!-- Bootstrap -->

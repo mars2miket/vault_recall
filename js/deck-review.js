@@ -59,6 +59,10 @@
     return String(value == null ? '' : value).trim();
   }
 
+  function isValidEmail(value) {
+    return /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(cleanText(value).toLowerCase());
+  }
+
   function requireText(value, label) {
     var text = cleanText(value);
     if (!text) throw new Error(label + ' is required.');
@@ -247,6 +251,51 @@
     return { request: result, aiPanel: aiPanel };
   }
 
+
+  async function isReviewerInviteAdmin() {
+    await requireConsentedUser();
+    var result = await callRpc('is_reviewer_invite_admin', {});
+    return result === true;
+  }
+
+  // Admin-only (enforced again in the Edge Function): creates or finds the
+  // reviewer account, records their qualification, and emails them a
+  // set-password link through Resend. Returns { reviewer_id, status }.
+  // The caller then submits the deck through submitDeckForReview so all
+  // existing consent, ownership, and self-review checks still run.
+  async function inviteReviewer(input) {
+    input = input || {};
+    await requireConsentedUser();
+    var email = requireText(input.email, 'Reviewer email').toLowerCase();
+    if (!isValidEmail(email)) {
+      throw new Error('Enter a valid reviewer email.');
+    }
+    var c = requireClient();
+    var sessionRes = await c.auth.getSession();
+    var token = sessionRes && sessionRes.data && sessionRes.data.session &&
+      sessionRes.data.session.access_token;
+    if (!token) throw new Error('Sign in required to invite a reviewer.');
+    var base = c.supabaseUrl || window.SUPABASE_URL;
+    if (!base) throw new Error('Invite is unavailable: Supabase URL missing.');
+    var res = await fetch(base.replace(/\/$/, '') + '/functions/v1/invite-reviewer', {
+      method: 'POST',
+      headers: { 'content-type': 'application/json', authorization: 'Bearer ' + token },
+      body: JSON.stringify({
+        email: email,
+        display_name: requireText(input.displayName, 'Display name'),
+        subject_scope: cleanText(input.subjectScope) || 'testing',
+        qualification_basis: requireText(input.qualificationBasis, 'Qualification basis'),
+        deck_name: cleanText(input.deckName) || null,
+        redirect_to: window.location.origin + window.location.pathname,
+      }),
+    });
+    var data = await res.json().catch(function () { return null; });
+    if (!res.ok) {
+      throw new Error((data && (data.error || data.reason)) || 'Invite request failed.');
+    }
+    return data;
+  }
+
   async function listMyReviewRequests() {
     await requireConsentedUser();
     return callRpc('list_my_deck_review_requests', {});
@@ -330,9 +379,13 @@
     AI_PANEL_DISCLOSURE: AI_PANEL_DISCLOSURE,
     REJECTION_REASONS: REJECTION_REASONS.slice(),
     normalizeCards: normalizeCards,
+    isValidEmail: isValidEmail,
+    cleanText: cleanText,
     canonicalDeckPayload: canonicalDeckPayload,
     hashDeck: hashDeck,
     listAssignableReviewers: listAssignableReviewers,
+    isReviewerInviteAdmin: isReviewerInviteAdmin,
+    inviteReviewer: inviteReviewer,
     submitDeckForReview: submitDeckForReview,
     listMyReviewRequests: listMyReviewRequests,
     listAssignedReviewRequests: listAssignedReviewRequests,

@@ -479,6 +479,12 @@ document.addEventListener('click', function (e) {
     }
     if (disclosureEl) disclosureEl.textContent = t('drAiPanelDisclosure',
       (window.deckReview && window.deckReview.AI_PANEL_DISCLOSURE) || '');
+    if (window.deckReview.isReviewerInviteAdmin) {
+      window.deckReview.isReviewerInviteAdmin().then(function (isAdmin) {
+        var sec = document.getElementById('deck-review-invite-section');
+        if (sec) sec.hidden = !isAdmin;
+      }).catch(function () {});
+    }
     var results = await Promise.all([
       window.deckReview.listAssignableReviewers('testing'),
       window.deckReview.listMyReviewRequests(),
@@ -536,6 +542,37 @@ document.addEventListener('click', function (e) {
   modal.addEventListener('click', function (e) { if (e.target === modal) close(); });
   document.addEventListener('keydown', function (e) {
     if (e.key === 'Escape' && modal.classList.contains('visible')) close();
+  });
+
+  var inviteBtn = document.getElementById('deck-review-invite-submit');
+  if (inviteBtn) inviteBtn.addEventListener('click', async function () {
+    inviteBtn.disabled = true;
+    try {
+      if (!window.cloudSync || !window.cloudSync.isAuthenticated()) throw new Error(t('drSignInFirst', 'Sign in before submitting a deck for review.'));
+      if (typeof window.serializeGrid === 'function') window.serializeGrid();
+      await window.cloudSync.flushPending();
+      var deck = currentDeck();
+      var deckId = window.cloudSync.getDeckId && window.cloudSync.getDeckId(deck.internalName);
+      if (!deckId) throw new Error(t('drNotSynced', 'This deck has not synced yet. Wait for sync to finish, then try again.'));
+      var invited = await window.deckReview.inviteReviewer({
+        email: document.getElementById('deck-review-invite-email').value,
+        displayName: document.getElementById('deck-review-invite-name').value,
+        subjectScope: document.getElementById('deck-review-invite-scope').value,
+        qualificationBasis: document.getElementById('deck-review-invite-basis').value,
+        deckName: deck.name
+      });
+      try {
+        await window.deckReview.submitDeckForReview({
+          deckId: deckId, reviewerId: invited.reviewer_id,
+          deckName: deck.name, cards: deck.cards
+        });
+        setStatus('Invite sent and deck assigned for review.');
+      } catch (assignErr) {
+        setStatus('Invite sent, but assigning the deck failed: ' + assignErr.message, true);
+      }
+      await load();
+    } catch (e) { setStatus(e.message, true); }
+    inviteBtn.disabled = false;
   });
   submitBtn.addEventListener('click', async function () {
     submitBtn.disabled = true;

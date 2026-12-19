@@ -1,0 +1,233 @@
+// Vault Recall — invite-reviewer Edge Function.
+//
+// Admin-only: the caller must be signed in AND listed in
+// public.reviewer_invite_admins (checked with the service role).
+// Creates the reviewer account if needed, records their qualification
+// in public.deck_reviewers, and emails a set-password link through
+// Resend. Existing accounts get a password-reset link instead, so the
+// same flow works for re-invites and testing.
+//
+// Secrets (Supabase dashboard -> Edge Functions -> Secrets):
+//   EMAIL_API_KEY   (required)
+//   EMAIL_FROM_ADDRESS (optional; default onboarding@resend.dev, which
+//                      Resend only delivers to the Resend account
+//                      owner's email until a domain is verified)
+// SUPABASE_URL and SUPABASE_SERVICE_ROLE_KEY are provided automatically.
+
+import { createClient } from "npm:@supabase/supabase-js@2";
+
+const corsHeaders = {
+  "Access-Control-Allow-Origin": "*",
+  "Access-Control-Allow-Headers":
+    "authorization, x-client-info, apikey, content-type",
+  "Access-Control-Allow-Methods": "POST, OPTIONS",
+};
+
+function json(body: unknown, status = 200) {
+  return new Response(JSON.stringify(body), {
+    status,
+    headers: { ...corsHeaders, "content-type": "application/json" },
+  });
+}
+
+function clean(value: unknown, max = 300): string {
+  return String(value ?? "").trim().slice(0, max);
+}
+
+function escapeHtml(value: string): string {
+  return value
+    .replace(/&/g, "&amp;")
+    .replace(/</g, "&lt;")
+    .replace(/>/g, "&gt;")
+    .replace(/"/g, "&quot;");
+}
+
+Deno.serve(async (req) => {
+  if (req.method === "OPTIONS") {
+    return new Response("ok", { headers: corsHeaders });
+  }
+  if (req.method !== "POST") return json({ error: "Method not allowed" }, 405);
+
+  const supabaseUrl = Deno.env.get("SUPABASE_URL") ?? "";
+  const serviceKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY") ?? "";
+  const resendKey = Deno.env.get("EMAIL_API_KEY") ?? "";
+  const fromEmail = Deno.env.get("EMAIL_FROM_ADDRESS") ??
+    "Vault Recall <onboarding@resend.dev>";
+  if (!supabaseUrl || !serviceKey) {
+    return json({ error: "Invite is not configured on the server." }, 500);
+  }
+  if (!resendKey) {
+    return json(
+      { error: "EMAIL_API_KEY secret is not set in Supabase." },
+      500,
+    );
+  }
+
+  const admin = createClient(supabaseUrl, serviceKey, {
+    auth: { persistSession: false, autoRefreshToken: false },
+  });
+
+  // 1. Caller must be a signed-in invite admin.
+  const authHeader = req.headers.get("Authorization") ?? "";
+  const token = authHeader.replace(/^Bearer\s+/i, "");
+  if (!token) return json({ error: "Sign in required." }, 401);
+  const { data: callerData, error: callerError } = await admin.auth.getUser(
+    token,
+  );
+  const caller = callerData?.user;
+  if (callerError || !caller) return json({ error: "Sign in required." }, 401);
+
+  const { data: adminRow, error: adminError } = await admin
+    .from("reviewer_invite_admins")
+    .select("user_id")
+    .eq("user_id", caller.id)
+    .maybeSingle();
+  if (adminError) return json({ error: adminError.message }, 500);
+  if (!adminRow) {
+    return json({ error: "Only an invite admin can invite reviewers." }, 403);
+  }
+
+  // 2. Validate input.
+  let body: Record<string, unknown>;
+  try {
+    body = await req.json();
+  } catch {
+    return json({ error: "Invalid request body." }, 400);
+  }
+  const email = clean(body.email, 254).toLowerCase();
+  const displayName = clean(body.display_name, 120);
+  const subjectScope = clean(body.subject_scope, 80) || "testing";
+  const qualificationBasis = clean(body.qualification_basis, 500);
+  const deckName = clean(body.deck_name, 200);
+  const redirectTo = clean(body.redirect_to, 500);
+  if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
+    return json({ error: "Enter a valid reviewer email." }, 400);
+  }
+  if (email === (caller.email ?? "").toLowerCase()) {
+    return json({ error: "You cannot invite yourself as reviewer." }, 400);
+  }
+  if (!displayName) return json({ error: "Display name is required." }, 400);
+  if (!qualificationBasis) {
+    return json({ error: "Qualification basis is required." }, 400);
+  }
+  if (!/^https?:\/\//.test(redirectTo)) {
+    return json({ error: "A valid redirect URL is required." }, 400);
+  }
+
+  // 3. Create the account (invite link) or find it (recovery link).
+  let reviewerId: string | null = null;
+  let actionLink: string | null = null;
+  let status = "invited";
+
+  const invite = await admin.auth.admin.generateLink({
+    type: "invite",
+    email,
+    options: { redirectTo, data: { display_name: displayName } },
+  });
+  if (!invite.error && invite.data?.user && invite.data?.properties?.action_link) {
+    reviewerId = invite.data.user.id;
+    actionLink = invite.data.properties.action_link;
+  } else {
+    // Most likely the account already exists. Find it, then send a
+    // password-reset link so they can set or reset their password.
+    status = "existing";
+    for (let page = 1; page <= 10 && !reviewerId; page++) {
+      const { data: list, error: listError } = await admin.auth.admin
+        .listUsers({ page, perPage: 200 });
+      if (listError) return json({ error: listError.message }, 500);
+      const found = (list?.users ?? []).find(
+        (u) => (u.email ?? "").toLowerCase() === email,
+      );
+      if (found) reviewerId = found.id;
+      if (!list?.users?.length) break;
+    }
+    if (!reviewerId) {
+      return json(
+        { error: invite.error?.message ?? "Could not create the reviewer account." },
+        400,
+      );
+    }
+    const recovery = await admin.auth.admin.generateLink({
+      type: "recovery",
+      email,
+      options: { redirectTo },
+    });
+    if (recovery.error || !recovery.data?.properties?.action_link) {
+      return json(
+        { error: recovery.error?.message ?? "Could not create a sign-in link." },
+        500,
+      );
+    }
+    actionLink = recovery.data.properties.action_link;
+  }
+
+  // 4. Record the reviewer qualification (merge subject scopes).
+  const { data: existingReviewer } = await admin
+    .from("deck_reviewers")
+    .select("subject_scopes")
+    .eq("user_id", reviewerId)
+    .maybeSingle();
+  const scopes = Array.from(
+    new Set([...(existingReviewer?.subject_scopes ?? []), subjectScope]),
+  );
+  const { error: upsertError } = await admin.from("deck_reviewers").upsert({
+    user_id: reviewerId,
+    display_name: displayName,
+    qualification_basis: qualificationBasis,
+    subject_scopes: scopes,
+    is_active: true,
+    updated_at: new Date().toISOString(),
+  });
+  if (upsertError) return json({ error: upsertError.message }, 500);
+
+  // 5. Send the custom invite email through Resend.
+  const deckLine = deckName
+    ? `You have been assigned to review the deck "${deckName}" (about 15 minutes).`
+    : "You have been invited to review a deck (about 15 minutes).";
+  const subject = deckName
+    ? `Vault Recall: review request — ${deckName}`
+    : "Vault Recall: you are invited to review a deck";
+  const html = [
+    `<p>Hi ${escapeHtml(displayName)},</p>`,
+    `<p>${escapeHtml(deckLine)}</p>`,
+    `<p>Vault Recall is a study app with governed AI: three independent AIs review each deck first, and a qualified human makes the final decision. That human is you.</p>`,
+    `<p><a href="${escapeHtml(actionLink)}">Set your password and open Vault Recall</a></p>`,
+    `<p>After signing in, open <strong>Review</strong> to see the deck assigned to you. The link expires, so please use it soon. If it has expired, use "Forgot password?" on the sign-in screen.</p>`,
+    `<p>Thanks for helping verify the content.</p>`,
+  ].join("\n");
+  const text = [
+    `Hi ${displayName},`,
+    "",
+    deckLine,
+    "",
+    "Set your password and open Vault Recall:",
+    actionLink,
+    "",
+    'After signing in, open Review to see the deck assigned to you. If the link has expired, use "Forgot password?" on the sign-in screen.',
+  ].join("\n");
+
+  const resendRes = await fetch("https://api.resend.com/emails", {
+    method: "POST",
+    headers: {
+      Authorization: `Bearer ${resendKey}`,
+      "content-type": "application/json",
+    },
+    body: JSON.stringify({ from: fromEmail, to: [email], subject, html, text }),
+  });
+  if (!resendRes.ok) {
+    const detail = await resendRes.text().catch(() => "");
+    return json(
+      {
+        error:
+          "Reviewer account is ready, but the email failed to send. " +
+          "Check the Resend sender/domain setup." +
+          (detail ? ` (${detail.slice(0, 200)})` : ""),
+        reviewer_id: reviewerId,
+        status,
+      },
+      502,
+    );
+  }
+
+  return json({ reviewer_id: reviewerId, status, email });
+});
