@@ -282,7 +282,6 @@
       headers: { 'content-type': 'application/json', authorization: 'Bearer ' + token },
       body: JSON.stringify({
         email: email,
-        display_name: requireText(input.displayName, 'Display name'),
         subject_scope: cleanText(input.subjectScope) || 'testing',
         qualification_basis: requireText(input.qualificationBasis, 'Qualification basis'),
         deck_name: cleanText(input.deckName) || null,

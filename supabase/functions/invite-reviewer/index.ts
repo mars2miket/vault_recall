@@ -95,7 +95,6 @@ Deno.serve(async (req) => {
     return json({ error: "Invalid request body." }, 400);
   }
   const email = clean(body.email, 254).toLowerCase();
-  const displayName = clean(body.display_name, 120);
   const subjectScope = clean(body.subject_scope, 80) || "testing";
   const qualificationBasis = clean(body.qualification_basis, 500);
   const deckName = clean(body.deck_name, 200);
@@ -106,7 +105,6 @@ Deno.serve(async (req) => {
   if (email === (caller.email ?? "").toLowerCase()) {
     return json({ error: "You cannot invite yourself as reviewer." }, 400);
   }
-  if (!displayName) return json({ error: "Display name is required." }, 400);
   if (!qualificationBasis) {
     return json({ error: "Qualification basis is required." }, 400);
   }
@@ -116,13 +114,14 @@ Deno.serve(async (req) => {
 
   // 3. Create the account (invite link) or find it (recovery link).
   let reviewerId: string | null = null;
+  let accountName = "";
   let actionLink: string | null = null;
   let status = "invited";
 
   const invite = await admin.auth.admin.generateLink({
     type: "invite",
     email,
-    options: { redirectTo, data: { display_name: displayName } },
+    options: { redirectTo },
   });
   if (!invite.error && invite.data?.user && invite.data?.properties?.action_link) {
     reviewerId = invite.data.user.id;
@@ -138,7 +137,11 @@ Deno.serve(async (req) => {
       const found = (list?.users ?? []).find(
         (u) => (u.email ?? "").toLowerCase() === email,
       );
-      if (found) reviewerId = found.id;
+      if (found) {
+        reviewerId = found.id;
+        const meta = found.user_metadata ?? {};
+        accountName = clean(meta.display_name ?? meta.full_name ?? meta.name, 120);
+      }
       if (!list?.users?.length) break;
     }
     if (!reviewerId) {
@@ -164,12 +167,19 @@ Deno.serve(async (req) => {
   // 4. Record the reviewer qualification (merge subject scopes).
   const { data: existingReviewer } = await admin
     .from("deck_reviewers")
-    .select("subject_scopes")
+    .select("subject_scopes, display_name")
     .eq("user_id", reviewerId)
     .maybeSingle();
   const scopes = Array.from(
     new Set([...(existingReviewer?.subject_scopes ?? []), subjectScope]),
   );
+  // The inviter never sets or overwrites a reviewer's name. Keep the
+  // existing reviewer name, else the account's own name, else the
+  // email prefix as a placeholder until the reviewer sets their own.
+  const displayName =
+    clean(existingReviewer?.display_name, 120) ||
+    accountName ||
+    email.split("@")[0];
   const { error: upsertError } = await admin.from("deck_reviewers").upsert({
     user_id: reviewerId,
     display_name: displayName,

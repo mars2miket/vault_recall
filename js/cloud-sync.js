@@ -788,6 +788,8 @@
 
   async function saveProfile(profile) {
     if (!client || !currentUser) return false;
+    if (!String(profile && profile.firstName || '').trim() ||
+        !String(profile && profile.lastName || '').trim()) return false;
     var row = {
       user_id: currentUser.id,
       first_name: String(profile && profile.firstName || '').trim().slice(0, 80),
@@ -797,6 +799,11 @@
     var res = await client.from('profiles').upsert(row, { onConflict: 'user_id' }).select('first_name,last_name,avatar_url').single();
     if (res.error) return false;
     currentProfile = res.data;
+    // Keep the reviewer identity in step with the profile name the
+    // user set themselves. No-op for non-reviewers (RLS own row).
+    try {
+      await client.rpc('sync_my_reviewer_name');
+    } catch (err) { /* profile saved; reviewer sync is best effort */ }
     updateStorageBadges();
     window.dispatchEvent(new Event('cloud-hydrated'));
     return true;

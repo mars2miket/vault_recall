@@ -51,6 +51,10 @@ async function mockSupabase(page, calls, reviewers = [REVIEWER]) {
   await page.route('**/auth/v1/**', (route) => route.fulfill({
     status: 200, contentType: 'application/json', body: JSON.stringify(USER),
   }));
+  await page.route('**/rest/v1/profiles*', (route) => route.fulfill({
+    status: 200, contentType: 'application/json',
+    body: JSON.stringify({ first_name: 'Test', last_name: 'User', avatar_url: null }),
+  }));
   await page.route('**/rest/v1/user_consents*', (route) => route.fulfill({
     status: 200, contentType: 'application/json',
     body: JSON.stringify([{ policy_version: '2026-12.4' }]),

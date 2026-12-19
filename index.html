@@ -199,7 +199,7 @@
 <h2 data-i18n="privacySec1Title">1. Information We Collect and Store</h2>
 <ul>
   <li data-i18n="privacySec1Item1">Guests. If you use Vault Recall without signing in, we do not collect or store your decks, notes, or test results. They stay only on your device.</li>
-  <li data-i18n="privacySec1Item2">Signed-in users. If you sign in with an invited account, we store your account sign-in information (your email address and an account identifier) and the content you create: decks, notes, and test results. This data is stored in our database so it can sync across your devices. Generated AI feedback is cached locally in your browser's storage on your device, while our database logs only basic usage timestamps to enforce daily rate limits.</li>
+  <li data-i18n="privacySec1Item2">Signed-in users. If you sign in with an invited account, we store your account sign-in information (your email address and an account identifier) and the content you create: decks, notes, and test results. This data is stored in our database so it can sync across your devices. When AI feedback is generated for a signed-in quiz, the feedback text and its language are saved in Supabase with that test result so you can review it later and so we can check AI quality. Supabase also logs basic AI usage metadata, such as the time and endpoint, to enforce daily rate limits.</li>
   <li data-i18n="privacySec1Item3">Technical logs. Our website host and hosting providers may keep standard server logs, such as IP address and browser type, as part of normal operation. We do not use them to identify or profile you.</li>
 </ul>
 
@@ -367,10 +367,10 @@
     <!-- Signed-in email line (wired in nav.js step) -->
     <p id="account-email" class="cloud-login-desc"></p>
     <div id="profile-fields" class="profile-fields" hidden>
-      <label class="ctrl-label" for="profile-first-name">First name</label>
-      <input id="profile-first-name" class="ctrl-input" type="text" autocomplete="given-name" maxlength="80" />
-      <label class="ctrl-label" for="profile-last-name">Last name</label>
-      <input id="profile-last-name" class="ctrl-input" type="text" autocomplete="family-name" maxlength="80" />
+      <label class="ctrl-label" for="profile-first-name">First name (required)</label>
+      <input id="profile-first-name" class="ctrl-input" type="text" autocomplete="given-name" maxlength="80" required />
+      <label class="ctrl-label" for="profile-last-name">Last name (required)</label>
+      <input id="profile-last-name" class="ctrl-input" type="text" autocomplete="family-name" maxlength="80" required />
       <button type="button" id="profile-save" class="modal-btn confirm">Save profile</button>
       <p id="profile-status" class="cloud-login-desc" role="status"></p>
     </div>
@@ -612,8 +612,6 @@
         <p class="deck-review-muted">They get an email link to set their own password. The current deck is assigned to them.</p>
         <label class="ctrl-label" for="deck-review-invite-email">Reviewer email</label>
         <input id="deck-review-invite-email" class="ctrl-input deck-review-full" type="email" autocomplete="off" placeholder="expert@example.com" />
-        <label class="ctrl-label" for="deck-review-invite-name">Display name</label>
-        <input id="deck-review-invite-name" class="ctrl-input deck-review-full" type="text" autocomplete="off" placeholder="Jane Smith" />
         <label class="ctrl-label" for="deck-review-invite-scope">Subject scope</label>
         <input id="deck-review-invite-scope" class="ctrl-input deck-review-full" type="text" autocomplete="off" placeholder="testing" />
         <label class="ctrl-label" for="deck-review-invite-basis">Qualification basis</label>

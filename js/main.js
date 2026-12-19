@@ -556,7 +556,6 @@ document.addEventListener('click', function (e) {
       if (!deckId) throw new Error(t('drNotSynced', 'This deck has not synced yet. Wait for sync to finish, then try again.'));
       var invited = await window.deckReview.inviteReviewer({
         email: document.getElementById('deck-review-invite-email').value,
-        displayName: document.getElementById('deck-review-invite-name').value,
         subjectScope: document.getElementById('deck-review-invite-scope').value,
         qualificationBasis: document.getElementById('deck-review-invite-basis').value,
         deckName: deck.name

@@ -41,6 +41,10 @@ async function mockSupabase(page, calls, isAdmin) {
   await page.route('**/auth/v1/**', (route) => route.fulfill({
     status: 200, contentType: 'application/json', body: JSON.stringify(USER),
   }));
+  await page.route('**/rest/v1/profiles*', (route) => route.fulfill({
+    status: 200, contentType: 'application/json',
+    body: JSON.stringify({ first_name: 'Test', last_name: 'User', avatar_url: null }),
+  }));
   await page.route('**/rest/v1/user_consents*', (route) => route.fulfill({
     status: 200, contentType: 'application/json',
     body: JSON.stringify([{ policy_version: '2026-12.4' }]),
@@ -115,7 +119,6 @@ test('admin can invite a reviewer and assign the current deck', async ({ page })
 
   await expect(page.locator('#deck-review-invite-section')).toBeVisible();
   await page.locator('#deck-review-invite-email').fill('expert@example.com');
-  await page.locator('#deck-review-invite-name').fill('Expert One');
   await page.locator('#deck-review-invite-scope').fill('testing');
   await page.locator('#deck-review-invite-basis').fill('Subject expert for workflow validation.');
   await page.locator('#deck-review-invite-submit').click();

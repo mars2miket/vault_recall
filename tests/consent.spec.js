@@ -41,6 +41,10 @@ async function mockSupabase(page, consentRow, calls) {
     });
   });
 
+  await page.route('**/rest/v1/profiles*', (route) => route.fulfill({
+    status: 200, contentType: 'application/json',
+    body: JSON.stringify({ first_name: 'Test', last_name: 'User', avatar_url: null }),
+  }));
   await page.route('**/rest/v1/user_consents*', async (route) => {
     const req = route.request();
     if (req.method() === 'GET') {

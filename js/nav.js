@@ -352,6 +352,11 @@
       openModal(accountModal);
     });
     if (profileSave) profileSave.addEventListener('click', async function () {
+      if (!profileFirst.value.trim() || !profileLast.value.trim()) {
+        if (profileStatus) profileStatus.textContent = 'First and last name are required.';
+        (profileFirst.value.trim() ? profileLast : profileFirst).focus();
+        return;
+      }
       profileSave.disabled = true;
       var ok = window.cloudSync && window.cloudSync.saveProfile
         ? await window.cloudSync.saveProfile({ firstName: profileFirst.value, lastName: profileLast.value })
@@ -460,7 +465,22 @@
     });
 
     // If cloud-sync exposes its own "hydrated" event, keep the modal in sync
-    window.addEventListener('cloud-hydrated', refreshAccountState);
+    var profilePromptShown = false;
+    window.addEventListener('cloud-hydrated', function () {
+      refreshAccountState();
+      // Account initialization: a signed-in user with no name on file
+      // is prompted once per session to complete their profile.
+      var authed = !!(window.cloudSync && window.cloudSync.isAuthenticated());
+      var profile = authed && window.cloudSync.getProfile ? window.cloudSync.getProfile() : null;
+      var named = profile && String(profile.first_name || '').trim() && String(profile.last_name || '').trim();
+      var consentModal = document.getElementById('privacy-consent-modal');
+      var consentOpen = !!(consentModal && consentModal.classList.contains('visible'));
+      if (authed && !named && !profilePromptShown && !consentOpen) {
+        profilePromptShown = true;
+        if (profileStatus) profileStatus.textContent = 'Please add your first and last name to finish setting up your account.';
+        openModal(accountModal);
+      }
+    });
 
   }
 
