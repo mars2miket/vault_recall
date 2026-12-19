@@ -3,6 +3,7 @@
 
 <head>
   <meta charset="UTF-8">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' https://cdn.jsdelivr.net; connect-src 'self' https://zzwyjyshhdvlrrqthdyp.supabase.co wss://zzwyjyshhdvlrrqthdyp.supabase.co; img-src 'self' data: blob:; style-src 'self' 'unsafe-inline'; font-src 'self'; worker-src 'self'; manifest-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'">
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
   <title>Vault Recall</title>
   <link rel="icon" type="image/png" sizes="32x32" href="icons/favicon-32.png">
@@ -18,30 +19,7 @@
   <link rel="stylesheet" href="styles/responsive.css">
   <link rel="stylesheet" href="styles/qbank.css">
 
-  <script>
-    // Synchronously pull saved config to prevent theme/view flash.
-    (function () {
-      var PREFIX = 'vault-recall:';
-      function get(key, fallback) {
-        try {
-          var raw = localStorage.getItem(PREFIX + key);
-          return raw === null ? fallback : JSON.parse(raw);
-        } catch (e) { return fallback; }
-      }
-      var theme = get('theme', 'light');
-      if (['dark', 'light'].indexOf(theme) === -1) theme = 'light';
-      var view = get('viewMode', 'lists');
-      var lang = get('lang', 'en');
-
-      var root = document.documentElement;
-      root.setAttribute('data-theme', theme);
-      root.setAttribute('data-view-mode', view);
-      root.setAttribute('data-lang', lang);
-      root.setAttribute('lang', lang);
-      try { if (localStorage.getItem('vault-recall:supabase-auth')) root.classList.add('cloud-loading'); } catch (e) {}
-      document.body && document.body.setAttribute('data-view-mode', view);
-    })();
-  </script>
+  <script src="js/theme-guard.js"></script>
 </head>
 
 <body>
@@ -638,7 +616,7 @@
   </div>
 
   <!-- Scripts -->
-  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.120.1"></script>
   <script src="js/supabase-client.js"></script>
   <script src="js/storage.js"></script>
   <script src="js/state.js"></script>
@@ -678,11 +656,7 @@
   <!-- Bootstrap -->
   <script src="js/main.js"></script>
 
-  <script>
-    if ('serviceWorker' in navigator && location.protocol.indexOf('http') === 0) {
-      window.addEventListener('load', function () { navigator.serviceWorker.register('sw.js'); });
-    }
-  </script>
+  <script src="js/sw-register.js"></script>
 
 </body>
 </html>
