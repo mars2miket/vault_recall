@@ -308,7 +308,7 @@ document.addEventListener('click', function (e) {
     return out;
   }
   function statusLabel(status) {
-    var map = { pending_assignment: 'drStatusPendingAssignment', pending_review: 'drStatusPending', approved: 'drStatusApproved',
+    var map = { pending_assignment: 'drGroupWaiting', pending_review: 'drGroupInReview', approved: 'drStatusApproved',
       rejected: 'drStatusRejected', revoked: 'drStatusRevoked', superseded: 'drStatusSuperseded', withdrawn: 'drStatusWithdrawn' };
     return map[status] ? t(map[status], status.replace(/_/g, ' ')) : String(status || '').replace(/_/g, ' ');
   }
@@ -356,6 +356,21 @@ document.addEventListener('click', function (e) {
     return { internalName: name, name: displayName(name), cards: cards };
   }
   function fmtDate(v) { return v ? new Date(v).toLocaleString() : ''; }
+  // Static subtitle; the deck is named in the submit box below.
+  function renderIntro() {
+    var introEl = document.getElementById('deck-review-intro');
+    if (introEl) introEl.textContent = t('drIntro',
+      'Track your requests and review decks waiting for you.');
+  }
+  // Current-deck line with the deck name bold.
+  function renderCurrentDeck(deck) {
+    var tpl = t('drCurrentDeck', 'Current deck: {name} · {n} rows')
+      .split('{n}').join(deck.cards.length);
+    var parts = tpl.split('{name}');
+    currentEl.replaceChildren(document.createTextNode(parts[0] || ''));
+    currentEl.appendChild(text('strong', deck.name));
+    if (parts[1]) currentEl.appendChild(document.createTextNode(parts[1]));
+  }
   function empty(el, msg) { el.replaceChildren(text('p', msg, 'deck-review-muted')); }
   var ADMIN_VIEWS = { admin: 1, invites: 1, queue: 1 };
   function showView(view) {
@@ -374,25 +389,75 @@ document.addEventListener('click', function (e) {
     if (closeRow) closeRow.hidden = view !== 'main';
   }
 
+  function requestRow(r, assigned, showStatus) {
+    var btn = text('button', '', 'deck-review-row');
+    btn.type = 'button';
+    var main = text('span', '', 'deck-review-row-main');
+    main.appendChild(text('strong', r.deck_name));
+    main.appendChild(text('span',
+      (showStatus ? statusLabel(r.status) + ' · ' : '') + fmtDate(r.submitted_at),
+      'deck-review-row-date'));
+    btn.appendChild(main);
+    btn.addEventListener('click', function () { showDetail(r, assigned); });
+    return btn;
+  }
+  // My requests are grouped by status in plain words (Waiting for
+  // reviewer, In review, then decided/closed states). Nothing is hidden:
+  // an unknown status gets its own group under its plain label.
+  var REQUEST_GROUPS = [
+    ['pending_assignment', 'drGroupWaiting', 'Waiting for reviewer'],
+    ['pending_review', 'drGroupInReview', 'In review'],
+    ['approved', 'drStatusApproved', 'Approved'],
+    ['rejected', 'drStatusRejected', 'Rejected'],
+    ['withdrawn', 'drStatusWithdrawn', 'Withdrawn'],
+    ['revoked', 'drStatusRevoked', 'Revoked'],
+    ['superseded', 'drStatusSuperseded', 'Superseded']
+  ];
   function renderRequests(el, rows, assigned, emptyMsg) {
     el.replaceChildren();
     if (!rows || !rows.length) { empty(el, emptyMsg); return; }
+    if (assigned) {
+      rows.forEach(function (r) { el.appendChild(requestRow(r, true, true)); });
+      return;
+    }
+    var seen = {};
+    REQUEST_GROUPS.forEach(function (g) {
+      var groupRows = rows.filter(function (r) { return r.status === g[0]; });
+      if (!groupRows.length) return;
+      seen[g[0]] = true;
+      var box = text('div', '', 'deck-review-status-group deck-review-status-' + g[0]);
+      box.appendChild(text('h5', t(g[1], g[2]), 'deck-review-group-head'));
+      groupRows.forEach(function (r) { box.appendChild(requestRow(r, false, false)); });
+      el.appendChild(box);
+    });
     rows.forEach(function (r) {
-      var btn = text('button', '', 'deck-review-row');
-      btn.type = 'button';
-      btn.appendChild(text('strong', r.deck_name));
-      btn.appendChild(text('span', statusLabel(r.status) + ' · ' + fmtDate(r.submitted_at)));
-      btn.addEventListener('click', function () { showDetail(r, assigned); });
-      el.appendChild(btn);
+      if (!seen[r.status]) el.appendChild(requestRow(r, false, true));
     });
   }
+  // Stored messages from before the rename say "assigned to you";
+  // display maps them to the waiting wording without rewriting history.
+  function notificationText(message) {
+    var m = (message || "").match(/^A deck was assigned to you for review:\s*(.+)$/);
+    if (m) return t('drNoteWaiting', '{name} is waiting for your review', { name: m[1] });
+    m = (message || "").match(/^A deck is waiting for your review:\s*(.+)$/);
+    if (m) return t('drNoteWaiting', '{name} is waiting for your review', { name: m[1] });
+    return message || '';
+  }
   function renderNotifications(rows) {
+    var badge = document.getElementById('deck-review-notifications-badge');
+    var unread = (rows || []).filter(function (n) { return !n.read_at; }).length;
+    if (badge) {
+      badge.hidden = unread === 0;
+      badge.textContent = unread ? t('drNewCount', '{n} new', { n: unread }) : '';
+    }
     notesEl.replaceChildren();
     if (!rows || !rows.length) { empty(notesEl, t('drNoNotifications', 'No notifications.')); return; }
     rows.forEach(function (n) {
-      var row = text('div', '', 'deck-review-row deck-review-note' + (n.read_at ? ' is-read' : ''));
-      row.appendChild(text('span', n.message));
-      row.appendChild(text('span', fmtDate(n.created_at)));
+      var row = text('div', '', 'deck-review-row deck-review-note' + (n.read_at ? ' is-read' : ' is-unread'));
+      var main = text('span', '', 'deck-review-row-main');
+      main.appendChild(text('span', notificationText(n.message)));
+      main.appendChild(text('span', fmtDate(n.created_at), 'deck-review-row-date'));
+      row.appendChild(main);
       if (!n.read_at) {
         var btn = text('button', t('drMarkRead', 'Mark read'), 'mgmt-btn');
         btn.type = 'button';
@@ -690,7 +755,8 @@ document.addEventListener('click', function (e) {
   async function load() {
     if (!window.deckReview) throw new Error(t('drUnavailable', 'Deck review module did not load.'));
     var deck = currentDeck();
-    currentEl.textContent = t('drCurrentDeck', 'Current deck: {name} · {n} rows', { name: deck.name, n: deck.cards.length });
+    renderCurrentDeck(deck);
+    renderIntro();
     isAdmin = false;
     // Admin status can be unknown (not false) while sign-in, profile,
     // or consent is still loading, especially on the mobile deep link.
@@ -816,7 +882,8 @@ document.addEventListener('click', function (e) {
   }
   window.addEventListener('language-changed', function () {
     var deck = currentDeck();
-    currentEl.textContent = t('drCurrentDeck', 'Current deck: {name} · {n} rows', { name: deck.name, n: deck.cards.length });
+    renderCurrentDeck(deck);
+    renderIntro();
     if (lastStatus && lastStatus.key) {
       paintStatus(t(lastStatus.key, lastStatus.fb, lastStatus.vars), lastStatus.isError);
     }

@@ -2271,3 +2271,27 @@ button.deck-review-row { cursor: pointer; }
 @keyframes deck-review-pulse{0%,100%{opacity:1}50%{opacity:.35}}
 @media (prefers-reduced-motion: reduce){.deck-review-progress li.is-active .deck-review-progress-mark{animation:none}}
 .deck-review-assigned-admin-row{align-items:flex-start;flex-direction:column}
+
+/* Item 47: My requests grouping. Each layer is a step lighter than the
+   one behind it (page, container, rows) in both themes. */
+.deck-review-group{background:var(--bg-surface);background:color-mix(in srgb,var(--bg-surface) 93%,#fff);border:1px solid var(--border-color);border-radius:12px;padding:12px;margin-top:16px}
+.deck-review-group .deck-review-subhead{margin:0 0 10px}
+.deck-review-submit-box{background:var(--bg-surface);background:color-mix(in srgb,var(--bg-surface) 93%,#fff);border:1px solid var(--border-color);border-radius:12px;padding:14px;margin-top:16px}
+#deck-review-current strong{color:var(--text-primary)}
+.deck-review-group .deck-review-row{background:var(--bg-surface-2);background:color-mix(in srgb,var(--bg-surface) 84%,#fff)}
+.deck-review-status-group{display:grid;gap:8px}
+.deck-review-group-head{margin:8px 0 0;font-size:.8rem;text-transform:uppercase;letter-spacing:.05em;color:var(--text-muted)}
+.deck-review-status-pending_assignment .deck-review-group-head{color:#b45309}
+[data-theme="dark"] .deck-review-status-pending_assignment .deck-review-group-head{color:#ffd27c}
+.deck-review-status-pending_review .deck-review-group-head{color:#15803d}
+[data-theme="dark"] .deck-review-status-pending_review .deck-review-group-head{color:#7ce3ae}
+.deck-review-row-main{display:grid;gap:2px;min-width:0}
+.deck-review-row-date{color:var(--text-muted);font-size:.85em}
+.deck-review-note.is-unread{border-left:4px solid #7c5cff}
+.deck-review-note.is-read{opacity:.55}
+.deck-review-new-badge{background:#7c5cff;color:#fff;border-radius:999px;padding:1px 8px;font-size:.75rem;font-weight:700;vertical-align:middle}
+/* Tile 7 Usage: per-provider lines on the tile face. */
+.gov-usage-face{display:grid;gap:2px;white-space:normal}
+
+/* Review nav buttons: breathing room between stacked links (2026-12-20) */
+.deck-review-links { display: flex; flex-direction: column; align-items: flex-start; gap: 12px; margin-top: 16px; }

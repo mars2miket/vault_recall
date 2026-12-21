@@ -608,11 +608,11 @@
   <div class="modal-overlay" id="deck-review-modal" role="dialog" aria-modal="true" aria-labelledby="deck-review-title" aria-hidden="true">
     <div class="modal-card deck-review-card">
       <h3 class="modal-title" id="deck-review-title" data-i18n="drTitle">Governed Deck Review</h3>
-      <p class="cloud-login-desc" id="deck-review-intro" data-i18n="drIntro">Submit the current synced deck, track your requests, and review decks waiting for you.</p>
+      <p class="cloud-login-desc" id="deck-review-intro" data-i18n="drIntro">Track your requests and review decks waiting for you.</p>
       <p id="deck-review-status" class="deck-review-status" role="status" aria-live="polite"></p>
       <button id="deck-review-accept-privacy" class="modal-btn confirm" type="button" data-i18n="drAcceptPrivacy" hidden>Accept Privacy Policy</button>
       <div id="deck-review-main-view">
-      <section class="deck-review-section">
+      <section class="deck-review-section deck-review-submit-box">
         <h4 data-i18n="drSubmitCurrent">Submit current deck</h4>
         <p id="deck-review-current" class="deck-review-muted"></p>
         <button id="deck-review-submit" class="modal-btn confirm" type="button" data-i18n="drSubmit">Submit for review</button>
@@ -653,8 +653,14 @@
       </div>
       <section class="deck-review-section" id="deck-review-view-mine" hidden>
         <button class="mgmt-btn deck-review-back" type="button" data-review-back="main" data-i18n="drBack">‹ Back</button>
-        <h4 class="deck-review-subhead" data-i18n="drNotifications">Notifications</h4><div id="deck-review-notifications" class="deck-review-list"></div>
-        <h4 class="deck-review-subhead" data-i18n="drMyRequests">My requests</h4><div id="deck-review-mine" class="deck-review-list"></div>
+        <div class="deck-review-group">
+          <h4 class="deck-review-subhead"><span data-i18n="drNotifications">Notifications</span> <span id="deck-review-notifications-badge" class="deck-review-new-badge" hidden></span></h4>
+          <div id="deck-review-notifications" class="deck-review-list"></div>
+        </div>
+        <div class="deck-review-group">
+          <h4 class="deck-review-subhead" data-i18n="drMyRequests">My requests</h4>
+          <div id="deck-review-mine" class="deck-review-list"></div>
+        </div>
       </section>
       <section class="deck-review-section" id="deck-review-view-assigned" hidden>
         <button class="mgmt-btn deck-review-back" type="button" data-review-back="main" data-i18n="drBack">‹ Back</button>

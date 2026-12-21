@@ -215,7 +215,14 @@ async function openAndSubmit(page, options = {}) {
     .toContainText('Deck submitted. An admin will assign a reviewer.');
   if (options.stopAfterSubmit) return;
   await page.getByRole('button', { name: 'My requests ›' }).click();
-  await expect(page.locator('#deck-review-mine')).toContainText('pending assignment');
+  await expect(page.locator('#deck-review-mine')).toContainText('Waiting for reviewer');
+  await expect(page.locator('#deck-review-mine')).not.toContainText('pending assignment');
+  await expect(page.locator('#deck-review-intro')).toHaveText('Track your requests and review decks waiting for you.');
+  await expect(page.locator('#deck-review-current strong')).toHaveText('Test Deck');
+  // Stored "assigned to you" wording displays as waiting; unread badge shows.
+  await expect(page.locator('#deck-review-notifications')).toContainText('Test Deck is waiting for your review');
+  await expect(page.locator('#deck-review-notifications')).not.toContainText('assigned to you');
+  await expect(page.locator('#deck-review-notifications-badge')).toHaveText('1 new');
   await page.locator('#deck-review-view-mine [data-review-back]').click();
   // Review Admin is its own screen; the queue lives inside it.
   await page.getByRole('button', { name: 'Review Admin ›' }).click();
@@ -264,7 +271,7 @@ test('submit, assign, attest, and approve a deck with mocked Supabase', async ({
   await expect(page.locator('#deck-review-status')).toContainText('Review approved.');
   await page.locator('#deck-review-view-assigned [data-review-back]').click();
   await page.getByRole('button', { name: 'My requests ›' }).click();
-  await expect(page.locator('#deck-review-mine')).toContainText('approved');
+  await expect(page.locator('#deck-review-mine')).toContainText('Approved');
   await expect(page.locator('#deck-review-notifications')).toContainText('was approved');
 
   const decision = calls.find((c) => c.name === 'decide_deck_review');
@@ -294,13 +301,13 @@ test('rejection requires a reason code and attestation', async ({ page }) => {
   await expect(page.locator('#deck-review-status')).toContainText('Review rejected.');
   await page.locator('#deck-review-view-assigned [data-review-back]').click();
   await page.getByRole('button', { name: 'My requests ›' }).click();
-  await expect(page.locator('#deck-review-mine')).toContainText('rejected');
+  await expect(page.locator('#deck-review-mine')).toContainText('Rejected');
   await expect(page.locator('#deck-review-notifications')).toContainText('was rejected');
 
   await page.locator('#deck-review-mine .deck-review-row').click();
   const summary = page.locator('#deck-review-detail .deck-review-summary');
   await expect(summary).toContainText('Deck name: Test Deck');
-  await expect(summary).toContainText('Status: rejected');
+  await expect(summary).toContainText('Status: Rejected');
   await expect(summary).toContainText('Decision reason:');
   await expect(summary).toContainText('Definition one is inaccurate.');
 
@@ -364,7 +371,7 @@ test('reviewer declines with a comment and the deck returns to the queue', async
   const summary = page.locator('#deck-review-detail .deck-review-summary');
   await expect(summary).toContainText('Deck name: Test Deck');
   await expect(summary).toContainText('Submitted:');
-  await expect(summary).toContainText('Status: pending review');
+  await expect(summary).toContainText('Status: In review');
   await expect(summary).toContainText(/Reference ID: …[0-9a-f]{8}/);
   await expect(page.locator('#deck-review-detail')).not.toContainText('Content hash');
   const hash = calls.find((c) => c.name === 'submit_deck_review').body.p_content_hash;
@@ -406,7 +413,7 @@ test('submitter withdraws a pending request with a comment', async ({ page }) =>
   const withdraw = calls.find((c) => c.name === 'withdraw_deck_review');
   expect(withdraw.body.p_request_id).toBe(REQUEST_ID);
   expect(withdraw.body.p_comment).toBe('Deck needs more work first.');
-  await expect(page.locator('#deck-review-mine')).toContainText('withdrawn');
+  await expect(page.locator('#deck-review-mine')).toContainText('Withdrawn');
 });
 
 test('admin unassigns a reviewer from the assignment queue with a comment', async ({ page }) => {
