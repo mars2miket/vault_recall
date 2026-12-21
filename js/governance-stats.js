@@ -9,7 +9,7 @@ window.VR_GOVERNANCE_STATS = {
   eval: {
     live: { passed: 53, total: 65, pct: 81.5, date: '2026-12-09', status: 'draft' }
   },
-  tests: { count: 215, skippedInCi: 3, ci: 'GitHub Actions', lastGreen: '2026-12-18' },
+  tests: { count: 219, skippedInCi: 3, ci: 'GitHub Actions', lastGreen: '2026-12-18' },
   consent: { policyVersion: '2026-12.4', serverBlockStatus: 403 },
   judge: { groqScore: 92, shadowScore: 92, verdict: 'supported', date: '2026-12-17' },
   inputSecurity: { blockedRisk: 70, date: '2026-12-17' }

@@ -521,5 +521,6 @@ cloudSignInFailed: "Đăng nhập thất bại.",
   drAiPanelDisclosure: "Gửi cũng gửi bộ thẻ này đến ba AI độc lập (Google Gemini, Groq và Cloudflare Workers AI) để đánh giá và chấm công việc của nhau. Con người quyết định cuối cùng. Bạn sẽ không được cho biết AI nào đã đánh giá bộ thẻ của bạn.",
   settingsAiFeedback: "Phản hồi AI cho bài kiểm tra",
   settingsAiFeedbackOptOut: "Tắt",
+  settingsExportData: "Xuất dữ liệu của tôi",
   aiOptedOut: "Phản hồi AI cho bài kiểm tra đang tắt trong Cài đặt.",
 };

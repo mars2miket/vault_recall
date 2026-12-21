@@ -1470,3 +1470,75 @@ document.addEventListener('click', function (e) {
   window.addEventListener('language-changed', renderApp);
   window.addEventListener('cloud-hydrated', renderApp);
 })();
+
+// Export all data (item 50): Settings CSV (readable) and JSON (restore).
+// Uses data already loaded in state, so guests export local data and
+// signed-in users export their loaded cloud data. No server or AI call.
+(function () {
+  'use strict';
+  function displayName(name, kind) {
+    return (typeof window.getDisplayName === 'function') ? window.getDisplayName(name, kind) : name;
+  }
+  function collect() {
+    var state = (window.getState && window.getState()) || {};
+    var lists = Object.assign({}, state.lists || {});
+    // Active deck edits live in the grid until saved back into lists.
+    if (state.activeList && typeof window.serializeGrid === 'function') {
+      try { lists[state.activeList] = window.serializeGrid(); } catch (e) { /* keep saved copy */ }
+    }
+    var decks = Object.keys(lists).map(function (name) {
+      var rows = String(lists[name] || '').split('\n').filter(function (line) { return line.trim() !== ''; })
+        .map(function (line) {
+          var cols = line.split('\t');
+          return { front: cols[0] || '', back: cols.slice(1).join('\t') || '' };
+        });
+      return { name: displayName(name, 'lists'), rows: rows };
+    }).filter(function (d) { return d.rows.length > 0; });
+    var notesObj = state.notes || {};
+    var notes = Object.keys(notesObj).map(function (name) {
+      return { name: displayName(name, 'notes'), content: String(notesObj[name] || '') };
+    }).filter(function (n) { return n.content.trim() !== ''; });
+    return { decks: decks, notes: notes };
+  }
+  // Neutralize spreadsheet formula injection: a leading =, +, -, @, tab,
+  // or carriage return (after optional spaces) gets an apostrophe prefix.
+  function csvCell(value) {
+    var text = String(value == null ? '' : value);
+    if (/^\s*[=+\-@\t\r]/.test(text)) text = "'" + text;
+    return '"' + text.replace(/"/g, '""') + '"';
+  }
+  function toCsv(data) {
+    var lines = [['type', 'deck_or_note', 'front', 'back_or_content'].map(csvCell).join(',')];
+    data.decks.forEach(function (deck) {
+      deck.rows.forEach(function (row) {
+        lines.push(['deck', deck.name, row.front, row.back].map(csvCell).join(','));
+      });
+    });
+    data.notes.forEach(function (note) {
+      lines.push(['note', note.name, '', note.content].map(csvCell).join(','));
+    });
+    return '\uFEFF' + lines.join('\r\n') + '\r\n';
+  }
+  function download(filename, text, type) {
+    var blob = new Blob([text], { type: type });
+    var url = URL.createObjectURL(blob);
+    var a = document.createElement('a');
+    a.href = url;
+    a.download = filename;
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    setTimeout(function () { URL.revokeObjectURL(url); }, 0);
+  }
+  function stamp() { return new Date().toISOString().slice(0, 10); }
+  var csvBtn = document.getElementById('export-all-csv');
+  var jsonBtn = document.getElementById('export-all-json');
+  if (csvBtn) csvBtn.addEventListener('click', function () {
+    download('vault-recall-export-' + stamp() + '.csv', toCsv(collect()), 'text/csv;charset=utf-8');
+  });
+  if (jsonBtn) jsonBtn.addEventListener('click', function () {
+    var data = collect();
+    var payload = { app: 'Vault Recall', version: 1, exportedAt: new Date().toISOString(), decks: data.decks, notes: data.notes };
+    download('vault-recall-export-' + stamp() + '.json', JSON.stringify(payload, null, 2), 'application/json;charset=utf-8');
+  });
+})();
