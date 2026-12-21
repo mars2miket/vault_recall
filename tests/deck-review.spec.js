@@ -175,6 +175,18 @@ async function openAndSubmit(page) {
   await expect(page.locator('#deck-review-current')).toContainText('Test Deck');
   // Submitter never picks (or sees) a reviewer.
   await expect(page.locator('#deck-review-reviewer')).toHaveCount(0);
+  await expect(page.locator('#deck-review-modal')).not.toContainText('An admin assigns a qualified reviewer');
+  await expect(page.locator('#deck-review-modal')).not.toContainText('three independent AIs');
+  await expect(page.locator('#deck-review-modal')).not.toContainText('email link to set their own password');
+  const viewport = page.viewportSize();
+  // Wait for the open animation to settle before measuring.
+  await expect.poll(async () => {
+    const sheet = await page.locator('.deck-review-card').boundingBox();
+    return Math.max(
+      Math.abs(sheet.width - viewport.width),
+      Math.abs(sheet.height - viewport.height),
+    );
+  }).toBeLessThanOrEqual(1);
 
   await page.locator('#deck-review-submit').click();
   await expect(page.locator('#deck-review-status'))
@@ -191,6 +203,8 @@ async function openAndSubmit(page) {
   await page.locator('#deck-review-view-queue [data-review-back]').click();
   await page.getByRole('button', { name: 'Assigned to me ›' }).click();
   await expect(page.locator('#deck-review-assigned')).toContainText('Test Deck');
+  await expect(page.locator('#pending-review-count')).toHaveText('1');
+  await expect(page.locator('#pending-review-badge')).not.toHaveAttribute('hidden', '');
 }
 
 test('submit, assign, attest, and approve a deck with mocked Supabase', async ({ page }) => {
@@ -280,4 +294,16 @@ test('non-admin sees no assignment queue or invite tracking', async ({ page }) =
   await expect(page.getByRole('button', { name: 'Assignment queue ›' })).toBeHidden();
   await expect(page.getByRole('button', { name: 'Invite tracking ›' })).toBeHidden();
   expect(calls.some((c) => c.name === 'list_assignable_deck_reviewers')).toBe(false);
+});
+
+test('close exits review to Decks and badge reopens Assigned', async ({ page }) => {
+  const calls = [];
+  await seed(page);
+  await mockSupabase(page, calls);
+  await openAndSubmit(page);
+  await page.locator('#deck-review-close-x').click();
+  await expect(page.locator('#deck-review-modal')).not.toHaveClass(/visible/);
+  await page.locator('#pending-review-badge').click();
+  await expect(page.locator('#deck-review-modal')).toHaveClass(/visible/);
+  await expect(page.locator('#deck-review-view-assigned')).toBeVisible();
 });

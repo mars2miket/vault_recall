@@ -36,6 +36,7 @@
     var overlay = document.createElement('div');
     overlay.id = 'set-password-modal';
     overlay.className = 'modal-overlay visible';
+    overlay.style.zIndex = '10000';
     overlay.setAttribute('role', 'dialog');
     overlay.setAttribute('aria-modal', 'true');
     var card = document.createElement('div');
@@ -73,7 +74,8 @@
       try {
         await onSave(password);
         overlay.remove();
-        window.alert('Password saved. You are signed in — open Review to see decks assigned to you.');
+        if (typeof window.openDeckReview === 'function') window.openDeckReview('assigned');
+        if (typeof window.refreshPendingReviewBadge === 'function') window.refreshPendingReviewBadge();
       } catch (e) {
         error.textContent = (e && e.message) || 'Could not save the password. The link may have expired; ask for a new invite.';
         save.disabled = false;

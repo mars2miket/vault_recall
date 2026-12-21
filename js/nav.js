@@ -327,8 +327,8 @@
       }
       var profile = authed && window.cloudSync.getProfile ? window.cloudSync.getProfile() : null;
       if (profileFields) profileFields.hidden = !authed;
-      if (profileFirst && document.activeElement !== profileFirst) profileFirst.value = profile && profile.first_name || '';
-      if (profileLast && document.activeElement !== profileLast) profileLast.value = profile && profile.last_name || '';
+      if (profileFirst && (!profile || document.activeElement !== profileFirst)) profileFirst.value = profile && profile.first_name || '';
+      if (profileLast && (!profile || document.activeElement !== profileLast)) profileLast.value = profile && profile.last_name || '';
       if (accountIndicator) {
         var initials = profile && (profile.first_name || profile.last_name)
           ? ((profile.first_name || '').charAt(0) + (profile.last_name || '').charAt(0)).toUpperCase()
@@ -385,7 +385,10 @@
     var accountCancel = document.getElementById('role-cancel');
     if (accountCancel) {
       accountCancel.addEventListener('click', function () {
+        // Cancel returns to local use only; cloud/review stay blocked
+        // until a valid name is saved (enforced in cloud-sync.js).
         closeModal(accountModal);
+        refreshAccountState();
       });
     }
 
@@ -482,9 +485,9 @@
       var named = profile && String(profile.first_name || '').trim() && String(profile.last_name || '').trim();
       var consentModal = document.getElementById('privacy-consent-modal');
       var consentOpen = !!(consentModal && consentModal.classList.contains('visible'));
-      if (authed && !named && !profilePromptShown && !consentOpen) {
+      if (authed && !named && !consentOpen && !document.getElementById('set-password-modal')) {
         profilePromptShown = true;
-        if (profileStatus) profileStatus.textContent = 'Please add your first and last name to finish setting up your account.';
+        if (profileStatus) profileStatus.textContent = 'Please add your first and last name to finish setting up your account. Cloud sync and review stay off until you save it; local use still works.';
         openModal(accountModal);
       }
     });

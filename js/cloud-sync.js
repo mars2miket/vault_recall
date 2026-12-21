@@ -45,10 +45,25 @@
 
   var cloudTestResults = [];
   var currentProfile = null;
+  var currentProfileUserId = null;
+  var NAME_PATTERN = /^[\p{L}][\p{L} .'-]{0,49}$/u;
+  function profileNameValid() {
+    return !!(currentUser && currentProfile && currentProfileUserId === currentUser.id &&
+      NAME_PATTERN.test(String(currentProfile.first_name || '').trim()) &&
+      NAME_PATTERN.test(String(currentProfile.last_name || '').trim()));
+  }
+  function canUseCloud() { return consentOk && profileNameValid(); }
+  function clearProfileCache() { currentProfile = null; currentProfileUserId = null; }
   var bannerEl = null;
 
+  var EN_FALLBACK = {
+    cloudImportTitle: 'Import your local decks?',
+    cloudImportBody: 'This account has no cloud decks yet. Import the decks and notes saved in this browser?',
+    cloudImportBtn: 'Import'
+  };
   function t(key) {
-    return (window.__i18n__ && window.__i18n__.t) ? window.__i18n__.t(key) : key;
+    var v = (window.__i18n__ && window.__i18n__.t) ? window.__i18n__.t(key) : null;
+    return (v && v !== key) ? v : (EN_FALLBACK[key] || key);
   }
 
   // ─── Banner / Resilience UI ──────────────────────────────────────────────
@@ -159,9 +174,19 @@
     // Record the user before the consent check: if they agree while this
     // check is still in flight, the consent-granted listener needs
     // currentUser set to re-run hydration.
+    if (currentUser && currentUser.id !== user.id) clearProfileCache();
     currentUser = user;
     if (!(await gateConsent(user))) {
       currentUser = user;
+      updateStorageBadges();
+      window.dispatchEvent(new Event('cloud-hydrated'));
+      if (window.__endCloudLoading__) window.__endCloudLoading__();
+      return Promise.resolve();
+    }
+    await loadProfile();
+    if (!profileNameValid()) {
+      // Name gate: signed-in cloud/review use waits for a valid first
+      // and last name. Guest/local data stays untouched and usable.
       updateStorageBadges();
       window.dispatchEvent(new Event('cloud-hydrated'));
       if (window.__endCloudLoading__) window.__endCloudLoading__();
@@ -342,7 +367,11 @@
     }
   }
 
-  function askMigrationPrompt() {
+  async function askMigrationPrompt() {
+    // Never cover the invite/reset set-password modal; queue behind it.
+    while (document.getElementById('set-password-modal')) {
+      await new Promise(function (r) { setTimeout(r, 250); });
+    }
     return new Promise(function (resolve) {
       if (typeof window.showConfirm === 'function') {
         window.showConfirm(
@@ -380,7 +409,7 @@
 
   // ─── Debounced List & Note Sync ──────────────────────────────────────────
   function scheduleListSync(listName, serializedText) {
-    if (!currentUser || isHydrating || !listName) return;
+    if (!currentUser || isHydrating || !listName || !canUseCloud()) return;
     pendingLists[listName] = serializedText;
     clearTimeout(listTimers[listName]);
     listTimers[listName] = setTimeout(function () {
@@ -392,7 +421,7 @@
   }
 
   async function upsertListNow(listName, serializedText) {
-    if (!client || !currentUser || !listName || !consentOk) return;
+    if (!client || !currentUser || !listName || !canUseCloud()) return;
     if (listName.length > 200) {
       showSyncBanner(t('cloudSyncDeckTitleTooLong'), true);
       return;
@@ -457,7 +486,7 @@
   }
 
   async function deleteListCloud(listName) {
-    if (!consentOk) return;
+    if (!canUseCloud()) return;
     if (!client || !currentUser || !listName) return;
     clearTimeout(listTimers[listName]);
     delete pendingLists[listName];
@@ -478,7 +507,7 @@
   }
 
   function scheduleNoteSync(title, content) {
-    if (!currentUser || isHydrating || !title || title === RESULTS_KEY) return;
+    if (!currentUser || isHydrating || !title || title === RESULTS_KEY || !canUseCloud()) return;
     pendingNotes[title] = content;
     clearTimeout(noteTimers[title]);
     noteTimers[title] = setTimeout(function () {
@@ -490,7 +519,7 @@
   }
 
   async function upsertNoteNow(title, content) {
-    if (!consentOk) return;
+    if (!canUseCloud()) return;
     if (!client || !currentUser || !title || title === RESULTS_KEY) return;
     if (title.length > 200 || (content || '').length > 100000) {
       showSyncBanner(t('cloudSyncNoteTooLong'), true);
@@ -517,7 +546,7 @@
   }
 
   async function deleteNoteCloud(title) {
-    if (!consentOk) return;
+    if (!canUseCloud()) return;
     if (!client || !currentUser || !title || title === RESULTS_KEY) return;
     clearTimeout(noteTimers[title]);
     delete pendingNotes[title];
@@ -534,7 +563,7 @@
 
   // ─── Test Results (Exam & Analytics) ─────────────────────────────────────
   async function saveTestResultCloud(payload) {
-    if (!consentOk) return;
+    if (!canUseCloud()) return;
     if (!client || !currentUser) return null;
     try {
       var row = {
@@ -564,7 +593,7 @@
   }
 
   async function updateTestResultAIFeedback(resultId, feedback, lang) {
-    if (!consentOk) return;
+    if (!canUseCloud()) return;
     if (!client || !currentUser || !resultId || !feedback) return false;
     var cleanLang = (lang === 'vi' || lang === 'fr') ? lang : 'en';
     try {
@@ -603,7 +632,7 @@
 
   // ─── Flush on Tab Close / Sign-Out ───────────────────────────────────────
   async function flushPending() {
-    if (!consentOk) return;
+    if (!canUseCloud()) return;
     var tasks = [];
     Object.keys(pendingLists).forEach(function (name) {
       clearTimeout(listTimers[name]);
@@ -640,7 +669,7 @@
     if (!window.subscribe) return;
 
     window.subscribe(function (state, prev) {
-      if (!currentUser || isHydrating) return;
+      if (!currentUser || isHydrating || !canUseCloud()) return;
 
       var activeList = state.activeList;
       var rowsChanged = state.rows !== prev.rows && activeList;
@@ -719,7 +748,8 @@
     listIds = {};
     noteIds = {};
     cloudTestResults = [];
-    currentProfile = null;
+    clearProfileCache();
+    consentOk = false;
     updateStorageBadges();
 
     var localLists = window.storage.get('lists', { '__DEFAULT_LIST__': '' });
@@ -756,9 +786,12 @@
       } else if (event === 'SIGNED_OUT') {
         if (window.__endCloudLoading__) window.__endCloudLoading__();
         currentUser = null;
+        clearProfileCache();
+        consentOk = false;
         hydrationPromise = null;
         hydrationUserId = null;
         updateStorageBadges();
+        window.dispatchEvent(new Event('cloud-hydrated'));
       }
     });
 
@@ -779,9 +812,12 @@
   }
 
   async function loadProfile() {
-    if (!client || !currentUser) { currentProfile = null; return null; }
-    var res = await client.from('profiles').select('first_name,last_name,avatar_url').eq('user_id', currentUser.id).maybeSingle();
-    if (!res.error) currentProfile = res.data || null;
+    if (!client || !currentUser) { clearProfileCache(); return null; }
+    var uid = currentUser.id;
+    if (currentProfileUserId && currentProfileUserId !== uid) clearProfileCache();
+    var res = await client.from('profiles').select('first_name,last_name,avatar_url').eq('user_id', uid).maybeSingle();
+    if (!currentUser || currentUser.id !== uid) return null; // account switched mid-load
+    if (!res.error) { currentProfile = res.data || null; currentProfileUserId = uid; }
     updateStorageBadges();
     return currentProfile;
   }
@@ -800,6 +836,7 @@
     var res = await client.from('profiles').upsert(row, { onConflict: 'user_id' }).select('first_name,last_name,avatar_url').single();
     if (res.error) return false;
     currentProfile = res.data;
+    currentProfileUserId = currentUser.id;
     // Keep the reviewer identity in step with the profile name the
     // user set themselves. No-op for non-reviewers (RLS own row).
     try {
@@ -807,6 +844,7 @@
     } catch (err) { /* profile saved; reviewer sync is best effort */ }
     updateStorageBadges();
     window.dispatchEvent(new Event('cloud-hydrated'));
+    if (currentUser) hydrateFromCloud(currentUser);
     return true;
   }
 
@@ -837,7 +875,10 @@
     updateTestResultAIFeedback: updateTestResultAIFeedback,
     getTestResults: getTestResultsCloud,
     updateStorageBadges: updateStorageBadges,
-    getProfile: function () { return currentProfile; },
+    getProfile: function () {
+      return (currentUser && currentProfileUserId === currentUser.id) ? currentProfile : null;
+    },
+    hasValidProfileName: profileNameValid,
     loadProfile: loadProfile,
     saveProfile: saveProfile,
     createFolder: createFolder,

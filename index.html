@@ -18,6 +18,13 @@
   <link rel="stylesheet" href="styles/components.css">
   <link rel="stylesheet" href="styles/responsive.css">
   <link rel="stylesheet" href="styles/qbank.css">
+  <style>
+    #deck-review-modal{padding:0}
+    #deck-review-modal .deck-review-card{box-sizing:border-box;width:100vw;height:100dvh;max-width:none;max-height:none;border-radius:0;overflow-y:auto;padding:24px}
+    .deck-review-close-x{float:right}
+    .deck-review-field-error{color:var(--state-incorrect,#b42318);margin:2px 0 8px;font-size:.9em}
+    #pending-review-badge .pending-review-count{display:inline-block;min-width:1.4em;padding:0 .35em;border-radius:999px;background:var(--accent,#4f46c8);color:#fff;font-weight:700;text-align:center}
+  </style>
 
   <script src="js/theme-guard.js"></script>
 </head>
@@ -56,6 +63,7 @@
 
       <div class="topbar-actions">
         <button class="seg-btn governance-nav-btn" data-mode="governance" type="button" data-i18n="aiGovernance">AI Governance</button>
+        <button id="pending-review-badge" class="seg-btn" type="button" hidden>Review <span class="pending-review-count" id="pending-review-count">0</span></button>
         <button id="sync-pill" class="sync-pill" type="button" data-i18n="syncNotSynced" data-i18n-title="privacyConsentTitle">Not synced</button>
 
         <button id="settings-toggle" class="icon-btn" type="button" aria-label="Settings">
@@ -596,6 +604,7 @@
   <!-- Governed deck review -->
   <div class="modal-overlay" id="deck-review-modal" role="dialog" aria-modal="true" aria-labelledby="deck-review-title" aria-hidden="true">
     <div class="modal-card deck-review-card">
+      <button id="deck-review-close-x" class="modal-btn deck-review-close-x" type="button" aria-label="Close review">×</button>
       <h3 class="modal-title" id="deck-review-title" data-i18n="drTitle">Governed Deck Review</h3>
       <p class="cloud-login-desc" data-i18n="drIntro">Submit the current synced deck, track your requests, and complete reviews assigned to you.</p>
       <p id="deck-review-status" class="deck-review-status" role="status" aria-live="polite"></p>
@@ -604,18 +613,18 @@
       <section class="deck-review-section">
         <h4 data-i18n="drSubmitCurrent">Submit current deck</h4>
         <p id="deck-review-current" class="deck-review-muted"></p>
-        <p class="deck-review-muted">An admin assigns a qualified reviewer. You do not pick the reviewer.</p>
         <button id="deck-review-submit" class="modal-btn confirm" type="button" data-i18n="drSubmit">Submit for review</button>
       </section>
       <section class="deck-review-section" id="deck-review-invite-section" hidden>
         <h4>Invite a reviewer</h4>
-        <p class="deck-review-muted">They get an email link to set their own password. The current deck is assigned to them.</p>
         <label class="ctrl-label" for="deck-review-invite-email">Reviewer email</label>
         <input id="deck-review-invite-email" class="ctrl-input deck-review-full" type="email" autocomplete="off" placeholder="expert@example.com" />
         <label class="ctrl-label" for="deck-review-invite-scope">Subject scope</label>
         <input id="deck-review-invite-scope" class="ctrl-input deck-review-full" type="text" autocomplete="off" placeholder="testing" />
+        <p id="deck-review-invite-scope-error" class="deck-review-field-error" role="alert" hidden></p>
         <label class="ctrl-label" for="deck-review-invite-basis">Qualification basis</label>
         <input id="deck-review-invite-basis" class="ctrl-input deck-review-full" type="text" autocomplete="off" placeholder="Why they are qualified to review this deck" />
+        <p id="deck-review-invite-basis-error" class="deck-review-field-error" role="alert" hidden></p>
         <button id="deck-review-invite-submit" class="modal-btn confirm" type="button">Invite and assign current deck</button>
       </section>
       <nav class="deck-review-links" aria-label="Review tracking">

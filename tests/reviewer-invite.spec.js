@@ -180,3 +180,22 @@ test('forgot password button is on the sign-in form', async ({ page }) => {
   await bootApp(page);
   await expect(page.locator('#cloud-forgot-password')).toHaveCount(1);
 });
+
+test('script in subject scope or qualification basis is blocked inline', async ({ page }) => {
+  const calls = [];
+  await seed(page);
+  await mockSupabase(page, calls, true);
+  await openReview(page);
+  await page.locator('#deck-review-invite-email').fill('expert@example.com');
+  await page.locator('#deck-review-invite-scope').fill('<script>alert("subjectScope")</script>');
+  await page.locator('#deck-review-invite-basis').fill('Subject expert.');
+  await page.locator('#deck-review-invite-submit').click();
+  await expect(page.locator('#deck-review-invite-scope-error')).toContainText('illegal characters');
+  expect(calls.some((c) => c.name === 'invite-reviewer')).toBe(false);
+
+  await page.locator('#deck-review-invite-scope').fill('testing');
+  await page.locator('#deck-review-invite-basis').fill('<script>alert("qualifications")</script>');
+  await page.locator('#deck-review-invite-submit').click();
+  await expect(page.locator('#deck-review-invite-basis-error')).toContainText('illegal characters');
+  expect(calls.some((c) => c.name === 'invite-reviewer')).toBe(false);
+});

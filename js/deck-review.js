@@ -21,13 +21,7 @@
     'decision is based on accuracy, source clarity, completeness, and ' +
     'suitability for AI use.';
 
-  // Shown on the submit screen (main.js): one button runs human review
-  // submission and the three-AI panel together.
-  var AI_PANEL_DISCLOSURE =
-    'Submitting also sends this deck to three independent AIs (Google ' +
-    'Gemini, Groq, and Cloudflare Workers AI) that review it and score ' +
-    "each other's work. A human makes the final decision. You will not " +
-    'be told which AI reviewed your deck.';
+  var AI_PANEL_DISCLOSURE = '';
 
   var REJECTION_REASONS = [
     'inaccurate_content',
@@ -63,6 +57,14 @@
     return /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(cleanText(value).toLowerCase());
   }
 
+  var SAFE_FIELD = /^[\p{L}\p{N}][\p{L}\p{N} .,'&()\/-]{0,499}$/u;
+  function validateReviewField(value, label) {
+    var text = requireText(value, label);
+    if (!SAFE_FIELD.test(text) || /<|>/.test(text)) {
+      throw new Error(label + ' contains illegal characters. Use letters, numbers, spaces, and basic punctuation only.');
+    }
+    return text;
+  }
   function requireText(value, label) {
     var text = cleanText(value);
     if (!text) throw new Error(label + ' is required.');
@@ -153,6 +155,11 @@
   async function requireConsentedUser() {
     var user = await currentUser();
     if (!user) throw new Error('Sign in to use deck review.');
+    if (typeof window !== 'undefined' && window.cloudSync &&
+        typeof window.cloudSync.hasValidProfileName === 'function' &&
+        !window.cloudSync.hasValidProfileName()) {
+      throw new Error('Add your first and last name to finish setting up your account before using review.');
+    }
 
     var c = requireClient();
     var res = await c
@@ -282,8 +289,8 @@
       headers: { 'content-type': 'application/json', authorization: 'Bearer ' + token },
       body: JSON.stringify({
         email: email,
-        subject_scope: cleanText(input.subjectScope) || 'testing',
-        qualification_basis: requireText(input.qualificationBasis, 'Qualification basis'),
+        subject_scope: validateReviewField(cleanText(input.subjectScope) || 'testing', 'Subject scope'),
+        qualification_basis: validateReviewField(input.qualificationBasis, 'Qualification basis'),
         deck_name: cleanText(input.deckName) || null,
         redirect_to: window.location.origin + window.location.pathname,
       }),
@@ -332,6 +339,11 @@
     return callRpc('list_reviewer_invites', {});
   }
 
+  async function countAssignedPendingReviews() {
+    await requireConsentedUser();
+    var rows = await callRpc('list_assigned_deck_review_requests', {});
+    return (rows || []).filter(function (r) { return r && r.status === 'pending_review'; }).length;
+  }
   async function listMyReviewRequests() {
     await requireConsentedUser();
     return callRpc('list_my_deck_review_requests', {});
@@ -429,6 +441,8 @@
     submitDeckForReview: submitDeckForReview,
     listMyReviewRequests: listMyReviewRequests,
     listAssignedReviewRequests: listAssignedReviewRequests,
+    countAssignedPendingReviews: countAssignedPendingReviews,
+    validateReviewField: validateReviewField,
     getReviewRequest: getReviewRequest,
     decideReview: decideReview,
     revokeApprovedSnapshot: revokeApprovedSnapshot,

@@ -313,7 +313,7 @@ document.addEventListener('click', function (e) {
   function syncReviewButtonVisibility() {
     var mode = state().viewMode || 'lists';
     openBtn.hidden = mode !== 'lists';
-    if (mode !== 'lists') close();
+    if (mode !== 'lists') hideModal();
   }
 
   function text(tag, value, cls) {
@@ -543,14 +543,6 @@ document.addEventListener('click', function (e) {
     if (!window.deckReview) throw new Error(t('drUnavailable', 'Deck review module did not load.'));
     var deck = currentDeck();
     currentEl.textContent = t('drCurrentDeck', 'Current deck: {name} · {n} rows', { name: deck.name, n: deck.cards.length });
-    var disclosureEl = document.getElementById('deck-review-ai-disclosure');
-    if (!disclosureEl && submitBtn && submitBtn.parentNode) {
-      disclosureEl = text('p', '', 'deck-review-muted');
-      disclosureEl.id = 'deck-review-ai-disclosure';
-      submitBtn.parentNode.insertBefore(disclosureEl, submitBtn);
-    }
-    if (disclosureEl) disclosureEl.textContent = t('drAiPanelDisclosure',
-      (window.deckReview && window.deckReview.AI_PANEL_DISCLOSURE) || '');
     isAdmin = false;
     if (window.deckReview.isReviewerInviteAdmin) {
       try { isAdmin = await window.deckReview.isReviewerInviteAdmin(); } catch (e) { isAdmin = false; }
@@ -572,18 +564,44 @@ document.addEventListener('click', function (e) {
     renderNotifications(results[3]);
     renderInvites(results[4]);
     renderQueue(results[5], results[0]);
+    refreshPendingBadge();
   }
-  function open() {
-    showView('main');
+  function open(view) {
+    showView(view || 'main');
     modal.classList.add('visible');
     modal.setAttribute('aria-hidden', 'false');
     setStatusKey('drLoading', 'Loading deck review…');
     load().then(function () { setStatus(''); }).catch(function (e) { setStatus(e.message, true); });
   }
-  function close() {
+  function hideModal() {
     modal.classList.remove('visible');
     modal.setAttribute('aria-hidden', 'true');
   }
+  function close() {
+    hideModal();
+    var decksBtn = document.querySelector('.seg-btn[data-mode="lists"]');
+    if (decksBtn && !decksBtn.classList.contains('active')) decksBtn.click();
+    refreshPendingBadge();
+  }
+  async function refreshPendingBadge() {
+    var badge = document.getElementById('pending-review-badge');
+    var countEl = document.getElementById('pending-review-count');
+    if (!badge || !window.deckReview || !window.cloudSync || !window.cloudSync.isAuthenticated()) {
+      if (badge) badge.hidden = true; return;
+    }
+    try {
+      var n = await window.deckReview.countAssignedPendingReviews();
+      if (countEl) countEl.textContent = String(n);
+      badge.hidden = !(n > 0);
+      badge.setAttribute('aria-label', n + ' pending review' + (n === 1 ? '' : 's'));
+    } catch (e) { badge.hidden = true; }
+  }
+  window.openDeckReview = open;
+  window.refreshPendingReviewBadge = refreshPendingBadge;
+  var badgeBtn = document.getElementById('pending-review-badge');
+  if (badgeBtn) badgeBtn.addEventListener('click', function () { open('assigned'); });
+  window.addEventListener('cloud-hydrated', refreshPendingBadge);
+  refreshPendingBadge();
   syncReviewButtonVisibility();
   if (window.subscribe) {
     window.subscribe(function (next, prev) {
@@ -609,15 +627,37 @@ document.addEventListener('click', function (e) {
   modal.querySelectorAll('[data-review-back]').forEach(function (btn) {
     btn.addEventListener('click', function () { showView('main'); });
   });
-  openBtn.addEventListener('click', open);
+  openBtn.addEventListener('click', function () { open('main'); });
   document.getElementById('deck-review-close').addEventListener('click', close);
+  var closeX = document.getElementById('deck-review-close-x');
+  if (closeX) closeX.addEventListener('click', close);
   modal.addEventListener('click', function (e) { if (e.target === modal) close(); });
   document.addEventListener('keydown', function (e) {
     if (e.key === 'Escape' && modal.classList.contains('visible')) close();
   });
 
   var inviteBtn = document.getElementById('deck-review-invite-submit');
+  function fieldError(id, msg) {
+    var el = document.getElementById(id);
+    if (el) { el.textContent = msg || ''; el.hidden = !msg; }
+  }
   if (inviteBtn) inviteBtn.addEventListener('click', async function () {
+    fieldError('deck-review-invite-scope-error', '');
+    fieldError('deck-review-invite-basis-error', '');
+    try {
+      window.deckReview.validateReviewField(document.getElementById('deck-review-invite-scope').value || 'testing', 'Subject scope');
+    } catch (e) {
+      fieldError('deck-review-invite-scope-error', e.message);
+      document.getElementById('deck-review-invite-scope').focus();
+      return;
+    }
+    try {
+      window.deckReview.validateReviewField(document.getElementById('deck-review-invite-basis').value, 'Qualification basis');
+    } catch (e) {
+      fieldError('deck-review-invite-basis-error', e.message);
+      document.getElementById('deck-review-invite-basis').focus();
+      return;
+    }
     inviteBtn.disabled = true;
     try {
       if (!window.cloudSync || !window.cloudSync.isAuthenticated()) throw new Error(t('drSignInFirst', 'Sign in before submitting a deck for review.'));

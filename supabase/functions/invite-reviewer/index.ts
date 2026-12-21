@@ -34,6 +34,10 @@ function clean(value: unknown, max = 300): string {
   return String(value ?? "").trim().slice(0, max);
 }
 
+const SAFE_FIELD = /^[\p{L}\p{N}][\p{L}\p{N} .,'&()\/-]{0,499}$/u;
+function isSafeField(value: string): boolean {
+  return SAFE_FIELD.test(value) && !/[<>]/.test(value);
+}
 function escapeHtml(value: string): string {
   return value
     .replace(/&/g, "&amp;")
@@ -108,6 +112,12 @@ Deno.serve(async (req) => {
   if (!qualificationBasis) {
     return json({ error: "Qualification basis is required." }, 400);
   }
+  if (!isSafeField(subjectScope)) {
+    return json({ error: "Subject scope contains illegal characters. Use letters, numbers, spaces, and basic punctuation only." }, 400);
+  }
+  if (!isSafeField(qualificationBasis)) {
+    return json({ error: "Qualification basis contains illegal characters. Use letters, numbers, spaces, and basic punctuation only." }, 400);
+  }
   if (!/^https?:\/\//.test(redirectTo)) {
     return json({ error: "A valid redirect URL is required." }, 400);
   }
@@ -171,7 +181,7 @@ Deno.serve(async (req) => {
     .eq("user_id", reviewerId)
     .maybeSingle();
   const scopes = Array.from(
-    new Set([...(existingReviewer?.subject_scopes ?? []), subjectScope]),
+    new Set([...(existingReviewer?.subject_scopes ?? []).filter((x: string) => isSafeField(clean(x, 80))), subjectScope]),
   );
   // The inviter never sets or overwrites a reviewer's name. Keep the
   // existing reviewer name, else the account's own name, else the
@@ -209,28 +219,26 @@ Deno.serve(async (req) => {
 
   // 5. Send the custom invite email through Resend.
   const deckLine = deckName
-    ? `You have been assigned to review the deck "${deckName}" (about 15 minutes).`
-    : "You have been invited to review a deck (about 15 minutes).";
+    ? `You have been invited to review ${deckName}.`
+    : "You have been invited to review a deck.";
   const subject = deckName
     ? `Vault Recall: review request — ${deckName}`
     : "Vault Recall: you are invited to review a deck";
   const html = [
     `<p>Hi ${escapeHtml(displayName)},</p>`,
     `<p>${escapeHtml(deckLine)}</p>`,
-    `<p>Vault Recall is a study app with governed AI: three independent AIs review each deck first, and a qualified human makes the final decision. That human is you.</p>`,
-    `<p><a href="${escapeHtml(actionLink)}">Set your password and open Vault Recall</a></p>`,
-    `<p>After signing in, open <strong>Review</strong> to see the deck assigned to you. The link expires, so please use it soon. If it has expired, use "Forgot password?" on the sign-in screen.</p>`,
-    `<p>Thanks for helping verify the content.</p>`,
+    `<p><a href="${escapeHtml(actionLink)}">Sign in to Vault Recall to review</a></p>`,
+    `<p>This link expires in about an hour, please use it soon.</p>`,
   ].join("\n");
   const text = [
     `Hi ${displayName},`,
     "",
     deckLine,
     "",
-    "Set your password and open Vault Recall:",
+    "Sign in to Vault Recall to review:",
     actionLink,
     "",
-    'After signing in, open Review to see the deck assigned to you. If the link has expired, use "Forgot password?" on the sign-in screen.',
+    "This link expires in about an hour, please use it soon.",
   ].join("\n");
 
   const resendRes = await fetch("https://api.resend.com/emails", {
