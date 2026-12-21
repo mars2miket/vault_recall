@@ -15,6 +15,74 @@
   var chunkWatchdog = null;
   var speechHeartbeat = null;
   
+
+  // Background keepalive: browsers throttle timers and speech on tab
+  // switch / screen lock. A near-silent Web Audio loop keeps the page
+  // treated as actively playing audio while reading. No network, no
+  // audible sound (gain 0.0001), stops on pause/stop/finish.
+  var keepaliveCtx = null;
+  var keepaliveNodes = null;
+
+  function setMediaSession(state) {
+    try {
+      if (!('mediaSession' in navigator)) return;
+      if (state === 'playing' && window.MediaMetadata) {
+        navigator.mediaSession.metadata = new MediaMetadata({ title: 'Vault Recall', artist: 'Read aloud' });
+      }
+      navigator.mediaSession.playbackState = state;
+      if (state === 'playing') {
+        navigator.mediaSession.setActionHandler('pause', function () {
+          if (S.handleReadClick) S.handleReadClick();
+        });
+        navigator.mediaSession.setActionHandler('stop', function () {
+          if (S.handleStop) S.handleStop();
+        });
+        navigator.mediaSession.setActionHandler('play', function () {
+          if (S.handleReadClick) S.handleReadClick();
+        });
+      }
+    } catch (err) {}
+  }
+
+  S.startKeepalive = function () {
+    try {
+      var AC = window.AudioContext || window.webkitAudioContext;
+      if (!AC) return;
+      if (!keepaliveCtx) keepaliveCtx = new AC();
+      if (keepaliveCtx.state === 'suspended') keepaliveCtx.resume();
+      if (!keepaliveNodes) {
+        var osc = keepaliveCtx.createOscillator();
+        var gain = keepaliveCtx.createGain();
+        osc.frequency.value = 1;
+        gain.gain.value = 0.0001;
+        osc.connect(gain);
+        gain.connect(keepaliveCtx.destination);
+        osc.start();
+        keepaliveNodes = { osc: osc, gain: gain };
+      }
+      setMediaSession('playing');
+    } catch (err) {}
+  };
+
+  S.stopKeepalive = function (state) {
+    try {
+      if (keepaliveNodes) {
+        keepaliveNodes.osc.stop();
+        keepaliveNodes.osc.disconnect();
+        keepaliveNodes.gain.disconnect();
+        keepaliveNodes = null;
+      }
+      if (keepaliveCtx && keepaliveCtx.state === 'running') keepaliveCtx.suspend();
+    } catch (err) {}
+    setMediaSession(state || 'none');
+  };
+
+  // If the OS suspended audio while locked, revive it on return.
+  document.addEventListener('visibilitychange', function () {
+    var st = window.getState ? window.getState() : {};
+    if (!document.hidden && st.isSpeaking && !st.isPaused) S.startKeepalive();
+  });
+
   // Freezes text to what was viewed at playback start
   var activeTextSnapshot = '';
 
@@ -72,6 +140,7 @@
     chunkBaseIndex = utteranceBaseIndex;
     
     startHeartbeat();
+    S.startKeepalive();
     playCurrentChunk();
   };
 
@@ -131,6 +200,7 @@
   S.finishReading = function () {
     S.disarmWatchdog();
     stopHeartbeat();
+    S.stopKeepalive('none');
     window.setState({ lastIndex: 0, isPaused: false, isSpeaking: false });
     S.setPlayButtonState('idle');
     activeTextSnapshot = ''; // Clear out frozen text allocation

@@ -36,6 +36,7 @@
       S.isChunkTransitionCancelled = true;
       S.disarmWatchdog();
       try { S.synth.cancel(); } catch (e) {}
+      if (S.stopKeepalive) S.stopKeepalive('paused');
       window.setState({ isSpeaking: false, isPaused: true });
       S.setPlayButtonState('paused');
     } else if (st.isPaused) {
@@ -63,6 +64,7 @@
       S.isChunkTransitionCancelled = false;
     }, 200);
     S.disarmWatchdog();
+    if (S.stopKeepalive) S.stopKeepalive('none');
     window.setState({ isPaused: false, isSpeaking: false, lastIndex: 0 });
     S.currentUtterance = null;
     if (S.clearActiveTextSnapshot) S.clearActiveTextSnapshot();
