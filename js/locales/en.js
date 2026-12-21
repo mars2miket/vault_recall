@@ -100,7 +100,7 @@ window.__LOCALES__.en = {
   privacySec6Item1: "Guest data never leaves your device. You can erase it at any time by clearing your browser's storage.",
   privacySec6Item2: "Cloud data (decks, notes, test results including saved AI feedback, and usage logs) is deleted when you request account deletion. We will act on deletion requests within 30 days (automated backups may retain copies for up to 30 days before expiring).",
   privacySec6Item3: "Data sent to Google, Groq, or Cloudflare is governed by each provider's terms, and we cannot delete it from their systems.",
-  privacySec6Outro: "You can ask us what data we hold about you or request that it be deleted at any time.",
+  privacySec6Outro: "You can ask us what data we hold about you or request that it be deleted at any time. You can export all your decks and notes anytime from Settings.",
   privacySec7Title: "7. Children",
   privacySec7Body: "Vault Recall is not directed at children under 13, and we do not knowingly collect their information.",
   privacySec8Title: "8. Changes to This Policy",

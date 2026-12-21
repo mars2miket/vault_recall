@@ -100,7 +100,7 @@ window.__LOCALES__.fr = {
   privacySec6Item1: "Les données des invités ne quittent jamais votre appareil. Vous pouvez les effacer à tout moment en vidant le stockage de votre navigateur.",
   privacySec6Item2: "Les données cloud (paquets, notes, résultats de tests y compris les commentaires IA enregistrés, et journaux d'utilisation) sont supprimées lorsque vous demandez la suppression de votre compte. Nous traiterons les demandes de suppression dans un délai de 30 jours (les sauvegardes automatisées peuvent conserver des copies jusqu'à 30 jours avant d'expirer).",
   privacySec6Item3: "Les données envoyées à Google, à Groq ou à Cloudflare sont régies par les conditions de chaque fournisseur, et nous ne pouvons pas les supprimer de leurs systèmes.",
-  privacySec6Outro: "Vous pouvez nous demander quelles données nous détenons à votre sujet ou demander leur suppression à tout moment.",
+  privacySec6Outro: "Vous pouvez nous demander quelles données nous détenons à votre sujet ou demander leur suppression à tout moment. Vous pouvez exporter tous vos paquets et notes à tout moment depuis les Paramètres.",
   privacySec7Title: "7. Enfants",
   privacySec7Body: "Vault Recall ne s'adresse pas aux enfants de moins de 13 ans, et nous ne collectons pas sciemment leurs informations.",
   privacySec8Title: "8. Modifications de cette politique",

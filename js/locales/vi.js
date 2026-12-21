@@ -100,7 +100,7 @@ window.__LOCALES__.vi = {
   privacySec6Item1: "Dữ liệu của khách không bao giờ rời khỏi thiết bị của bạn. Bạn có thể xóa dữ liệu này bất cứ lúc nào bằng cách xóa bộ nhớ của trình duyệt.",
   privacySec6Item2: "Dữ liệu đám mây (bộ thẻ, ghi chú, kết quả kiểm tra bao gồm phản hồi AI đã lưu, và nhật ký sử dụng) sẽ bị xóa khi bạn yêu cầu xóa tài khoản. Chúng tôi sẽ xử lý yêu cầu xóa trong vòng 30 ngày (các bản sao lưu tự động có thể giữ lại bản sao tối đa 30 ngày trước khi hết hạn).",
   privacySec6Item3: "Dữ liệu đã gửi cho Google, Groq hoặc Cloudflare chịu sự điều chỉnh của điều khoản của từng nhà cung cấp và chúng tôi không thể xóa dữ liệu đó khỏi hệ thống của họ.",
-  privacySec6Outro: "Bạn có thể hỏi chúng tôi về dữ liệu chúng tôi đang lưu giữ về bạn hoặc yêu cầu xóa dữ liệu đó bất cứ lúc nào.",
+  privacySec6Outro: "Bạn có thể hỏi chúng tôi về dữ liệu chúng tôi đang lưu giữ về bạn hoặc yêu cầu xóa dữ liệu đó bất cứ lúc nào. Bạn có thể xuất tất cả bộ thẻ và ghi chú của mình bất cứ lúc nào từ Cài đặt.",
   privacySec7Title: "7. Trẻ em",
   privacySec7Body: "Vault Recall không hướng đến trẻ em dưới 13 tuổi và chúng tôi không cố ý thu thập thông tin của các em.",
   privacySec8Title: "8. Thay đổi đối với chính sách này",

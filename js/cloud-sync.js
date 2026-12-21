@@ -886,9 +886,17 @@
   async function setAiFeedbackOptOut(optOut) {
     if (!client || !currentUser) return false;
     var res = await client.from('profiles')
-      .upsert({ user_id: currentUser.id, ai_feedback_opt_out: !!optOut }, { onConflict: 'user_id' })
-      .select('first_name,last_name,avatar_url,ai_feedback_opt_out').single();
-    if (res.error) return false;
+      .update({ ai_feedback_opt_out: !!optOut })
+      .eq('user_id', currentUser.id)
+      .select('first_name,last_name,avatar_url,ai_feedback_opt_out').maybeSingle();
+    if (!res.error && !res.data) {
+      var row = { user_id: currentUser.id, ai_feedback_opt_out: !!optOut };
+      if (currentProfile && currentProfile.first_name) row.first_name = currentProfile.first_name;
+      if (currentProfile && currentProfile.last_name) row.last_name = currentProfile.last_name;
+      res = await client.from('profiles').upsert(row, { onConflict: 'user_id' })
+        .select('first_name,last_name,avatar_url,ai_feedback_opt_out').single();
+    }
+    if (res.error) { console.error('AI feedback opt-out save failed', res.error); return false; }
     currentProfile = res.data;
     currentProfileUserId = currentUser.id;
     syncAiFeedbackToggle();
