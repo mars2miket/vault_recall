@@ -872,10 +872,10 @@ test('old #/review/mine alias opens My requests and rewrites to my-requests', as
   await expect(page.locator('#deck-review-view-mine')).toBeVisible();
   // Detail return-view alias: .../mine restores the detail and the
   // hash is rewritten with my-requests.
-  await page.goto('/#/review/detail/' + REQUEST_ID + '/mine');
+  await page.goto('/#/review/detail/' + REQUEST_ID + '/mine'); // old order still works
   await expect(page.locator('#deck-review-detail')).toBeVisible();
   await expect.poll(() => page.evaluate(() => window.location.hash))
-    .toBe('#/review/detail/' + REQUEST_ID + '/my-requests');
+    .toBe('#/review/my-requests/detail/' + REQUEST_ID);
   await page.locator('#deck-review-detail .deck-review-back').click();
   await expect(page.locator('#deck-review-view-mine')).toBeVisible();
   await expect.poll(() => page.evaluate(() => window.location.hash))
@@ -884,11 +884,43 @@ test('old #/review/mine alias opens My requests and rewrites to my-requests', as
   await page.goto('/#/review/detail/' + REQUEST_ID + '/assigned');
   await expect(page.locator('#deck-review-detail')).toBeVisible();
   await expect.poll(() => page.evaluate(() => window.location.hash))
-    .toBe('#/review/detail/' + REQUEST_ID + '/decks-to-review');
+    .toBe('#/review/decks-to-review/detail/' + REQUEST_ID);
   await page.locator('#deck-review-detail .deck-review-back').click();
   await expect(page.locator('#deck-review-view-assigned')).toBeVisible();
   await expect.poll(() => page.evaluate(() => window.location.hash))
     .toBe('#/review/decks-to-review');
+});
+
+test('items 63 and 65: Settings first name, detail URL breadcrumb order', async ({ page }) => {
+  const calls = [];
+  await seed(page);
+  await mockSupabase(page, calls);
+  await openAndSubmit(page, { stopAfterSubmit: true });
+  // 65 click path (Mike): My requests, click the deck row, hash must
+  // be breadcrumb order, never #/review/detail/<id>/my-requests.
+  await page.getByRole('button', { name: 'My requests ›' }).click();
+  await expect(page.locator('#deck-review-view-mine')).toBeVisible();
+  await page.locator('#deck-review-mine .deck-review-row').first().click();
+  await expect(page.locator('#deck-review-detail')).toBeVisible();
+  await expect.poll(() => page.evaluate(() => window.location.hash))
+    .toBe('#/review/my-requests/detail/' + REQUEST_ID);
+  await page.locator('#deck-review-detail .deck-review-back').click();
+  await expect.poll(() => page.evaluate(() => window.location.hash))
+    .toBe('#/review/my-requests');
+  // 65: new order restores on refresh.
+  await page.goto('/#/review/my-requests/detail/' + REQUEST_ID);
+  await expect(page.locator('#deck-review-detail')).toBeVisible();
+  await expect.poll(() => page.evaluate(() => window.location.hash))
+    .toBe('#/review/my-requests/detail/' + REQUEST_ID);
+  await page.reload();
+  await expect(page.locator('#deck-review-detail')).toBeVisible();
+  await expect.poll(() => page.evaluate(() => window.location.hash))
+    .toBe('#/review/my-requests/detail/' + REQUEST_ID);
+  // 63: profile first name (mock profile is Test User) in Settings.
+  await page.locator('#deck-review-close').click();
+  await page.locator('#settings-toggle').click();
+  await expect(page.locator('#account-first-name')).toBeVisible();
+  await expect(page.locator('#account-first-name')).toHaveText('Test');
 });
 
 test('items 56-59: main Back, sub-screen Close, email-first invite, admin routes, privacy route', async ({ page }) => {

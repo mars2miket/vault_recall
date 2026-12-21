@@ -75,6 +75,34 @@ test.describe('AI Governance page (guest)', () => {
     await expect(ws).not.toContainText('Privacy consent gate');
   });
 
+test('item 64: clicking tile corner toggles popup', async ({ page }) => {
+  await boot(page);
+  await openSection(page, 'governance');
+  // Governance re-renders async (cached aggregates, CI metrics),
+  // replacing card nodes and dropping gov-open. Wait until the
+  // first card node survives unchanged, re-locate before every
+  // click, and never scrollIntoView (detaches mid-scroll).
+  const card = () => page.locator('#governance-workspace .gov-card').nth(0);
+  await expect(page.locator('#governance-workspace .gov-card')).toHaveCount(7);
+  await expect.poll(async () => {
+    await card().evaluate((el) => { el.dataset.stableMark = '1'; });
+    await page.waitForTimeout(600);
+    return card().evaluate((el) => el.dataset.stableMark === '1').catch(() => false);
+  }, { timeout: 10000 }).toBe(true);
+  // Corner click, guarded so a retry after a re-render cannot
+  // double-toggle a card that already reached the target state.
+  const cornerToggle = async (wantOpen) => {
+    await expect(async () => {
+      const isOpen = await card().evaluate((el) => el.classList.contains('gov-open'));
+      if (isOpen !== wantOpen) await card().click({ position: { x: 4, y: 4 } });
+      await expect(card()).toHaveClass(wantOpen ? /gov-open/ : /^(?!.*gov-open).*$/, { timeout: 1000 });
+    }).toPass({ timeout: 10000 });
+  };
+  await cornerToggle(true);
+  await expect(card().locator('.gov-card-body')).toBeVisible();
+  await cornerToggle(false);
+});
+
 test('Usage provider names are bold and expanded dropdown stands out from page', async ({ page }) => {
     await page.addInitScript(() => {
       localStorage.setItem('vault-recall:govAggregates', JSON.stringify({

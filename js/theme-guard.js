@@ -31,7 +31,7 @@
       // paint so it does not flash while sign-in hydration restores the
       // sheet. Guests/signed-out (no saved session) are never covered;
       // main.js removes the class when the sheet opens or restore ends.
-      if (/^#\/review(-queue|\/(my-requests|mine|decks-to-review|assigned|admin\/assignment-queue|admin\/invite-tracking|admin|queue|invites|detail\/[^/]+\/(my-requests|mine|decks-to-review|assigned|main)))?$/.test(window.location.hash || '')) {
+      if (/^#\/review(-queue|\/(my-requests|mine|decks-to-review|assigned|admin\/assignment-queue|admin\/invite-tracking|admin|queue|invites|(my-requests|mine|decks-to-review|assigned)\/detail\/[^/]+|detail\/[^/]+(\/(my-requests|mine|decks-to-review|assigned|main))?))?$/.test(window.location.hash || '')) {
         root.classList.add('review-restore-pending');
       }
     }

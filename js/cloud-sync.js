@@ -183,6 +183,14 @@
     if (accBtn) {
       accBtn.classList.toggle('signed-in', isCloud || !!window.storage.get('accountRole', null));
     }
+    // Item 63: Settings profile row shows the signed-in first name.
+    var nameEl = document.getElementById('account-first-name');
+    if (nameEl) {
+      var firstName = (isCloud && currentProfile && currentProfileUserId === currentUser.id)
+        ? String(currentProfile.first_name || '').trim() : '';
+      nameEl.textContent = firstName;
+      nameEl.hidden = !firstName;
+    }
   }
 
   // ─── Hydration from Supabase ─────────────────────────────────────────────

@@ -76,7 +76,7 @@
     detailLines.forEach(function (line) { list.appendChild(el('li', null, line)); });
     body.appendChild(list);
     card.appendChild(body);
-    head.addEventListener('click', function () {
+    function toggleCard() {
       var open = body.hidden;
       document.querySelectorAll('.gov-card.gov-open').forEach(function (other) {
         if (other === card) return;
@@ -87,6 +87,15 @@
       body.hidden = !open;
       head.setAttribute('aria-expanded', String(open));
       card.classList.toggle('gov-open', open);
+    }
+    head.addEventListener('click', toggleCard);
+    // Item 64: whole tile face triggers the popup, not only the
+    // center head button. Clicks inside the open popup body do not
+    // toggle; head clicks are handled above (no double toggle).
+    card.addEventListener('click', function (e) {
+      if (e.target.closest && (e.target.closest('.gov-card-head') ||
+          e.target.closest('.gov-card-body'))) return;
+      toggleCard();
     });
     return card;
   }

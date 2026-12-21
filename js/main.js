@@ -324,7 +324,7 @@ document.addEventListener('click', function (e) {
   // Item 48: the current review view lives in the URL hash
   // (#/review, #/review/my-requests, #/review/decks-to-review, #/review/admin,
   // #/review/admin/assignment-queue, #/review/admin/invite-tracking,
-  // #/review/detail/<id>/<from>)
+  // #/review/<from>/detail/<id>; old #/review/detail/<id>/<from> still parses and rewrites)
   // so a refresh restores it instead of dropping back to Decks.
   // The old #/review/mine (and detail .../mine) still works as an
   // alias; new hashes always write my-requests. Internal view names
@@ -333,6 +333,12 @@ document.addEventListener('click', function (e) {
   var REVIEW_SLUG = { mine: 'my-requests', assigned: 'decks-to-review', queue: 'admin/assignment-queue', invites: 'admin/invite-tracking' };
   var REVIEW_VIEW = { 'my-requests': 'mine', mine: 'mine', 'decks-to-review': 'assigned', assigned: 'assigned', 'admin/assignment-queue': 'queue', queue: 'queue', 'admin/invite-tracking': 'invites', invites: 'invites' };
   function reviewSlug(view) { return REVIEW_SLUG[view] || view; }
+  // Item 65: breadcrumb order, e.g. #/review/my-requests/detail/<id>.
+  function detailHash(id, from) {
+    return (from && from !== 'main')
+      ? '#/review/' + reviewSlug(from) + '/detail/' + encodeURIComponent(id)
+      : '#/review/detail/' + encodeURIComponent(id);
+  }
   var routeActive = false;
   var restoreRoute = null; // parsed hash waiting for auth/hydration
   var pendingDetailId = null;
@@ -341,6 +347,12 @@ document.addEventListener('click', function (e) {
     if (hash === '#/review-queue') return { view: 'queue' }; // admin email deep link
     var m = (hash || '').match(/^#\/review(?:\/(my-requests|mine|decks-to-review|assigned|admin\/assignment-queue|admin\/invite-tracking|admin|queue|invites))?$/);
     if (m) return { view: REVIEW_VIEW[m[1]] || m[1] || 'main' };
+    m = (hash || '').match(/^#\/review\/(my-requests|mine|decks-to-review|assigned)\/detail\/([^/]+)$/);
+    if (m) return { view: 'detail', id: decodeURIComponent(m[2]),
+      from: REVIEW_VIEW[m[1]] || m[1] };
+    if ((m = (hash || '').match(/^#\/review\/detail\/([^/]+)$/))) {
+      return { view: 'detail', id: decodeURIComponent(m[1]), from: 'main' };
+    }
     m = (hash || '').match(/^#\/review\/detail\/([^/]+)\/(my-requests|mine|decks-to-review|assigned|main)$/);
     if (m) return { view: 'detail', id: decodeURIComponent(m[1]),
       from: REVIEW_VIEW[m[2]] || m[2] };
@@ -353,7 +365,7 @@ document.addEventListener('click', function (e) {
     if (pendingAdminView && currentView === 'main') return;
     var hash = '#/review';
     if (currentView === 'detail' && selected && selected.id) {
-      hash += '/detail/' + encodeURIComponent(selected.id) + '/' + reviewSlug(detailReturnView);
+      hash += detailHash(selected.id, detailReturnView).slice('#/review'.length);
     } else if (currentView !== 'main' && currentView !== 'detail') {
       hash += '/' + reviewSlug(currentView);
     }
@@ -1233,7 +1245,13 @@ document.addEventListener('click', function (e) {
       // Already on this view/detail (boot timers and cloud-hydrated
       // re-fire restore): do not reopen and wipe the form.
       if (route.view === currentView &&
-          (route.view !== 'detail' || (selected && selected.id === route.id))) return;
+          (route.view !== 'detail' || (selected && selected.id === route.id))) {
+        // Item 65: even when already on this detail, an old-order hash
+        // (#/review/detail/<id>/my-requests) must rewrite to breadcrumb
+        // order instead of staying in the address bar.
+        if (route.view === 'detail') { detailReturnView = route.from; syncReviewRoute(); }
+        return;
+      }
       // Hash edited by hand while open: follow it.
       if (route.view === 'detail') {
         detailReturnView = route.from;
@@ -1265,7 +1283,7 @@ document.addEventListener('click', function (e) {
       // refresh during loading still restores the same detail.
       try {
         window.history.replaceState(null, '',
-          '#/review/detail/' + encodeURIComponent(route.id) + '/' + reviewSlug(route.from));
+          detailHash(route.id, route.from));
       } catch (e) { /* hash stays */ }
     } else {
       open(route.view);
