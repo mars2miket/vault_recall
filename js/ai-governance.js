@@ -30,6 +30,27 @@
     return window.VR_GOVERNANCE_STATS || null;
   }
 
+  // CI-written metrics (backlog item 25): test counts and run date from
+  // js/governance-metrics.json, written by CI after each test run.
+  // Same-origin static file, no user data. Falls back to the static
+  // governance-stats.js numbers until CI has written real ones.
+  var ciMetrics = null;
+  function fetchCiMetrics() {
+    if (fetchCiMetrics._done || typeof fetch !== 'function') return;
+    fetchCiMetrics._done = true;
+    fetch('js/governance-metrics.json', { cache: 'no-store' })
+      .then(function (res) { return res.ok ? res.json() : null; })
+      .then(function (data) {
+        if (data && data.tests) {
+          ciMetrics = data;
+          if (window.getState && window.getState().viewMode === 'governance') {
+            renderGovernance();
+          }
+        }
+      })
+      .catch(function () { /* static fallback stays */ });
+  }
+
   // ─── Rendering ───────────────────────────────────────────────────────────
   var AGG_KEY = 'vault-recall:govAggregates';
 
@@ -46,7 +67,7 @@
     var headText = el('span', 'gov-card-head-text');
     headText.appendChild(el('span', 'gov-lbl', label));
     if (value) headText.appendChild(el('span', 'gov-val', value));
-    if (detail) headText.appendChild(el('span', 'gov-detail', detail));
+    if (detail) { var detailEl = el('span', 'gov-detail', detail); detailEl.style.whiteSpace = 'pre-line'; headText.appendChild(detailEl); }
     head.appendChild(headText);
     card.appendChild(head);
     var body = el('div', 'gov-card-body');
@@ -97,6 +118,7 @@
     var s = stats();
     if (!container || !s) return;
     var agg = cachedAggregates();
+    fetchCiMetrics();
     if (!renderGovernance._cacheFetched && window.supabaseClient &&
         typeof window.supabaseClient.rpc === 'function') {
       renderGovernance._cacheFetched = true;
@@ -187,7 +209,11 @@
         t('govPanelLine1', 'One AI reviews the submitted deck and flags card problems'),
         t('govPanelLine2', 'The other two AIs independently score that review'),
         t('govPanelLine3', 'The shadow gap is their disagreement: a small gap means agreement, a wide gap goes to a human first'),
-        t('govPanelLine4', 'A human makes the final decision — the panel never approves or rejects a deck')
+        t('govPanelLine4', 'A human makes the final decision — the panel never approves or rejects a deck'),
+        panel && panel.repeatability
+          ? t('govPanelRepeat', 'Repeat reviews of the same deck: {same} of {n} reached the same call',
+              { same: panel.repeatability.sameCall, n: panel.repeatability.repeats })
+          : t('govPanelRepeatPending', 'Repeatability tracking starts once repeat panel runs are aggregated')
       ], 'gov-bg-panel'));
 
     var liveCard = expandableCard(
@@ -202,30 +228,69 @@
       .appendChild(el('span', 'gov-badge', t('govDraftBadge', 'Draft set — pending expert review')));
     grid.appendChild(liveCard);
 
+    var ciTests = ciMetrics && ciMetrics.tests ? ciMetrics.tests : null;
+    var testLines = [
+      t('govTestsLine1', 'Playwright regression coverage in GitHub Actions'),
+      t('govTestsLine2', 'Consent enforcement, governed deck review, AI panel badges, mocked AI, rate limits, library, Insights graph')
+    ];
+    if (ciMetrics && ciMetrics.serverTests) {
+      testLines.push(t('govServerTestsLine',
+        'Server-side API checks: {passed} passed · consent, sanitizer, rate limit, cross-user privacy',
+        { passed: ciMetrics.serverTests.passed }));
+    }
+    if (ciMetrics && ciMetrics.generatedAt) {
+      testLines.push(t('govTestsRunDate', 'Last CI run: {date}',
+        { date: ciMetrics.generatedAt.slice(0, 10) }));
+    }
     grid.appendChild(expandableCard(
-      t('govTests', 'Automated tests'), String(s.tests.count),
-      t('govTestsDetail2', 'passed · +{skipped} skipped · CI on every push', { skipped: s.tests.skippedInCi }),
-      [
-        t('govTestsLine1', 'Playwright regression coverage in GitHub Actions'),
-        t('govTestsLine2', 'Consent enforcement, governed deck review, AI panel badges, mocked AI, rate limits, library, Insights graph')
-      ], 'gov-bg-tests'));
+      t('govTests', 'Automated tests'),
+      String(ciTests ? ciTests.passed : s.tests.count),
+      t('govTestsDetail2', 'passed · +{skipped} skipped · CI on every push',
+        { skipped: ciTests ? ciTests.skipped : s.tests.skippedInCi }),
+      testLines, 'gov-bg-tests'));
 
-    var usageLines = agg ? [
+    // Tile 7 swap: per-provider metrics on the tile face; the summary
+    // line moves into the expanded text.
+    var usageFace = agg ? [
       providerLine('Gemini', agg.providers && agg.providers.gemini),
       providerLine('Groq', agg.providers && agg.providers.groq),
-      providerLine('Cloudflare', agg.providers && agg.providers.cloudflare),
+      providerLine('Cloudflare', agg.providers && agg.providers.cloudflare)
+    ].join('\n') : t('govUsageRefresh', 'Tap Refresh for live tokens, calls, and average latency per provider');
+    var usageLines = [
+      t('govUsageDetail', 'Tokens · calls · average latency, all three providers'),
       t('govUsageAgg', 'Aggregates only — no user data leaves the server')
-    ] : [t('govUsageRefresh', 'Tap Refresh for live tokens, calls, and average latency per provider')];
-    grid.appendChild(expandableCard(
-      t('govUsage', 'Usage'), null,
-      t('govUsageDetail', 'Tokens · calls · average latency, all three providers'), usageLines, 'gov-bg-usage'));
+    ];
+    var usageCard = expandableCard(
+      t('govUsage', 'Usage'), null, usageFace, usageLines, 'gov-bg-usage');
+    var usageDetailEl = usageCard.querySelector('.gov-detail');
+    if (usageDetailEl) {
+      usageDetailEl.classList.add('gov-usage-face');
+      if (agg) {
+        // Bold only the provider name on each face line. Names are
+        // static; everything is inserted as text nodes, never HTML.
+        usageDetailEl.textContent = '';
+        usageFace.split('\n').forEach(function (line, i) {
+          if (i) usageDetailEl.appendChild(document.createElement('br'));
+          var cut = line.indexOf(':');
+          if (cut > 0) {
+            usageDetailEl.appendChild(el('strong', 'gov-provider-name', line.slice(0, cut)));
+            usageDetailEl.appendChild(document.createTextNode(line.slice(cut)));
+          } else {
+            usageDetailEl.appendChild(document.createTextNode(line));
+          }
+        });
+      }
+    }
+    grid.appendChild(usageCard);
 
     container.appendChild(grid);
     container.appendChild(el('p', 'gov-sub',
       t('govSubtitle2', 'How AI is governed in Vault Recall — measured results and consent controls. Public and read-only.')));
     container.appendChild(el('p', 'gov-verified',
-      t('govLastVerified', 'Last verified') + ': ' + s.lastVerified + ' · ' +
-      t('govCiGreen', 'CI green') + ' ' + s.tests.lastGreen));
+      t('govLastVerified', 'Last verified') + ': ' +
+      (ciMetrics && ciMetrics.generatedAt ? ciMetrics.generatedAt.slice(0, 10) : s.lastVerified) +
+      ' · ' + t('govCiGreen', 'CI green') + ' ' +
+      (ciMetrics && ciMetrics.generatedAt ? ciMetrics.generatedAt.slice(0, 10) : s.tests.lastGreen)));
 
     var bar = document.querySelector('.mobile-playback-bar');
     if (bar) bar.style.display = 'none';

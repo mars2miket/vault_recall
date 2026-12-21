@@ -1,0 +1,688 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="light">
+
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+  <title>Vault Recall</title>
+  <link rel="icon" type="image/png" sizes="32x32" href="icons/favicon-32.png">
+  <link rel="icon" type="image/png" sizes="16x16" href="icons/favicon-16.png">
+  <link rel="manifest" href="manifest.json">
+  <meta name="theme-color" content="#4f46c8">
+  <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+
+  <link rel="stylesheet" href="styles/tokens.css">
+  <link rel="stylesheet" href="styles/reset.css">
+  <link rel="stylesheet" href="styles/layout.css">
+  <link rel="stylesheet" href="styles/components.css">
+  <link rel="stylesheet" href="styles/responsive.css">
+  <link rel="stylesheet" href="styles/qbank.css">
+
+  <script>
+    // Synchronously pull saved config to prevent theme/view flash.
+    (function () {
+      var PREFIX = 'vault-recall:';
+      function get(key, fallback) {
+        try {
+          var raw = localStorage.getItem(PREFIX + key);
+          return raw === null ? fallback : JSON.parse(raw);
+        } catch (e) { return fallback; }
+      }
+      var theme = get('theme', 'light');
+      if (['dark', 'light'].indexOf(theme) === -1) theme = 'light';
+      var view = get('viewMode', 'lists');
+      var lang = get('lang', 'en');
+
+      var root = document.documentElement;
+      root.setAttribute('data-theme', theme);
+      root.setAttribute('data-view-mode', view);
+      root.setAttribute('data-lang', lang);
+      root.setAttribute('lang', lang);
+      try { if (localStorage.getItem('vault-recall:supabase-auth')) root.classList.add('cloud-loading'); } catch (e) {}
+      document.body && document.body.setAttribute('data-view-mode', view);
+    })();
+  </script>
+</head>
+
+<body>
+
+  <!-- SVG gradient defs used by all playback buttons -->
+  <svg width="0" height="0" style="position:absolute;" aria-hidden="true">
+    <defs>
+      <linearGradient id="gradB" x1="0%" y1="0%" x2="100%" y2="100%">
+        <stop offset="0%" stop-color="#7c5ce8" />
+        <stop offset="55%" stop-color="#2f5c9c" />
+        <stop offset="100%" stop-color="#0b4f5c" />
+      </linearGradient>
+    </defs>
+  </svg>
+
+  <div class="app-shell">
+
+    <!-- ══════════════════ TOP BAR ══════════════════ -->
+    <header class="top-sticky-bar">
+      <div class="brand">
+
+        <img class="brand-icon" src="icons/icon-192.png" alt="" width="28" height="28">
+        <span class="brand-name">Vault Recall</span>
+      </div>
+
+      <nav class="desktop-study-nav" aria-label="Study">
+        <div class="seg-toggle" id="seg-toggle">
+          <button class="seg-btn active" data-mode="lists" type="button" data-i18n="decks">Decks</button>
+          <button class="seg-btn" data-mode="notes" type="button" data-i18n="notes">Notes</button>
+          <button id="qbank-open-btn" class="seg-btn" type="button" data-i18n="qbankBtn" data-i18n-title="questionBank">Q Bank</button>
+          <button class="seg-btn" data-mode="analytics" type="button" data-i18n="dashboard">Insights</button>
+        </div>
+      </nav>
+
+      <div class="topbar-actions">
+        <button class="seg-btn governance-nav-btn" data-mode="governance" type="button" data-i18n="aiGovernance">AI Governance</button>
+        <button id="sync-pill" class="sync-pill" type="button" data-i18n="syncNotSynced" data-i18n-title="privacyConsentTitle">Not synced</button>
+
+        <button id="settings-toggle" class="icon-btn" type="button" aria-label="Settings">
+          <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>
+        </button>
+        <button id="account-indicator" class="account-indicator" type="button" aria-label="Guest, local only" title="Guest · Local only">Guest</button>
+      </div>
+    </header>
+
+    <!-- ══════════════════ LAYOUT ══════════════════ -->
+    <div class="app-layout-container">
+      <div class="sidebar-wrapper open" id="sidebar-wrapper">
+        <aside class="library-sidebar" id="library-sidebar" aria-label="Library">
+          <div class="library-head">
+            <strong id="library-title">Decks</strong>
+            <select id="library-sort" hidden class="library-sort" aria-label="Sort">
+              <option value="recent" data-i18n="sortRecent">Recently opened</option>
+              <option value="name" data-i18n="sortName">Name A–Z</option>
+              <option value="count" data-i18n="sortCount">Card count</option>
+            </select>
+            <button id="library-sort-dir" hidden class="library-sort-dir" type="button" aria-label="Reverse sort">↓</button>
+          </div>
+          <div class="library-folder-tools">
+            <input id="library-search" class="library-search" type="search" data-i18n-placeholder="librarySearch" placeholder="Search titles and content…">
+            <div class="library-select-row"><button id="library-select-mode" type="button">Organize</button><span id="library-add-folder-slot"></span></div>
+            <button id="library-new-folder" class="library-sort-dir" type="button">+ Folder</button>
+          </div>
+          <div id="library-bulk-tools" class="library-bulk-tools" hidden>
+            <div id="library-move-choices" class="library-move-choices" hidden></div>
+            <button id="library-bulk-move" type="button">Move selected</button>
+          </div>
+          
+          <div id="library-list" class="library-list"></div>
+        </aside>
+
+        <!-- ══════════════════ MAIN WORKSPACE ══════════════════ -->
+        <main class="input-workspace">
+
+          <!-- Onboarding hint -->
+          <div class="onboarding-backdrop" id="onboarding-backdrop" aria-hidden="true" hidden></div>
+          <div class="hint-card" id="onboarding-hint" hidden>
+            <h4 data-i18n="onboardingTitle">Welcome to Vault Recall</h4>
+            <p data-i18n="onboardingBody">Turn any two-column list into a study deck.</p>
+            <ul class="hint-list">
+              <li data-i18n="onboardingBullet0">Add a term and definition to each row in Decks.</li>
+              <li data-i18n="onboardingBullet1">Use Cards to flip through the deck and practice. Use Start Quiz when you are ready to test yourself and track what you missed.</li>
+              <li data-i18n="onboardingBullet2">Press ▶ to hear Decks or Notes read aloud.</li>
+              <li data-i18n="onboardingBullet3">Guest data stays in this browser. Clearing browser storage will remove it. Signed-in users can sync after accepting the Privacy Policy.</li>
+            </ul>
+            <div class="hint-actions">
+              <button class="modal-btn confirm" id="onboarding-dismiss" type="button" data-i18n="onboardingDismiss">Dismiss</button>
+            </div>
+          </div>
+
+          <!-- View toggle + dynamic dropdown + management -->
+          <div class="view-switch">
+            <div class="view-switch-top">
+              <div class="mobile-nav" id="mobile-nav">
+                <button id="mobile-nav-btn" class="mobile-nav-btn" type="button" aria-haspopup="true" aria-expanded="false">
+                  <span id="mobile-nav-label">Decks</span><span aria-hidden="true">▾</span>
+                </button>
+                <div id="mobile-nav-menu" class="mobile-nav-menu" role="menu">
+                  <button class="mobile-nav-item" data-mode="lists" type="button" data-i18n="decks">Decks</button>
+                  <button class="mobile-nav-item" data-mode="notes" type="button" data-i18n="notes">Notes</button>
+                  <button class="mobile-nav-item" id="mobile-nav-qbank" type="button" data-i18n="qbankBtn">Q Bank</button>
+                  <button class="mobile-nav-item" data-mode="analytics" type="button" data-i18n="dashboard">Insights</button>
+                  <button class="mobile-nav-item" data-mode="governance" type="button" data-i18n="aiGovernance">AI Governance</button>
+                </div>
+              </div>
+            </div>
+
+            <div class="view-row">
+              <select id="view-select" class="ctrl-select"></select>
+              <div class="vs-dd">
+                <button type="button" id="vs-btn" class="ctrl-select vs-btn"></button>
+                <div id="vs-list" class="vs-list"></div>
+              </div>
+              <button id="mgmt-menu-btn" class="mgmt-btn" type="button" aria-label="List actions" aria-haspopup="true" aria-expanded="false" data-i18n-title="moreOptions">⋯</button>
+
+              <div class="mgmt-group" id="mgmt-group">
+                <button id="mgmt-new-btn" class="mgmt-btn" type="button" data-i18n-title="addList" data-i18n="addList">New</button>
+                <button id="list-export-btn" class="mgmt-btn" type="button" data-i18n-title="expList" data-i18n="expList">Exp</button>
+                <button id="list-import-btn" class="mgmt-btn" type="button" data-i18n-title="impList" data-i18n="impList">Imp</button>
+                <button id="mgmt-delete-btn" class="mgmt-btn" type="button" data-i18n-title="deleteList" data-i18n="delete">Delete 🗑</button>
+                <button id="deck-review-open-btn" class="mgmt-btn" type="button" data-i18n="drReviewBtn">Review</button>
+              </div>
+            </div>
+          </div>
+
+          <h2 id="active-item-title" class="active-item-title"></h2>
+          <!-- ═══════════════ ANALYTICS WORKSPACE ═══════════════ -->
+          <div id="analytics-workspace"></div>
+
+          <!-- ═══════════════ AI GOVERNANCE WORKSPACE ═══════════════ -->
+          <div id="governance-workspace"></div>
+
+          <!-- ═══════════════ LIST WORKSPACE ═══════════════ -->
+          <div id="grid-workspace">
+            <div id="spreadsheet-container" class="spreadsheet-grid">
+              <div class="cell header-cell" data-col="A">
+                <div class="header-split-wrapper">
+                  <span class="header-label" data-col="A" data-i18n="hideColA">👁 Term</span>
+                  <button class="header-sort-btn" data-i18n-title="sort" aria-label="Sort column A">⇅</button>
+                </div>
+                <div class="resizer"></div>
+              </div>
+              <div class="cell header-cell" data-col="B">
+                <div class="header-split-wrapper">
+                  <span class="header-label" data-col="B" data-i18n="hideColB">👁 Definition</span>
+                  <button class="header-sort-btn" data-i18n-title="sort" aria-label="Sort column B">⇅</button>
+                </div>
+              </div>
+            </div>
+
+            <div class="grid-footer">
+              <button id="card-study-open-btn" class="start-test-btn card-study-open-btn" type="button" data-i18n="csStudyBtn">Cards</button>
+              <button id="start-test-btn" class="start-test-btn" type="button" data-i18n="startTestBtn" disabled>Start Quiz</button>
+            </div>
+          </div>
+
+          <!-- ═══════════════ NOTES WORKSPACE ═══════════════ -->
+          <div id="notes-workspace">
+            <textarea id="note-area" placeholder="Type or paste your note..." spellcheck="false"></textarea>
+            <div id="note-resizer"></div>
+          </div>
+
+          <!-- ═══════════════ PRIVACY WORKSPACE ═══════════════ -->
+<div id="privacy-workspace">
+  <!-- Reused existing key: examBackBtn ("← Back" / "← Quay lại") -->
+  <button id="privacy-back-btn" class="mgmt-btn" type="button" style="margin-bottom: 20px;" data-i18n="examBackBtn">← Back</button>
+  <div id="privacy-consent-cta" class="privacy-consent-cta">
+    <span data-i18n="privacyConsentCta">Cloud sync and AI feedback are off until you accept the current Privacy Policy.</span>
+    <button id="privacy-page-agree" class="privacy-agree-btn" type="button" data-i18n="privacyConsentAgree">I Agree</button>
+  </div>
+  
+  <!-- Reused existing key: privacyPolicy ("Privacy Policy" / "Chính sách bảo mật") -->
+  <h1 data-i18n="privacyPolicy">Privacy Policy</h1>
+  
+  <p data-i18n="privacyLastUpdated">Last updated: December 2026</p>
+
+<h2 data-i18n="privacySec1Title">1. Information We Collect and Store</h2>
+<ul>
+  <li data-i18n="privacySec1Item1">Guests. If you use Vault Recall without signing in, we do not collect or store your decks, notes, or test results. They stay only on your device.</li>
+  <li data-i18n="privacySec1Item2">Signed-in users. If you sign in with an invited account, we store your account sign-in information (your email address and an account identifier) and the content you create: decks, notes, and test results. This data is stored in our database so it can sync across your devices. Generated AI feedback is cached locally in your browser's storage on your device, while our database logs only basic usage timestamps to enforce daily rate limits.</li>
+  <li data-i18n="privacySec1Item3">Technical logs. Our website host and hosting providers may keep standard server logs, such as IP address and browser type, as part of normal operation. We do not use them to identify or profile you.</li>
+</ul>
+
+<h2 data-i18n="privacySec2Title">2. How We Use Your Information</h2>
+<p data-i18n="privacySec2Body">We use your cloud-synced data to sync your content across your devices, to operate your account, and to generate AI quiz feedback IF that feature is enabled. We do not use your data for marketing or profiling.</p>
+
+<h2 data-i18n="privacySec3Title">3. AI Features, Google Gemini, and Groq</h2>
+<ul>
+  <li data-i18n="privacySec3Item1">Signed-in users only. AI quiz feedback is available only to signed-in users via our server function. Guests do not have access to AI features, so guest content is never sent to Google or Groq.</li>
+  <li data-i18n="privacySec3Item2">What is sent. When you complete a quiz with missed questions while signed in and online, the relevant quiz details—the question prompt, your selected or skipped answer, and the correct answer—are sent through our secure database to Google's Gemini API. Gemini's feedback, together with those quiz details, may then be sent to Groq so a second AI model can score whether the feedback is accurate and grounded. The feedback and judge score are returned to your browser and saved with the test result.</li>
+  <li data-i18n="privacySec3Item3">Google Gemini Free Tier. We currently use Google's free Gemini API tier. Under Google's terms for unpaid services, Google may use submitted content and responses to improve its products and may have human reviewers read them. Please DO NOT enter personal, confidential, or sensitive information into decks that may be used in quizzes.</li>
+  <li data-i18n="privacySec3Item4">Accuracy. AI-generated feedback is optional and may be inaccurate, so please verify it.</li>
+</ul>
+
+<h2 data-i18n="privacySec4Title">4. Data Sharing and Disclosure</h2>
+<p data-i18n="privacySec4Intro">We do not sell, rent, or trade your personal information or content. We share data only with:</p>
+<ul>
+  <li data-i18n="privacySec4Item1">Our database, authentication, and serverless function provider, which stores cloud-synced data and processes AI requests to provide the service.</li>
+  <li data-i18n="privacySec4Item2">Google (Gemini API) and Groq, only when signed-in users trigger AI quiz feedback, as described in Section 3.</li>
+</ul>
+<p data-i18n="privacySec4Outro">We may also disclose information if required by law.</p>
+
+<h2 data-i18n="privacySec5Title">5. Data Security</h2>
+<p data-i18n="privacySec5Body">All connections to the cloud service use HTTPS. Cloud accounts are invite-only, and each account can access only its own data. This is enforced at the database level not just in the app. No system is perfectly secure, and we cannot guarantee absolute security.</p>
+
+<h2 data-i18n="privacySec6Title">6. Data Retention and Your Control</h2>
+<ul>
+  <li data-i18n="privacySec6Item1">Guest data never leaves your device. You can erase it at any time by clearing your browser's storage.</li>
+  <li data-i18n="privacySec6Item2">Cloud data (decks, notes, test results, and usage logs) is deleted when you request account deletion. We will act on deletion requests within 30 days (automated backups may retain copies for up to 30 days before expiring).</li>
+  <li data-i18n="privacySec6Item3">Data sent to Google or Groq is governed by each provider's terms, and we cannot delete it from their systems.</li>
+</ul>
+<p data-i18n="privacySec6Outro">You can ask us what data we hold about you or request that it be deleted at any time.</p>
+
+<h2 data-i18n="privacySec7Title">7. Children</h2>
+<p data-i18n="privacySec7Body">Vault Recall is not directed at children under 13, and we do not knowingly collect their information.</p>
+
+<h2 data-i18n="privacySec8Title">8. Changes to This Policy</h2>
+<p data-i18n="privacySec8Body">We will update the "Last updated" date when this policy changes. If a change materially affects how your data is used, we will notify signed-in users.</p>
+
+<h2 data-i18n="privacyContactTitle">Contact Us</h2>
+<p><span data-i18n="privacyContactBody">Questions, or want your data deleted? Contact </span><a href="mailto:earth2mike2010@gmail.com">earth2mike2010@gmail.com</a>.</p>
+
+  
+  <!-- Reused existing key: contactUs ("Contact Us" / "Liên hệ chúng tôi") for header prefix -->
+
+
+</div>
+
+
+          <!-- Exam counter strip -->
+          <div class="exam-counter-strip">
+            <span id="exam-counter" class="exam-counter"></span>
+            <button id="exam-back-btn" class="exam-back-btn" type="button" data-i18n="examBackBtn">← Back</button>
+          </div>
+
+          <!-- Exam viewer -->
+          <div id="recall-viewer">
+            <div class="exam-topbar">
+              <div class="exam-list-group">
+                <label class="exam-list-label" for="exam-list-picker" data-i18n="examListLabel">List</label>
+                <select id="exam-list-picker" class="exam-list-picker"></select>
+              </div>
+            </div>
+          </div>
+
+          <!-- Persistent footer links -->
+          <div class="workspace-footer-link">
+            <a href="#" id="privacy-link" class="privacy-link" data-i18n="privacyPolicy">Privacy Policy</a>
+            <!--a href="#" id="launcher-register" class="privacy-link" data-i18n="contactUs">Contact Us</a-->
+          </div>
+
+        </main>
+      </div>
+    </div>
+
+    <!-- ══════════════════ PLAYBACK BAR (full width) ══════════════════ -->
+          <div class="mobile-playback-bar">
+            <button id="m-rewind-btn" class="pb-btn" data-i18n-title="rewind" aria-label="Rewind">
+              <svg viewBox="0 0 24 24"><polygon points="11 6 11 18 3 12" /><polygon points="21 6 21 18 13 12" /><line x1="21" y1="6" x2="21" y2="18" /></svg>
+            </button>
+            <button id="m-stop-btn" class="pb-btn" data-i18n-title="stop" aria-label="Stop">
+              <svg viewBox="0 0 24 24"><rect x="6" y="6" width="12" height="12" rx="2" /></svg>
+            </button>
+            <button id="m-read-btn" class="pb-btn play-pause" data-i18n-title="read" aria-label="Read">
+              <svg class="icon-play" viewBox="0 0 24 24"><polygon points="8 5 19 12 8 19" /></svg>
+              <svg class="icon-pause" viewBox="0 0 24 24"><rect x="6" y="5" width="4" height="14" rx="1" /><rect x="14" y="5" width="4" height="14" rx="1" /></svg>
+            </button>
+            <button id="m-forward-btn" class="pb-btn" data-i18n-title="forward" aria-label="Forward">
+              <svg viewBox="0 0 24 24"><polygon points="3 6 3 18 11 12" /><polygon points="13 6 13 18 21 12" /><line x1="3" y1="6" x2="3" y2="18" /></svg>
+            </button>
+            <button id="m-loop-check" class="pb-btn loop-off" data-i18n-title="loop" aria-label="Loop">
+              <svg viewBox="0 0 24 24"><path d="M17 2l4 4-4 4" /><path d="M3 11v-1a4 4 0 0 1 4-4h14" /><path d="M7 22l-4-4 4-4" /><path d="M21 13v1a4 4 0 0 1-4 4H3" /></svg>
+            </button>
+            <button id="m-menu-btn" class="pb-btn" data-i18n-title="playBackMenu" aria-label="Menu">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M3 6h18M3 12h18M3 18h18" /></svg>
+            </button>
+          </div>
+
+    <!-- ══════════════════ MOBILE POPUPS (children of body — no clipping) ══════════════════ -->
+    <div class="mobile-popup" id="m-menu-popup" hidden>
+      <button class="mobile-popup-item" id="m-voices-open-btn" data-i18n="voices">Voices</button>
+      <button class="mobile-popup-item" id="m-speed-open-btn" data-i18n="speed">Speed</button>
+    </div>
+
+    <div class="mobile-popup" id="m-speed-popup" hidden>
+      <button class="mobile-popup-item speed-opt" data-speed="2">2.0x</button>
+      <button class="mobile-popup-item speed-opt" data-speed="1.5">1.5x</button>
+      <button class="mobile-popup-item speed-opt" data-speed="1.25">1.25x</button>
+      <button class="mobile-popup-item speed-opt" data-speed="1">1.0x</button>
+      <button class="mobile-popup-item speed-opt" data-speed="0.75">0.75x</button>
+      <button class="mobile-popup-item speed-opt" data-speed="0.5">0.5x</button>
+      <button class="mobile-popup-item speed-opt" data-speed="0.25">0.25x</button>
+    </div>
+
+    <!-- ══════════════════ LAUNCHER MODAL ══════════════════ -->
+    <div class="modal-overlay" id="launcher-modal" role="dialog" aria-modal="true" aria-labelledby="launcher-modal-title" aria-hidden="true">
+      <div class="modal-card">
+        <h3 class="modal-title" id="launcher-modal-title" data-i18n="menuTitle">Menu</h3>
+        <div class="launcher-list">
+          <button class="launcher-item" id="launcher-dashboard" type="button" data-i18n="dashboard">Insights</button>
+          <button class="launcher-item" id="launcher-governance" type="button" data-i18n="aiGovernance">AI Governance</button>
+          <button class="launcher-item" id="launcher-help" type="button" data-i18n="showHint">Show help</button>
+          <button class="launcher-item" id="launcher-notes" type="button" data-i18n="notes">Notes</button>
+        </div>
+        <div class="modal-actions">
+          <button class="modal-btn" id="launcher-close" type="button" data-i18n="cancel">Cancel</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- ══════════════════ CONTACT MODAL ══════════════════ -->
+    <div class="modal-overlay" id="register-modal" role="dialog" aria-modal="true" aria-hidden="true">
+  <div class="modal-card">
+    <!-- Changed: Static text to data-i18n attribute -->
+    <h3 class="modal-title" data-i18n="contactTitle">Contact Info</h3>
+    <form class="launcher-form" id="register-form" novalidate>
+      <!-- Changed: Static placeholders to data-i18n-placeholder attributes -->
+      <input class="ctrl-input" type="text"  name="firstName" data-i18n-placeholder="placeholderFirstName" required>
+      <input class="ctrl-input" type="text"  name="lastName"  data-i18n-placeholder="placeholderLastName" required>
+      <input class="ctrl-input" type="email" name="email"     data-i18n-placeholder="placeholderEmail" required>
+      
+      
+      <!-- Changed: Separated label text and link node for direct text targetting -->
+      <label class="launcher-check" id="privacy-label">
+        <input type="checkbox" name="privacy" required>
+        <span data-i18n="privacyAgree">I agree to the </span><a href="#" data-privacy data-i18n="privacyPolicyLink">Privacy Policy</a>
+      </label>
+    </form>
+    <div class="modal-actions">
+      <!-- Changed: Standardized button text to use existing key mappings if possible, or new ones -->
+      <button class="modal-btn" id="register-cancel" type="button" data-i18n="cancel">Cancel</button>
+      <button class="modal-btn confirm" id="register-submit" type="button" data-i18n="confirm">Submit</button>
+    </div>
+  </div>
+</div>
+
+<!-- ══════════════════ ACCOUNT MODAL (was #role-modal) ══════════════════ -->
+<div class="modal-overlay" id="role-modal" role="dialog" aria-modal="true" aria-hidden="true">
+  <div class="modal-card">
+    <h3 class="modal-title" data-i18n="account">Account</h3>
+
+    <!-- Storage badge (populated by cloud-sync.js updateStorageBadges) -->
+    <div data-storage-badge class="storage-badge" data-i18n="storageLocal">Storage: Local</div>
+
+    <!-- Signed-in email line (wired in nav.js step) -->
+    <p id="account-email" class="cloud-login-desc"></p>
+    <div id="profile-fields" class="profile-fields" hidden>
+      <label class="ctrl-label" for="profile-first-name">First name</label>
+      <input id="profile-first-name" class="ctrl-input" type="text" autocomplete="given-name" maxlength="80" />
+      <label class="ctrl-label" for="profile-last-name">Last name</label>
+      <input id="profile-last-name" class="ctrl-input" type="text" autocomplete="family-name" maxlength="80" />
+      <button type="button" id="profile-save" class="modal-btn confirm">Save profile</button>
+      <p id="profile-status" class="cloud-login-desc" role="status"></p>
+    </div>
+
+    <div class="modal-actions">
+      <!-- Cloud Sign In (visible when signed out; toggled by cloud-sync.js) -->
+      <button type="button" id="cloud-signin-open-btn" class="modal-btn" style="margin-right: auto;" data-i18n="cloudSignIn">Cloud Sign In</button>
+
+      <!-- Sign Out (visible when signed in; toggled by cloud-sync.js) -->
+      <button class="modal-btn" id="role-signout" type="button" style="color: var(--danger-color); border-color: var(--danger-color); margin-right: auto; display: none;" data-i18n="signOut">Sign Out</button>
+
+      <!-- Cancel (right) -->
+      <button class="modal-btn" id="role-cancel" type="button" data-i18n="cancel">Cancel</button>
+    </div>
+  </div>
+</div>
+
+<!-- ══════════════════ CLOUD LOGIN MODAL ══════════════════ -->
+<div class="modal-overlay" id="cloud-login-modal" role="dialog" aria-modal="true" aria-labelledby="cloud-login-title" aria-hidden="true">
+  <div class="modal-card">
+    <h3 class="modal-title" id="cloud-login-title" data-i18n="cloudSignIn">Cloud Sign In</h3>
+    <p class="cloud-login-desc" data-i18n="cloudSignInDesc">Sign in with your invited account to sync across devices.</p>
+
+    <form id="cloud-login-form" autocomplete="on" novalidate>
+      <label class="ctrl-label" for="cloud-email" data-i18n="cloudEmailPlaceholder">Email</label>
+      <input
+        id="cloud-email"
+        class="ctrl-input"
+        type="email"
+        name="email"
+        autocomplete="username"
+        inputmode="email"
+        required
+        data-i18n-placeholder="cloudEmailPlaceholder"
+        placeholder="you@example.com" />
+
+      <label class="ctrl-label" for="cloud-password" data-i18n="cloudPasswordPlaceholder">Password</label>
+      <div class="password-field">
+        <input
+          id="cloud-password"
+          class="ctrl-input"
+          type="password"
+          name="password"
+          autocomplete="current-password"
+          required
+          data-i18n-placeholder="cloudPasswordPlaceholder"
+          placeholder="••••••••" />
+        <button type="button" id="cloud-password-eye" class="password-eye-btn" aria-label="Show password" aria-pressed="false">
+          <svg class="icon-eye" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/><circle cx="12" cy="12" r="3"/></svg>
+          <svg class="icon-eye-off" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M17.94 17.94A10.07 10.07 0 0 1 12 20c-7 0-11-8-11-8a18.45 18.45 0 0 1 5.06-5.94M9.9 4.24A9.12 9.12 0 0 1 12 4c7 0 11 8 11 8a18.5 18.5 0 0 1-2.16 3.19M14.12 14.12A3 3 0 1 1 9.88 9.88"/><line x1="1" y1="1" x2="23" y2="23"/></svg>
+        </button>
+      </div>
+
+      <!-- Turnstile box (empty until configured) -->
+      <div id="cf-turnstile-box"></div>
+
+      <p id="cloud-login-error" class="cloud-login-error" role="alert" aria-live="polite"></p>
+
+      <div class="modal-actions">
+        <button type="button" id="cloud-login-cancel" class="modal-btn" data-i18n="cancel">Cancel</button>
+        <button type="submit" id="cloud-login-submit" class="modal-btn confirm" data-i18n="cloudSignIn">Sign In</button>
+      </div>
+    </form>
+  </div>
+</div>
+
+
+    <!-- ══════════════════ SETTINGS MODAL ══════════════════ -->
+    <div class="modal-overlay" id="settings-modal" role="dialog" aria-modal="true" aria-labelledby="settings-modal-title" aria-hidden="true">
+      <div class="modal-card">
+        <h3 class="modal-title" id="settings-modal-title" data-i18n="settingsTitle">Settings</h3>
+        <div class="settings-list">
+          <div class="settings-row"><span class="settings-row-label" data-i18n="settingsLanguage">Language</span><button id="lang-toggle" class="icon-btn" type="button" aria-label="Toggle language" data-i18n-title="changeLanguage">
+          <span id="lang-toggle-label" class="lang-label">EN</span>
+        </button></div>
+          <div class="settings-row"><span class="settings-row-label" data-i18n="theme">Theme</span><button id="theme-toggle" class="icon-btn" type="button" aria-label="Toggle theme" data-i18n-title="theme">
+          <svg class="icon-moon" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M21 12.79A9 9 0 1 1 11.21 3a7 7 0 0 0 9.79 9.79Z" />
+          </svg>
+          <svg class="icon-sun" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round">
+            <circle cx="12" cy="12" r="4" />
+            <path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M4.93 19.07l1.41-1.41M17.66 6.34l1.41-1.41" />
+          </svg>
+        </button></div>
+          <div class="settings-row"><span class="settings-row-label" data-i18n="settingsHelp">Help</span><button id="help-toggle" class="icon-btn" type="button" aria-label="Show help" data-i18n-title="showHint">
+          <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <circle cx="12" cy="12" r="10" />
+            <path d="M9.09 9a3 3 0 0 1 5.83 1c0 2-3 3-3 3" />
+            <line x1="12" y1="17" x2="12.01" y2="17" />
+          </svg>
+        </button></div>
+          <div class="settings-row"><span class="settings-row-label" data-i18n="profile">Profile</span><button id="account-toggle" class="icon-btn account-btn" type="button" aria-label="User profile">
+  <div class="account-pill">
+    <svg class="icon-user" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+      <path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2" />
+      <circle cx="12" cy="7" r="4" />
+    </svg>
+    <span id="account-role-label" style="display: none;"></span>
+  </div>
+</button></div>
+        </div>
+        <div class="modal-actions">
+          <button class="modal-btn" id="settings-cancel" type="button" data-i18n="cancel">Cancel</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- ══════════════════ LANGUAGE MODAL ══════════════════ -->
+    <div class="modal-overlay" id="lang-modal" role="dialog" aria-modal="true" aria-hidden="true">
+      <div class="modal-card">
+        <h3 class="modal-title" data-i18n="selectLanguage">Select Language</h3>
+        <div class="role-list" style="display: flex; flex-direction: column; gap: 10px; margin: 20px 0;">
+          
+          <button class="role-opt lang-opt" data-lang="en">
+            <span>English</span>
+          </button>
+
+          <button class="role-opt lang-opt" data-lang="vi">
+            <span>Vietnamese</span>
+          </button>
+
+          <button class="role-opt lang-opt" data-lang="fr">
+            <span>French</span>
+          </button>
+          
+        </div>
+        <div class="modal-actions">
+          <button class="modal-btn" id="lang-cancel" type="button" data-i18n="cancel">Cancel</button>
+        </div>
+      </div>
+    </div>
+
+
+    <!-- ══════════════════ CONFIRM MODAL ══════════════════ -->
+    <div class="modal-overlay" id="confirm-modal" role="dialog" aria-modal="true" aria-labelledby="confirm-modal-title" aria-hidden="true">
+      <div class="modal-card">
+        <h3 class="modal-title" id="confirm-modal-title">Confirm</h3>
+        <p class="modal-message" id="confirm-modal-message">Are you sure?</p>
+        <input type="text" class="answer-input modal-input" id="confirm-modal-input" autocomplete="off" hidden>
+        <div class="modal-actions">
+          <button class="modal-btn" id="confirm-modal-cancel" type="button">Cancel</button>
+          <button class="modal-btn confirm" id="confirm-modal-ok" type="button">Confirm</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- ══════════════════ VOICES MODAL (mobile) ══════════════════ -->
+    <div class="modal-overlay" id="voices-modal" role="dialog" aria-modal="true" aria-hidden="true">
+      <div class="modal-card">
+        <h3 class="modal-title" data-i18n="voices">Voices</h3>
+        <input type="text" id="vm-search" class="ctrl-input" placeholder="Search voices..." data-i18n-placeholder="searchVoices">
+        <select id="vm-select" class="ctrl-select"></select>
+        <div class="modal-actions">
+          <button class="modal-btn" id="vm-close" type="button">Close</button>
+        </div>
+      </div>
+    </div>
+
+    <input type="file" id="list-import-input" accept=".txt,.tsv,.csv,.md,text/plain" hidden>
+
+    <!-- Hidden controls: JS reads/writes these, popups mirror them -->
+    <div id="hidden-speech-controls" class="visually-hidden" aria-hidden="true">
+      <input type="text" id="voice-search">
+      <select id="voice-select"></select>
+      <input type="range" id="speed-slider" min="0.25" max="2" step="0.25" value="0.75">
+      <span id="speed-value">0.75x</span>
+    </div>
+
+  </div><!-- end app-shell -->
+
+  <!-- Privacy Consent Gate modal (Step 3) -->
+  <div id="privacy-consent-modal" class="modal-overlay" role="dialog" aria-hidden="true" aria-modal="true" aria-labelledby="privacy-consent-title">
+    <div class="modal-card">
+      <h2 id="privacy-consent-title" data-i18n="privacyConsentTitle">Privacy Policy</h2>
+      <p data-i18n="privacyConsentBody">Cloud sync and AI feedback need your acceptance of the current Privacy Policy (Version 2026-12.2). Your decks, notes, and test results stay on this device until you agree.</p>
+      <div id="privacy-consent-policy" class="consent-policy-scroll"></div>
+      <div class="modal-actions">
+        <button id="privacy-consent-agree" class="mgmt-btn" type="button" data-i18n="privacyConsentAgree">I Agree</button>
+        <button id="privacy-consent-later" class="mgmt-btn" type="button" data-i18n="privacyConsentLater">Not Now</button>
+      </div>
+    </div>
+  </div>
+
+
+
+  <!-- Card study (flip cards from the current two-column deck) -->
+  <div class="modal-overlay" id="card-study-modal" role="dialog" aria-modal="true" aria-labelledby="card-study-title" aria-hidden="true">
+    <div class="modal-card card-study-card">
+      <div class="card-study-head">
+        <h3 class="modal-title" id="card-study-title" data-i18n="csTitle">Card study</h3>
+        <span id="card-study-remembered"></span>
+      </div>
+      <div class="card-study-meta">
+        <span id="card-study-progress"></span>
+        <label class="card-study-reverse"><span data-i18n="csReverse">Reverse</span><input id="card-study-reverse" type="checkbox" role="switch"></label>
+      </div>
+      <div class="card-study-bar" aria-hidden="true"><i id="card-study-bar-fill"></i></div>
+      <button id="card-study-flash" class="card-study-flash" type="button" aria-live="polite" aria-pressed="false">
+        <span class="card-study-flip-inner" id="card-study-flip-inner">
+          <span class="card-study-face card-study-face-front">
+            <span class="card-study-side" id="card-study-side-front"></span>
+            <span class="card-study-text" id="card-study-text-front"></span>
+          </span>
+          <span class="card-study-face card-study-face-back" aria-hidden="true">
+            <span class="card-study-side" id="card-study-side-back"></span>
+            <span class="card-study-text" id="card-study-text-back"></span>
+          </span>
+        </span>
+      </button>
+      <p class="card-study-hint" id="card-study-hint" data-i18n="csFlipHint">Tap the card or press Space to flip.</p>
+      <div class="card-study-actions">
+        <button id="card-study-skip" class="modal-btn card-study-skip" type="button" data-i18n="csSkip">Skip</button>
+        <button id="card-study-got" class="modal-btn confirm" type="button" data-i18n="csGotIt">Got it</button>
+      </div>
+      <div class="modal-actions">
+        <button id="card-study-review-skipped" class="modal-btn" type="button" data-i18n="csReviewSkipped" hidden>Review skipped</button>
+        <button id="card-study-restart" class="modal-btn" type="button" data-i18n="csRestart" hidden>Study again</button>
+        <button id="card-study-close" class="modal-btn" type="button" data-i18n="csClose">Close</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Governed deck review -->
+  <div class="modal-overlay" id="deck-review-modal" role="dialog" aria-modal="true" aria-labelledby="deck-review-title" aria-hidden="true">
+    <div class="modal-card deck-review-card">
+      <h3 class="modal-title" id="deck-review-title" data-i18n="drTitle">Governed Deck Review</h3>
+      <p class="cloud-login-desc" data-i18n="drIntro">Submit the current synced deck, track your requests, and complete reviews assigned to you.</p>
+      <p id="deck-review-status" class="deck-review-status" role="status" aria-live="polite"></p>
+      <button id="deck-review-accept-privacy" class="modal-btn confirm" type="button">Accept Privacy Policy</button>
+      <section class="deck-review-section">
+        <h4 data-i18n="drSubmitCurrent">Submit current deck</h4>
+        <p id="deck-review-current" class="deck-review-muted"></p>
+        <label class="ctrl-label" for="deck-review-reviewer" data-i18n="drReviewer">Reviewer</label>
+        <select id="deck-review-reviewer" class="ctrl-select deck-review-full"></select>
+        <button id="deck-review-submit" class="modal-btn confirm" type="button" data-i18n="drSubmit">Submit for review</button>
+      </section>
+      <section class="deck-review-section"><h4 data-i18n="drNotifications">Notifications</h4><div id="deck-review-notifications" class="deck-review-list"></div></section>
+      <section class="deck-review-section"><h4 data-i18n="drMyRequests">My requests</h4><div id="deck-review-mine" class="deck-review-list"></div></section>
+      <section class="deck-review-section"><h4 data-i18n="drAssigned">Assigned to me</h4><div id="deck-review-assigned" class="deck-review-list"></div></section>
+      <section class="deck-review-section" id="deck-review-detail" hidden></section>
+      <div class="modal-actions"><button id="deck-review-close" class="modal-btn" type="button" data-i18n="drClose">Close</button></div>
+    </div>
+  </div>
+
+  <!-- Scripts -->
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <script src="js/supabase-client.js"></script>
+  <script src="js/storage.js"></script>
+  <script src="js/state.js"></script>
+  <script src="js/locales/en.js"></script>
+  <script src="js/locales/vi.js"></script>
+  <script src="js/locales/fr.js"></script>
+  <script src="js/i18n.js"></script>
+  <script src="js/modal.js"></script>
+  <script src="js/consent.js"></script>
+  <script src="js/library-org.js"></script>
+  <script src="js/cloud-sync.js"></script>
+  <script src="js/nav.js"></script>
+  <script src="js/onboarding.js"></script>
+  
+  <!-- Grid & Sorting -->
+  <script src="js/grid.js"></script>
+  <script src="js/sorting.js"></script>
+  <script src="js/duplicates.js"></script>
+
+  <!-- Features -->
+  <script src="js/lists.js"></script>
+  <script src="js/notes.js"></script>
+  <script src="js/qbank.js"></script>
+  <script src="js/speech-voices.js"></script>
+  <script src="js/speech-engine.js"></script>
+  <script src="js/speech-controls.js"></script>
+  <script src="js/speech-popups.js"></script>
+  <script src="js/speech-core.js"></script>
+  <script src="js/exam.js"></script>
+  <script src="js/analytics.js"></script>
+  <script src="js/workspace.js"></script>
+  <script src="js/governance-stats.js"></script>
+  <script src="js/ai-governance.js"></script>
+  <script src="js/deck-review.js"></script>
+  <script src="js/card-study.js"></script>
+  
+  <!-- Bootstrap -->
+  <script src="js/main.js"></script>
+
+  <script>
+    if ('serviceWorker' in navigator && location.protocol.indexOf('http') === 0) {
+      window.addEventListener('load', function () { navigator.serviceWorker.register('sw.js'); });
+    }
+  </script>
+
+</body>
+</html>

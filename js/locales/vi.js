@@ -522,4 +522,6 @@ cloudSignInFailed: "Đăng nhập thất bại.",
   settingsAiFeedback: "Phản hồi AI cho bài kiểm tra",
   settingsAiFeedbackOptOut: "Tắt",
   aiOptedOut: "Phản hồi AI cho bài kiểm tra đang tắt trong Cài đặt.",
+  breadcrumbLabel: "Đường dẫn điều hướng",
+  breadcrumbDetail: "Chi tiết",
 };

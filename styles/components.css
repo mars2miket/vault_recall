@@ -2164,7 +2164,8 @@ button.deck-review-row { cursor: pointer; }
 .gov-card { position: relative; }
 .gov-card-body {
   position: absolute; left: 0; right: 0; top: calc(100% + 6px); z-index: 20;
-  background: var(--bg-surface-2); border: 1px solid var(--border-color);
+  background: var(--bg-surface); border: 1px solid var(--border-color);
+  background: color-mix(in srgb, var(--bg-surface) 84%, #fff);
   border-radius: 12px; box-shadow: 0 14px 34px rgba(0,0,0,0.20);
   padding: 0.5rem 1.1rem;
 }
@@ -2291,7 +2292,7 @@ button.deck-review-row { cursor: pointer; }
 .deck-review-note.is-read{opacity:.55}
 .deck-review-new-badge{background:#7c5cff;color:#fff;border-radius:999px;padding:1px 8px;font-size:.75rem;font-weight:700;vertical-align:middle}
 /* Tile 7 Usage: per-provider lines on the tile face. */
-.gov-usage-face{display:grid;gap:2px;white-space:normal}
+.gov-usage-face{display:block;white-space:normal;line-height:1.5}
 
 /* Review nav buttons: breathing room between stacked links (2026-12-20) */
 .deck-review-links { display: flex; flex-direction: column; align-items: flex-start; gap: 12px; margin-top: 16px; }
@@ -2310,3 +2311,117 @@ button.deck-review-row { cursor: pointer; }
 .analytics-card-combined .analytics-val:nth-of-type(2) { margin-top: 0.75rem; }
 /* Organize Move with nothing selected (item 8) */
 #library-bulk-move:disabled { opacity: 0.45; cursor: not-allowed; }
+
+/* Breadcrumbs: where you are, each crumb clickable to that level. */
+.breadcrumbs{display:flex;flex-wrap:wrap;align-items:center;gap:4px;padding:8px 16px;font-size:.9em}
+.breadcrumb-crumb{background:none;border:none;padding:2px 4px;color:var(--accent-mid,#7c6cf0);cursor:pointer;font:inherit;border-radius:4px}
+.breadcrumb-crumb:hover{text-decoration:underline}
+.breadcrumb-crumb[aria-current="page"]{color:var(--text-primary);font-weight:600;cursor:default;text-decoration:none}
+.breadcrumb-sep{color:var(--text-muted)}
+#deck-review-breadcrumbs,#settings-breadcrumbs{padding:0 0 8px}
+
+/* Breadcrumb fix + button consolidation (2026-12-21).
+   One shared purple outline hover for every button, one secondary
+   fill a clear step lighter than the page/sheet behind it, primary
+   stays purple. Text/icon buttons (crumbs, tabs, playback, library
+   rows, flashcard) keep their transparent fill but share the hover. */
+:root{--btn-hover-outline:#6366F1;--btn-secondary-bg:color-mix(in srgb,var(--bg-surface) 86%,#6366F1)}
+[data-theme="dark"]{--btn-hover-outline:#a5b4fc;--btn-secondary-bg:color-mix(in srgb,var(--bg-surface) 78%,#fff)}
+/* Hover outline only on button-looking items (2026-12-21): real
+   buttons keep it; top nav, breadcrumbs, left nav (except playback),
+   and governance tiles do not. */
+.mgmt-btn:hover:not(:disabled),.modal-btn:hover:not(:disabled),
+.ctrl-btn:hover:not(:disabled),.exam-back-btn:hover,.dir-btn:hover,
+.launcher-item:hover,.icon-btn:hover,.mobile-nav-btn:hover,
+.folder-modal-actions button:hover,.gov-hint-btn:hover,
+.gov-hint-dismiss:hover,.deck-review-back:hover,
+.deck-review-close:hover,.deck-review-open-btn:hover,
+.deck-review-flag-btn:hover,.account-indicator:hover,
+.library-sort-dir:hover,.mode-btn:hover,.answer-btn:hover:not(:disabled),
+.start-test-btn:hover:not(:disabled),.privacy-agree-btn:hover,
+.gov-refresh-btn:hover,.gov-back-btn:hover,.pb-btn:hover,
+.analytics-graph-arrow:hover:not(:disabled),.analytics-graph-deck:hover,
+.role-opt:hover,.vs-edit:hover{
+  outline:2px solid var(--btn-hover-outline);outline-offset:1px}
+.seg-btn:hover,.breadcrumb-crumb:hover,.gov-card:hover,.deck-review-row:hover,
+.gov-card-head:hover,.library-sidebar button:not(.pb-btn):hover,
+.desktop-study-nav button:hover,.mobile-nav-item:hover{
+  outline:none}
+.mgmt-btn,.modal-btn:not(.confirm),.ctrl-btn,.exam-back-btn,.dir-btn,
+.launcher-item,.icon-btn,.mobile-nav-btn,.folder-modal-actions button,
+.gov-hint-btn,.gov-hint-dismiss,.deck-review-row,.account-indicator,
+.library-sort-dir,.mode-btn:not(.active),
+.answer-btn:not(.primary):not(.correct):not(.wrong){
+  background:var(--btn-secondary-bg);color:var(--text-primary);
+  border:1px solid var(--control-border,var(--border-color))}
+.mgmt-group .mgmt-btn{background:var(--btn-secondary-bg);border:1px solid var(--control-border,var(--border-color))}
+.modal-btn.confirm,.start-test-btn:not(:disabled),.privacy-agree-btn,
+.answer-btn.primary,.gov-refresh-btn{
+  background:linear-gradient(135deg,var(--accent-light),var(--accent-mid) 60%,var(--accent-deep));
+  color:#fff;border:1px solid transparent}
+/* Breadcrumb crumbs: brighter purple in dark mode so Vault Recall and
+   Review do not blend into the page. */
+[data-theme="dark"] .breadcrumb-crumb{color:#c4b5fd}
+[data-theme="dark"] .breadcrumb-crumb[aria-current="page"]{color:var(--text-primary)}
+
+/* Insights graph: cap width so wide screens do not stretch it. */
+.analytics-graph-card{max-width:900px;margin-left:auto;margin-right:auto}
+
+/* Review UI polish (2026-12-21) */
+/* Sticky header on every Review section: breadcrumbs, title, intro and
+   status stay pinned while the sheet scrolls. Negative side margins
+   cover the card's 24px gutters so content cannot peek past the edges. */
+#deck-review-modal .modal-card.deck-review-card{padding-top:0}
+.deck-review-sticky-head{position:sticky;top:0;z-index:5;background:var(--bg-surface);margin:0 -24px;padding:24px 24px 12px;border-bottom:1px solid var(--border-color)}
+.deck-review-sticky-head .cloud-login-desc{margin-bottom:0}
+/* Whole rows are not buttons: no hover outline (border/background stay). */
+.deck-review-row:hover{outline:none}
+/* Breathing room between Back and the heading/group below it, all
+   sub-screens (Review Admin, My requests, Decks to review, queue,
+   invites, detail). */
+.deck-review-back + .deck-review-subhead{margin-top:24px}
+.deck-review-back + .deck-review-group,
+.deck-review-back + .deck-review-summary{margin-top:24px}
+/* Current-deck line sits higher above Submit for review. */
+#deck-review-current{margin:0 0 18px}
+#deck-review-submit{margin-top:2px}
+/* Governance Refresh was clipped at the top: nudge down ~4px. */
+.gov-refresh-wrap{margin-top:4px}
+/* Review refresh: themed cover over the homepage until the sheet
+   restores (class set pre-paint by theme-guard.js, signed-in only,
+   removed by main.js). Sits below modals so consent/name prompts and
+   the Review sheet itself still show above it. */
+html.review-restore-pending body::before{content:"";position:fixed;inset:0;background:var(--bg-app,var(--bg-surface));z-index:calc(var(--z-modal,1000) - 1)}
+
+/* Header, Help, hover, long URLs (2026-12-21) */
+/* Main app header stays visible and usable above the Review sheet:
+   the sheet starts below the top bar instead of covering it. Other
+   modals (Settings, account, consent) keep --z-modal and still open
+   above both. */
+.top-sticky-bar{position:relative;z-index:var(--z-topbar,50)}
+#deck-review-modal{z-index:calc(var(--z-topbar,50) - 1);top:var(--topbar-height,56px)}
+#deck-review-modal .modal-card.deck-review-card{height:calc(100dvh - var(--topbar-height,56px))}
+@media (max-width:700px){#deck-review-modal{top:48px}#deck-review-modal .modal-card.deck-review-card{height:calc(100dvh - 48px)}}
+/* No whole-row hover outline anywhere in Review, queue rows included.
+   !important beats responsive.css/qbank.css, which load after this file.
+   Real buttons inside rows keep their own hover/focus outlines. */
+#deck-review-modal .deck-review-row:hover{outline:none!important;box-shadow:none!important}
+/* Long URLs in a cell wrap instead of pushing the table off-screen. */
+.spreadsheet-grid{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}
+.spreadsheet-grid .cell{min-width:0;overflow-wrap:anywhere;word-break:break-word}
+/* Help card and its backdrop are moved to <body> by main.js so their
+   z-index is not trapped inside the workspace stacking context
+   (Settings/library covered them). Keep them above Settings. */
+body>.hint-card{z-index:calc(var(--z-modal,9999) + 30)}
+body>.onboarding-backdrop{z-index:calc(var(--z-modal,9999) + 29)}
+
+/* Playback hidden in Review (2026-12-21, item 55). !important beats
+   the inline display AI Governance sets/restores on the same bar, so
+   Review-over-Governance and Governance-after-Review both stay hidden
+   until the user is back on a playback view (Decks, Notes, Insights).
+   The playback menu/speed popups hide with it. */
+body.review-open .mobile-playback-bar,
+body.review-open #m-menu-popup,
+body.review-open #m-speed-popup{display:none!important}
+
+.gov-usage-face .gov-provider-name{font-weight:700}

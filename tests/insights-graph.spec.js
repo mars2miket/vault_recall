@@ -63,3 +63,19 @@ test('Insights total tests and average accuracy share one tile', async ({ page }
   await expect(tile).toContainText('Total Tests Taken');
   await expect(tile).toContainText('Average Accuracy');
 });
+
+test('Insights graph card is width-capped and centered', async ({ page }) => {
+  await page.addInitScript(() => {
+    localStorage.setItem('vault-recall:hintDismissed', 'true');
+    localStorage.setItem('vault-recall:onboarded', 'true');
+    localStorage.setItem('vault-recall:viewMode', JSON.stringify('analytics'));
+    localStorage.setItem('vault-recall:notes', JSON.stringify({'__TEST_RESULTS__':'Test: Deck A\nDate: 2026-12-01\nScore: 8/10 (80%)\n'}));
+  });
+  await page.setViewportSize({ width: 1600, height: 900 });
+  await page.goto('/');
+  const card = page.locator('.analytics-graph-card');
+  await expect(card).toHaveCount(1);
+  const box = await card.boundingBox();
+  expect(box.width).toBeLessThanOrEqual(900);
+  expect(box.x).toBeGreaterThan(0);
+});

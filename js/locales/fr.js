@@ -519,4 +519,6 @@ cloudSignInFailed: "Échec de la connexion.",
   settingsAiFeedback: "Retour IA sur les quiz",
   settingsAiFeedbackOptOut: "Désactiver",
   aiOptedOut: "Le retour IA sur les quiz est désactivé dans les Paramètres.",
+  breadcrumbLabel: "Fil d'Ariane",
+  breadcrumbDetail: "Détail",
 };

@@ -525,4 +525,6 @@ cloudSignInFailed: "Sign in failed.",
   settingsAiFeedback: "AI quiz feedback",
   settingsAiFeedbackOptOut: "Opt out",
   aiOptedOut: "AI quiz feedback is off in Settings.",
+  breadcrumbLabel: "Breadcrumb",
+  breadcrumbDetail: "Detail",
 };

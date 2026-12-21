@@ -71,6 +71,7 @@
         <button id="account-indicator" class="account-indicator" type="button" aria-label="Guest, local only" title="Guest · Local only">Guest</button>
       </div>
     </header>
+    <nav id="app-breadcrumbs" class="breadcrumbs" aria-label="Breadcrumb"></nav>
 
     <!-- ══════════════════ LAYOUT ══════════════════ -->
     <div class="app-layout-container">
@@ -448,6 +449,7 @@
     <!-- ══════════════════ SETTINGS MODAL ══════════════════ -->
     <div class="modal-overlay" id="settings-modal" role="dialog" aria-modal="true" aria-labelledby="settings-modal-title" aria-hidden="true">
       <div class="modal-card">
+        <nav id="settings-breadcrumbs" class="breadcrumbs" aria-label="Breadcrumb"></nav>
         <h3 class="modal-title" id="settings-modal-title" data-i18n="settingsTitle">Settings</h3>
         <div class="settings-list">
           <div class="settings-row"><span class="settings-row-label" data-i18n="settingsLanguage">Language</span><button id="lang-toggle" class="icon-btn" type="button" aria-label="Toggle language" data-i18n-title="changeLanguage">
@@ -608,13 +610,15 @@
        action is enforced again on the server. -->
   <div class="modal-overlay" id="deck-review-modal" role="dialog" aria-modal="true" aria-labelledby="deck-review-title" aria-hidden="true">
     <div class="modal-card deck-review-card">
-      <h3 class="modal-title" id="deck-review-title" data-i18n="drTitle">Governed Deck Review</h3>
-      <p class="cloud-login-desc" id="deck-review-intro" data-i18n="drIntro">Track your requests and review decks waiting for you.</p>
-      <p id="deck-review-status" class="deck-review-status" role="status" aria-live="polite"></p>
+      <div class="deck-review-sticky-head">
+        <nav id="deck-review-breadcrumbs" class="breadcrumbs" aria-label="Breadcrumb"></nav>
+        <h3 class="modal-title" id="deck-review-title" data-i18n="drTitle">Governed Deck Review</h3>
+        <p class="cloud-login-desc" id="deck-review-intro" data-i18n="drIntro">Track your requests and review decks waiting for you.</p>
+        <p id="deck-review-status" class="deck-review-status" role="status" aria-live="polite"></p>
+      </div>
       <button id="deck-review-accept-privacy" class="modal-btn confirm" type="button" data-i18n="drAcceptPrivacy" hidden>Accept Privacy Policy</button>
       <div id="deck-review-main-view">
       <section class="deck-review-section deck-review-submit-box">
-        <h4 data-i18n="drSubmitCurrent">Submit current deck</h4>
         <p id="deck-review-current" class="deck-review-muted"></p>
         <button id="deck-review-submit" class="modal-btn confirm" type="button" data-i18n="drSubmit">Submit for review</button>
         <ol id="deck-review-progress" class="deck-review-progress" hidden>

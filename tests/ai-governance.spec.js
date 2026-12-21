@@ -1,6 +1,5 @@
 // @ts-check
 const { test, expect } = require('@playwright/test');
-const { bootApp, revealWorkspace } = require('./helpers');
 
 // AI Governance round: public page, mobile section dropdown, menu
 // exclusivity. Runs as a guest — the governance page must work signed-out
@@ -14,8 +13,16 @@ async function dismissOnboarding(page) {
   }
 }
 
-async function boot(page, path = '/', options = {}) {
-  await bootApp(page, path, options);
+async function boot(page, path = '/') {
+  await page.goto(path);
+  await expect(page.locator('#settings-toggle')).toBeVisible();
+  await dismissOnboarding(page);
+}
+
+async function revealWorkspace(page) {
+  await dismissOnboarding(page);
+  const item = page.locator('.library-item-main').first();
+  if (await item.isVisible().catch(() => false)) await item.click();
 }
 
 async function openSection(page, mode) {
@@ -23,8 +30,6 @@ async function openSection(page, mode) {
   if (await mobileBtn.isVisible().catch(() => false)) {
     await mobileBtn.click();
     await page.locator(`.mobile-nav-item[data-mode="${mode}"]`).click();
-    // Mobile nav reopens the library, hiding the workspace again.
-    await revealWorkspace(page);
   } else {
     await page.locator(`.seg-btn[data-mode="${mode}"]`).click();
   }
@@ -48,6 +53,11 @@ test.describe('AI Governance page (guest)', () => {
     await expect(ws.locator('.gov-card').nth(4)).toContainText('Live AI eval');
     await expect(ws.locator('.gov-card').nth(5)).toContainText('Automated tests');
     await expect(ws.locator('.gov-card').nth(6)).toContainText('Usage');
+    // Usage swap: summary lives in expanded text, not on the tile face.
+    await expect(ws.locator('.gov-card').nth(6).locator('.gov-card-head')).not.toContainText('all three providers');
+    await ws.locator('.gov-card').nth(6).locator('.gov-card-head').click();
+    await expect(ws.locator('.gov-card').nth(6)).toContainText('all three providers');
+    await page.keyboard.press('Escape');
     await expect(ws.locator('.gov-chevron')).toHaveCount(0);
     await expect(ws).toContainText('Refresh');
     await expect(ws).toContainText('Last refreshed');
@@ -63,6 +73,35 @@ test.describe('AI Governance page (guest)', () => {
     await page.keyboard.press('Escape');
     await expect(ws.locator('.gov-card.gov-open')).toHaveCount(0);
     await expect(ws).not.toContainText('Privacy consent gate');
+  });
+
+test('Usage provider names are bold and expanded dropdown stands out from page', async ({ page }) => {
+    await page.addInitScript(() => {
+      localStorage.setItem('vault-recall:govAggregates', JSON.stringify({
+        providers: {
+          gemini: { calls: 1, totalTokens: 282, avgLatencyMs: 848 },
+          groq: { calls: 1, totalTokens: 682, avgLatencyMs: 661 },
+          cloudflare: null
+        }
+      }));
+    });
+    await boot(page, '/#/ai-governance');
+    const usage = page.locator('#governance-workspace .gov-card').nth(6);
+    const names = usage.locator('.gov-usage-face .gov-provider-name');
+    await expect(names).toHaveText(['Gemini', 'Groq', 'Cloudflare']);
+    await expect(usage.locator('.gov-card-head')).toContainText('1 calls');
+    const weights = await names.evaluateAll(els =>
+      els.map(el => Number(getComputedStyle(el).fontWeight)));
+    expect(weights.every(w => w >= 600)).toBe(true);
+    await usage.locator('.gov-card-head').click();
+    const body = usage.locator('.gov-card-body');
+    await expect(body).toBeVisible();
+    const bgs = await page.evaluate(() => ({
+      dropdown: getComputedStyle(document.querySelector('.gov-card-body')).backgroundColor,
+      page: getComputedStyle(document.body).backgroundColor
+    }));
+    expect(bgs.dropdown).not.toBe(bgs.page);
+    expect(bgs.dropdown).not.toBe('rgba(0, 0, 0, 0)');
   });
 
   test('deep link opens the governance view', async ({ page }) => {
@@ -85,6 +124,7 @@ test.describe('AI Governance page (guest)', () => {
   test('privacy back returns to Notes when opened from Notes', async ({ page }) => {
     await boot(page);
     await openSection(page, 'notes');
+    await revealWorkspace(page);
     await expect(page.locator('#notes-workspace')).toBeVisible();
     await page.locator('#privacy-link').click();
     await expect(page.locator('#privacy-workspace')).toBeVisible();
@@ -110,11 +150,14 @@ test.describe('AI Governance page (guest)', () => {
 
   test('first-visit hint points to governance and dismisses', async ({ page }) => {
     await boot(page);
+    await revealWorkspace(page);
     const hint = page.locator('#gov-hint');
     await expect(hint).toBeVisible();
     await hint.locator('.gov-hint-btn').click();
     await expect(page.locator('#governance-workspace')).toBeVisible();
     await openSection(page, 'lists');
+    await page.locator('.library-item-main').first().evaluate((el) => el.click());
+    await expect(page.locator('#gov-hint')).toBeVisible();
     await expect(page.locator('#gov-hint .gov-hint-dismiss')).toHaveText('Stop showing this');
     await page.locator('#gov-hint .gov-hint-dismiss').click();
     await expect(page.locator('#gov-hint')).toHaveCount(0);
@@ -122,6 +165,7 @@ test.describe('AI Governance page (guest)', () => {
 
   test('first-visit hint switches language with the app', async ({ page }) => {
     await boot(page);
+    await revealWorkspace(page);
     const hint = page.locator('#gov-hint');
     await expect(hint).toBeVisible();
     await expect(hint.locator('.gov-hint-text')).toContainText('New: see how AI is governed');
@@ -159,7 +203,7 @@ test.describe('Mobile section dropdown', () => {
 test.describe('Menu exclusivity', () => {
   test('mobile: opening the ⋯ menu closes the mobile nav dropdown', async ({ page }) => {
     await page.setViewportSize({ width: 390, height: 844 });
-    await boot(page, '/', { reveal: false });
+    await boot(page);
     await page.locator('.library-item-main').first().click();
     await dismissOnboarding(page);
     await page.locator('#mobile-nav-btn').click();
@@ -171,7 +215,7 @@ test.describe('Menu exclusivity', () => {
 
   test('mobile: opening the mobile nav dropdown closes the ⋯ menu', async ({ page }) => {
     await page.setViewportSize({ width: 390, height: 844 });
-    await boot(page, '/', { reveal: false });
+    await boot(page);
     await page.locator('.library-item-main').first().click();
     await dismissOnboarding(page);
     await page.locator('#mgmt-menu-btn').click();
@@ -183,7 +227,7 @@ test.describe('Menu exclusivity', () => {
 
   test('mobile: opening Voices/Speed menu closes the ⋯ menu', async ({ page }) => {
     await page.setViewportSize({ width: 390, height: 844 });
-    await boot(page, '/', { reveal: false });
+    await boot(page);
     await page.locator('.library-item-main').first().click();
     await dismissOnboarding(page);
     await page.locator('#mgmt-menu-btn').click();
@@ -192,4 +236,26 @@ test.describe('Menu exclusivity', () => {
     await expect(page.locator('#m-menu-popup')).toBeVisible();
     await expect(page.locator('#mgmt-group')).not.toHaveClass(/open/);
   });
+  test('automated tests tile reads CI-written metrics', async ({ browser }) => {
+    const context = await browser.newContext({ serviceWorkers: 'block' });
+    const page = await context.newPage();
+    await page.route('**/js/governance-metrics.json', (route) => route.fulfill({
+      contentType: 'application/json',
+      body: JSON.stringify({
+        generatedAt: '2026-12-21T00:00:00.000Z',
+        tests: { passed: 190, failed: 0, skipped: 3, total: 193 },
+        serverTests: { passed: 4, failed: 0, skipped: 1, total: 5 },
+      }),
+    }));
+    await boot(page);
+    await openSection(page, 'governance');
+    const ws = page.locator('#governance-workspace');
+    await expect(ws.locator('.gov-card').nth(5)).toContainText('190');
+    await ws.locator('.gov-card').nth(5).locator('.gov-card-head').click();
+    await expect(ws.locator('.gov-card').nth(5)).toContainText('Server-side API checks: 4 passed');
+    await expect(ws.locator('.gov-card').nth(5)).toContainText('Last CI run: 2026-12-21');
+    await expect(ws).toContainText('Last verified: 2026-12-21');
+    await context.close();
+  });
+
 });

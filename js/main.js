@@ -138,6 +138,17 @@
 var helpBtn = document.getElementById('help-toggle');
 var onboardingHint = document.getElementById('onboarding-hint');
 var onboardingBackdrop = document.getElementById('onboarding-backdrop');
+// Help lives inside the workspace in the markup, where an ancestor
+// stacking context traps its z-index under Settings and the library:
+// clicking Help showed nothing, then it surfaced on AI Governance
+// (library hidden) and would not dismiss. Move card and backdrop to
+// <body> so calc(--z-modal + 30) really stacks above Settings.
+if (onboardingBackdrop && onboardingBackdrop.parentNode !== document.body) {
+  document.body.appendChild(onboardingBackdrop);
+}
+if (onboardingHint && onboardingHint.parentNode !== document.body) {
+  document.body.appendChild(onboardingHint);
+}
 function syncOnboardingBackdrop() {
   onboardingHint = document.getElementById('onboarding-hint');
   if (!onboardingHint || !onboardingBackdrop) return;
@@ -153,6 +164,16 @@ if (onboardingHint && onboardingBackdrop) {
   new MutationObserver(syncOnboardingBackdrop).observe(onboardingHint, { attributes: true, attributeFilter: ['class', 'style', 'hidden'] });
   var onboardingDismiss = document.getElementById('onboarding-dismiss');
   if (onboardingDismiss) onboardingDismiss.addEventListener('click', function () {
+    // Help sets inline display:block + .force-show; the hidden
+    // attribute alone cannot override inline display, which is why
+    // Dismiss appeared to do nothing until a refresh.
+    var hint = document.getElementById('onboarding-hint');
+    if (hint) {
+      hint.classList.remove('force-show');
+      hint.style.display = '';
+      hint.hidden = true;
+    }
+    try { localStorage.setItem('vault-recall:hintDismissed', 'true'); } catch (e) {}
     onboardingBackdrop.hidden = true;
     setTimeout(syncOnboardingBackdrop, 0);
   });
@@ -344,6 +365,22 @@ document.addEventListener('click', function (e) {
     }
   }
 
+  // Pre-paint cover set by theme-guard.js on a Review refresh/deep
+  // link (signed-in only). Removed as soon as the sheet opens, the
+  // user leaves, hydration proves signed-out, or a timeout passes, so
+  // the homepage never flashes and the cover can never stick.
+  function clearRestoreCover() {
+    document.documentElement.classList.remove('review-restore-pending');
+  }
+  if (document.documentElement.classList.contains('review-restore-pending')) {
+    setTimeout(function () {
+      if (!modal.classList.contains('visible')) clearRestoreCover();
+    }, 8000);
+    window.addEventListener('cloud-hydrated', function () {
+      if (!window.cloudSync || !window.cloudSync.isAuthenticated()) clearRestoreCover();
+    });
+  }
+
   function t(key, fb, vars) {
     var v = (window.__i18n__ && window.__i18n__.t) ? window.__i18n__.t(key) : null;
     var out = (v && v !== key) ? v : fb;
@@ -416,6 +453,50 @@ document.addEventListener('click', function (e) {
   }
   function empty(el, msg) { el.replaceChildren(text('p', msg, 'deck-review-muted')); }
   var ADMIN_VIEWS = { admin: 1, invites: 1, queue: 1 };
+  // Clickable breadcrumb trail: Vault Recall > Review > ... > current
+  // screen. The Vault Recall home crumb exits Review to Decks, same as
+  // Close. Review Admin ends at Review Admin; the invite form lives on
+  // that screen, so it gets no crumb of its own.
+  function crumbLabel(key, fb) {
+    return (key ? t(key, fb) : fb).replace(/\s*›\s*$/, '');
+  }
+  function renderReviewBreadcrumbs(view) {
+    var nav = document.getElementById('deck-review-breadcrumbs');
+    if (!nav) return;
+    nav.setAttribute('aria-label', t('breadcrumbLabel', 'Breadcrumb'));
+    var home = ['home', null, 'Vault Recall'];
+    var review = ['main', 'drReviewBtn', 'Review'];
+    var admin = ['admin', 'drReviewAdmin', 'Review Admin'];
+    var trails = {
+      main: [home, review],
+      mine: [home, review, ['mine', 'drMyRequests', 'My requests']],
+      assigned: [home, review, ['assigned', 'drAssigned', 'Decks to review']],
+      admin: [home, review, admin],
+      queue: [home, review, admin,
+              ['queue', 'drAssignmentQueue', 'Assignment queue']],
+      invites: [home, review, admin,
+              ['invites', 'drInviteTracking', 'Invite tracking']]
+    };
+    var trail = trails[view];
+    if (view === 'detail') {
+      trail = (trails[detailReturnView] || trails.main).slice();
+      trail.push(['detail', 'breadcrumbDetail', 'Detail']);
+    }
+    if (!trail) trail = trails.main;
+    nav.replaceChildren();
+    trail.forEach(function (crumb, i) {
+      if (i) nav.appendChild(text('span', '›', 'breadcrumb-sep'));
+      var btn = text('button', crumbLabel(crumb[1], crumb[2]), 'breadcrumb-crumb');
+      btn.type = 'button';
+      btn.setAttribute('data-breadcrumb-view', crumb[0]);
+      if (i === trail.length - 1) btn.setAttribute('aria-current', 'page');
+      btn.addEventListener('click', function () {
+        if (crumb[0] === 'home') close();
+        else if (crumb[0] !== 'detail') showView(crumb[0]);
+      });
+      nav.appendChild(btn);
+    });
+  }
   function showView(view) {
     currentView = view;
     document.getElementById('deck-review-main-view').hidden = view !== 'main';
@@ -430,6 +511,7 @@ document.addEventListener('click', function (e) {
     // keeps its bottom Close.
     var closeRow = document.getElementById('deck-review-close-row');
     if (closeRow) closeRow.hidden = view !== 'main';
+    renderReviewBreadcrumbs(view);
     syncReviewRoute();
   }
 
@@ -831,6 +913,7 @@ document.addEventListener('click', function (e) {
     var deck = currentDeck();
     renderCurrentDeck(deck);
     renderIntro();
+    renderReviewBreadcrumbs(currentView);
     isAdmin = false;
     // Admin status can be unknown (not false) while sign-in, profile,
     // or consent is still loading, especially on the mobile deep link.
@@ -896,11 +979,23 @@ document.addEventListener('click', function (e) {
       else showView(detailReturnView);
     }
   }
+  // Playback bar is hidden while Review is open (item 55): it reads
+  // the last loaded deck, which is wrong in Review. A body class (not
+  // inline display like AI Governance uses) so the two never fight:
+  // leaving Review for Governance keeps Governance's inline hide, and
+  // leaving Governance restores the bar only when Review is closed.
+  // Insights keeps the bar; it reads Insights items.
+  function syncPlaybackVisibility() {
+    document.body.classList.toggle('review-open',
+      modal.classList.contains('visible'));
+  }
   function open(view) {
+    clearRestoreCover();
     routeActive = true;
     showView(view || 'main');
     setProgress(null);
     modal.classList.add('visible');
+    syncPlaybackVisibility();
     modal.setAttribute('aria-hidden', 'false');
     setStatusKey('drLoading', 'Loading deck review…');
     load().then(function () {
@@ -927,9 +1022,14 @@ document.addEventListener('click', function (e) {
     });
   }
   function hideModal() {
+    clearRestoreCover();
+    var wasVisible = modal.classList.contains('visible');
     modal.classList.remove('visible');
+    syncPlaybackVisibility();
     modal.setAttribute('aria-hidden', 'true');
-    clearReviewRoute();
+    // Boot/view-mode sync calls this before restore runs; clearing the
+    // route then would erase a refresh/deep-link hash before it is read.
+    if (wasVisible || routeActive) clearReviewRoute();
   }
   function close() {
     hideModal();
@@ -954,6 +1054,17 @@ document.addEventListener('click', function (e) {
   window.refreshPendingReviewBadge = refreshPendingBadge;
   var badgeBtn = document.getElementById('pending-review-badge');
   if (badgeBtn) badgeBtn.addEventListener('click', function () { open('assigned'); });
+  // The main header stays visible above the Review sheet, so its nav
+  // must exit Review like the home crumb and Close do. hideModal only:
+  // the clicked nav handler still sets the destination view. Settings
+  // and account stay usable without leaving Review.
+  document.querySelectorAll(
+    '.top-sticky-bar .seg-btn[data-mode], .top-sticky-bar #qbank-open-btn, .mobile-nav-item[data-mode]'
+  ).forEach(function (btn) {
+    btn.addEventListener('click', function () {
+      if (modal.classList.contains('visible')) hideModal();
+    });
+  });
   window.addEventListener('cloud-hydrated', refreshPendingBadge);
   window.addEventListener('cloud-hydrated', function () {
     if (pendingAdminView && modal.classList.contains('visible')) {
@@ -1139,6 +1250,22 @@ document.addEventListener('click', function (e) {
   [0, 500, 1500, 3000].forEach(function (ms) {
     setTimeout(maybeRestoreReviewRoute, ms);
   });
+  // Real sign-in hydration can take longer than the boot timers above,
+  // and if a hydration query fails cloud-sync never dispatches
+  // cloud-hydrated, so neither path would ever restore the view.
+  // Poll while a review hash is waiting and the sheet is not open yet;
+  // stops as soon as restore opens it, the hash goes away, or ~30s pass
+  // (signed-out deep link: intent stays in restoreRoute for sign-in).
+  var restorePolls = 0;
+  var restorePoll = setInterval(function () {
+    restorePolls++;
+    if (restorePolls > 60 || modal.classList.contains('visible') ||
+        (!parseReviewRoute(window.location.hash) && !restoreRoute)) {
+      clearInterval(restorePoll);
+      return;
+    }
+    maybeRestoreReviewRoute();
+  }, 500);
 })();
 
 // Library/menu strings rendered by library-org.js and lists.js (files not
@@ -1201,4 +1328,67 @@ document.addEventListener('click', function (e) {
       childList: true, subtree: true, characterData: true,
     });
   }
+})();
+
+// Breadcrumbs for main views and Settings: Vault Recall > current view.
+// Clicking Vault Recall goes to Decks; clicking the current crumb
+// re-selects that view. Review sub-screens render their own trail above.
+(function () {
+  'use strict';
+  var MODES = {
+    lists: ['decks', 'Decks'], notes: ['notes', 'Notes'],
+    analytics: ['dashboard', 'Insights'], governance: ['aiGovernance', 'AI Governance']
+  };
+  function t(key, fb) {
+    var v = (window.__i18n__ && window.__i18n__.t) ? window.__i18n__.t(key) : null;
+    return (v && v !== key) ? v : fb;
+  }
+  function goMode(mode) {
+    var btn = document.querySelector('.seg-btn[data-mode="' + mode + '"]') ||
+      document.querySelector('.mobile-nav-item[data-mode="' + mode + '"]');
+    if (btn) btn.click();
+    else if (window.setState) window.setState({ viewMode: mode });
+  }
+  function render(nav, crumbs) {
+    if (!nav) return;
+    nav.setAttribute('aria-label', t('breadcrumbLabel', 'Breadcrumb'));
+    nav.replaceChildren();
+    crumbs.forEach(function (crumb, i) {
+      if (i) {
+        var sep = document.createElement('span');
+        sep.className = 'breadcrumb-sep'; sep.textContent = '›';
+        nav.appendChild(sep);
+      }
+      var btn = document.createElement('button');
+      btn.type = 'button'; btn.className = 'breadcrumb-crumb';
+      btn.textContent = crumb.label;
+      btn.setAttribute('data-breadcrumb-mode', crumb.mode);
+      if (i === crumbs.length - 1) btn.setAttribute('aria-current', 'page');
+      btn.addEventListener('click', crumb.onClick);
+      nav.appendChild(btn);
+    });
+  }
+  function renderApp() {
+    var mode = (window.getState && window.getState().viewMode) || 'lists';
+    if (!MODES[mode]) mode = 'lists';
+    render(document.getElementById('app-breadcrumbs'), [
+      { label: 'Vault Recall', mode: 'lists', onClick: function () { goMode('lists'); } },
+      { label: t(MODES[mode][0], MODES[mode][1]), mode: mode,
+        onClick: function () { goMode(mode); } }
+    ]);
+    render(document.getElementById('settings-breadcrumbs'), [
+      { label: 'Vault Recall', mode: 'lists', onClick: function () {
+          var m = document.getElementById('settings-modal');
+          if (m) { m.classList.remove('visible'); m.setAttribute('aria-hidden', 'true'); }
+          goMode('lists');
+        } },
+      { label: t('settingsTitle', 'Settings'), mode: 'settings', onClick: function () {} }
+    ]);
+  }
+  renderApp();
+  if (window.subscribe) window.subscribe(function (next, prev) {
+    if (next.viewMode !== prev.viewMode || next.lang !== prev.lang) renderApp();
+  });
+  window.addEventListener('language-changed', renderApp);
+  window.addEventListener('cloud-hydrated', renderApp);
 })();
