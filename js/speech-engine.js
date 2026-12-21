@@ -7,7 +7,7 @@
   'use strict';
   var S = window.__speech__ = window.__speech__ || {};
 
-  var CHUNK_CHAR_LIMIT = 250;
+  var CHUNK_CHAR_LIMIT = 180;
 
   var speechChunks = [];
   var currentChunkIndex = 0;
