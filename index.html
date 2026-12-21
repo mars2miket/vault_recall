@@ -618,6 +618,7 @@
       </div>
       <button id="deck-review-accept-privacy" class="modal-btn confirm" type="button" data-i18n="drAcceptPrivacy" hidden>Accept Privacy Policy</button>
       <div id="deck-review-main-view">
+      <button id="deck-review-main-back" class="mgmt-btn deck-review-back" type="button" data-i18n="drBack">‹ Back</button>
       <section class="deck-review-section deck-review-submit-box">
         <p id="deck-review-current" class="deck-review-muted"></p>
         <button id="deck-review-submit" class="modal-btn confirm" type="button" data-i18n="drSubmit">Submit for review</button>
@@ -643,7 +644,8 @@
         <h4 data-i18n="drInviteReviewer">Invite a reviewer</h4>
         <label class="ctrl-label" for="deck-review-invite-email" data-i18n="drReviewerEmail">Reviewer email</label>
         <input id="deck-review-invite-email" class="ctrl-input deck-review-full" type="email" autocomplete="off" placeholder="expert@example.com" />
-        <label class="ctrl-label" for="deck-review-invite-scope" data-i18n="drSubjectScope">Subject scope</label>
+        <p id="deck-review-invite-email-error" class="deck-review-field-error" role="alert" hidden></p>
+        <label class="ctrl-label" for="deck-review-invite-scope" data-i18n="drSubjectScope">Subject area</label>
         <input id="deck-review-invite-scope" class="ctrl-input deck-review-full" type="text" autocomplete="off" placeholder="testing" />
         <p id="deck-review-invite-scope-error" class="deck-review-field-error" role="alert" hidden></p>
         <label class="ctrl-label" for="deck-review-invite-basis" data-i18n="drQualificationBasis">Qualification basis</label>

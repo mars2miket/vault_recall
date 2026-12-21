@@ -240,7 +240,7 @@ async function openAndSubmit(page, options = {}) {
   // Review Admin is its own screen; the queue lives inside it.
   await page.getByRole('button', { name: 'Review Admin ›' }).click();
   await expect(page.locator('#deck-review-admin-view')).toBeVisible();
-  await expect(page.locator('#deck-review-close')).toBeHidden();
+  await expect(page.locator('#deck-review-close')).toBeVisible();
   await page.getByRole('button', { name: 'Assignment queue ›' }).click();
   await expect(page.locator('#deck-review-queue')).toContainText('Test Deck');
   await expect(page.locator('#deck-review-queue select')).toContainText('Test Reviewer');
@@ -297,6 +297,42 @@ test('rejection requires a reason code and attestation', async ({ page }) => {
   await seed(page);
   await mockSupabase(page, calls);
   await openAndSubmit(page);
+
+  // List color: Decks to review rows alternate purple/teal left
+  // accents on a surface lighter than the group box. Mock returns
+  // one assigned row, so clone it to measure the second accent.
+  const rowStyles = await page.evaluate(() => {
+    const list = document.querySelector('#deck-review-assigned');
+    const first = list.querySelector('.deck-review-row');
+    const clone = first.cloneNode(true);
+    list.appendChild(clone);
+    const rows = [...list.querySelectorAll('.deck-review-row')];
+    const group = list.closest('.deck-review-group');
+    const root = document.documentElement;
+    const originalTheme = root.getAttribute('data-theme');
+    const measure = () => ({
+      accents: rows.map((r) => getComputedStyle(r).borderLeftColor),
+      accentWidths: rows.map((r) => getComputedStyle(r).borderLeftWidth),
+      rowBg: rows.map((r) => getComputedStyle(r).backgroundColor),
+      groupBg: getComputedStyle(group).backgroundColor,
+    });
+    // Row must separate from the group box in both themes; light
+    // theme previously rendered both white.
+    root.setAttribute('data-theme', 'light');
+    const light = measure();
+    root.setAttribute('data-theme', 'dark');
+    const dark = measure();
+    if (originalTheme === null) root.removeAttribute('data-theme');
+    else root.setAttribute('data-theme', originalTheme);
+    clone.remove();
+    return { light, dark };
+  });
+  for (const styles of [rowStyles.light, rowStyles.dark]) {
+    expect(styles.accents[0]).not.toBe(styles.accents[1]);
+    expect(styles.accentWidths[0]).toBe('4px');
+    expect(styles.rowBg[0]).not.toBe(styles.groupBg);
+    expect(styles.rowBg[1]).not.toBe(styles.groupBg);
+  }
 
   await page.locator('#deck-review-assigned .deck-review-row').click();
   await page.getByRole('button', { name: 'Flag', exact: true }).first().click();
@@ -361,8 +397,8 @@ test('close exits review to Decks and badge reopens Decks to review', async ({ p
   await mockSupabase(page, calls);
   await openAndSubmit(page);
   await expect(page.locator('#deck-review-close-x')).toHaveCount(0);
-  // Sub-screens use Back, not Close.
-  await expect(page.locator('#deck-review-close')).toBeHidden();
+  // Sub-screens keep Back and also get bottom-right Close (item 57).
+  await expect(page.locator('#deck-review-close')).toBeVisible();
   await page.locator('#deck-review-view-assigned [data-review-back]').click();
   await expect(page.locator('#deck-review-close')).toBeVisible();
   await page.locator('#deck-review-close').click();
@@ -386,6 +422,25 @@ test('reviewer declines with a comment and the deck returns to the queue', async
   await expect(summary).toContainText('Submitted:');
   await expect(summary).toContainText('Status: In review');
   await expect(summary).toContainText(/Reference ID: …[0-9a-f]{8}/);
+  // Detail color: question cards sit on a lighter surface than the
+  // sheet and alternate purple/teal left accents.
+  const cardStyles = await page.evaluate(() => {
+    const cards = [...document.querySelectorAll('#deck-review-detail .deck-review-preview')];
+    const sheet = document.querySelector('#deck-review-modal .modal-card');
+    return {
+      count: cards.length,
+      accents: cards.map((c) => getComputedStyle(c).borderLeftColor),
+      accentWidths: cards.map((c) => getComputedStyle(c).borderLeftWidth),
+      cardBg: cards.map((c) => getComputedStyle(c).backgroundColor),
+      sheetBg: getComputedStyle(sheet).backgroundColor,
+    };
+  });
+  expect(cardStyles.count).toBeGreaterThanOrEqual(2);
+  expect(cardStyles.accents[0]).not.toBe(cardStyles.accents[1]);
+  await expect(page.locator('#deck-review-detail .deck-review-detail-status')).toHaveClass(/deck-review-status-(rejected|approved|in-review)/);
+  expect(cardStyles.accentWidths[0]).toBe('4px');
+  expect(cardStyles.cardBg[0]).not.toBe(cardStyles.sheetBg);
+  expect(cardStyles.cardBg[1]).not.toBe(cardStyles.sheetBg);
   await expect(page.locator('#deck-review-detail')).not.toContainText('Content hash');
   const hash = calls.find((c) => c.name === 'submit_deck_review').body.p_content_hash;
   await expect(page.locator('#deck-review-detail')).not.toContainText(hash);
@@ -538,7 +593,7 @@ test('refresh restores the review view and lists sit in containers', async ({ pa
   // My requests: hash tracks the view, refresh lands back on it.
   await page.getByRole('button', { name: 'My requests ›' }).click();
   await expect(page.locator('#deck-review-view-mine .deck-review-group')).toHaveCount(2);
-  await expect.poll(() => page.evaluate(() => window.location.hash)).toBe('#/review/mine');
+  await expect.poll(() => page.evaluate(() => window.location.hash)).toBe('#/review/my-requests');
   await page.reload();
   await expect(page.locator('#deck-review-modal')).toHaveClass(/visible/);
   // Refresh restore into Review: playback stays hidden.
@@ -550,7 +605,7 @@ test('refresh restores the review view and lists sit in containers', async ({ pa
   await page.locator('#deck-review-view-mine [data-review-back]').click();
   await page.getByRole('button', { name: 'Decks to review ›' }).click();
   await expect(page.locator('#deck-review-view-assigned .deck-review-group')).toHaveCount(1);
-  await expect.poll(() => page.evaluate(() => window.location.hash)).toBe('#/review/assigned');
+  await expect.poll(() => page.evaluate(() => window.location.hash)).toBe('#/review/decks-to-review');
 
   // Assignment queue: refresh restores it; invite form is boxed.
   await page.locator('#deck-review-view-assigned [data-review-back]').click();
@@ -558,20 +613,21 @@ test('refresh restores the review view and lists sit in containers', async ({ pa
   await expect(page.locator('#deck-review-invite-section')).toHaveClass(/deck-review-invite-box/);
   await page.getByRole('button', { name: 'Assignment queue ›' }).click();
   await expect(page.locator('#deck-review-view-queue .deck-review-group')).toHaveCount(2);
-  await expect.poll(() => page.evaluate(() => window.location.hash)).toBe('#/review/queue');
+  await expect.poll(() => page.evaluate(() => window.location.hash)).toBe('#/review/admin/assignment-queue');
   await page.reload();
   await expect(page.locator('#deck-review-modal')).toHaveClass(/visible/);
   await expect(page.locator('#deck-review-view-queue')).toBeVisible();
   await expect(page.locator('#deck-review-queue')).toContainText('Test Deck');
 
-  // Invite tracking container; Close clears the hash so refresh stays out.
+  // Invite tracking container; Close lands on Decks (#/decks) so a
+  // refresh stays out of Review.
   await page.locator('#deck-review-view-queue [data-review-back]').click();
   await page.getByRole('button', { name: 'Invite tracking ›' }).click();
   await expect(page.locator('#deck-review-view-invites .deck-review-group')).toHaveCount(1);
   await page.locator('#deck-review-view-invites [data-review-back]').click();
   await page.locator('#deck-review-admin-view [data-review-back]').click();
   await page.locator('#deck-review-close').click();
-  await expect.poll(() => page.evaluate(() => window.location.hash)).toBe('');
+  await expect.poll(() => page.evaluate(() => window.location.hash)).toBe('#/decks');
   await page.reload();
   await expect(page.locator('#deck-review-modal')).not.toHaveClass(/visible/);
   await expect(page.locator('.mobile-playback-bar')).toBeVisible();
@@ -633,7 +689,7 @@ test('refresh restores Decks to review when sign-in hydration is slow', async ({
   await expect.poll(() => page.evaluate(() =>
     document.documentElement.classList.contains('review-restore-pending'))).toBe(false);
   await expect(page.locator('#deck-review-view-assigned')).toBeVisible();
-  await expect.poll(() => page.evaluate(() => window.location.hash)).toBe('#/review/assigned');
+  await expect.poll(() => page.evaluate(() => window.location.hash)).toBe('#/review/decks-to-review');
 });
 
 test('main header stays usable in Review, queue rows have no hover outline, Help shows and dismisses', async ({ page }) => {
@@ -659,7 +715,7 @@ test('main header stays usable in Review, queue rows have no hover outline, Help
   await page.evaluate(() =>
     document.querySelector('.top-sticky-bar .seg-btn[data-mode="notes"]').click());
   await expect(page.locator('#deck-review-modal')).not.toHaveClass(/visible/);
-  await expect.poll(() => page.evaluate(() => window.location.hash)).toBe('');
+  await expect.poll(() => page.evaluate(() => window.location.hash)).toBe('#/notes');
   // Settings Help shows above the library and dismisses without refresh.
   await page.locator('#settings-toggle').click();
   await page.locator('#help-toggle').click();
@@ -688,17 +744,17 @@ test('playback hides in Review, Back and Close are consistent on every screen', 
   await page.goto('/');
   await expect(bar).toBeVisible();
   await openAndSubmit(page, { stopAfterSubmit: true });
-  // Main Review screen: playback hidden, bottom Close, no Back.
+  // Main Review screen: playback hidden, bottom Close, and Back (item 56).
   await expect(bar).toBeHidden();
   await expect(closeBtn).toBeVisible();
-  await expect(page.locator('#deck-review-main-view .deck-review-back')).toHaveCount(0);
+  await expect(page.locator('#deck-review-main-back')).toBeVisible();
   // Close fill is not the sheet/page color.
   const fills = await page.evaluate(() => ({
     close: getComputedStyle(document.getElementById('deck-review-close')).backgroundColor,
     sheet: getComputedStyle(document.querySelector('.deck-review-card')).backgroundColor,
   }));
   expect(fills.close).not.toBe(fills.sheet);
-  // Every sub-screen: Back to its parent, Close hidden, bar hidden.
+  // Every sub-screen: Back to its parent, Close visible, bar hidden.
   const subScreens = [
     ['My requests ›', '#deck-review-view-mine', '#deck-review-main-view'],
     ['Decks to review ›', '#deck-review-view-assigned', '#deck-review-main-view'],
@@ -708,7 +764,7 @@ test('playback hides in Review, Back and Close are consistent on every screen', 
     await page.getByRole('button', { name: label }).click();
     await expect(page.locator(view)).toBeVisible();
     await expect(page.locator(view + ' .deck-review-back').first()).toBeVisible();
-    await expect(closeBtn).toBeHidden();
+    await expect(closeBtn).toBeVisible();
     await expect(bar).toBeHidden();
     if (view === '#deck-review-admin-view') {
       for (const [subLabel, subView] of [
@@ -718,7 +774,7 @@ test('playback hides in Review, Back and Close are consistent on every screen', 
         await page.getByRole('button', { name: subLabel }).click();
         await expect(page.locator(subView)).toBeVisible();
         await expect(page.locator(subView + ' .deck-review-back')).toBeVisible();
-        await expect(closeBtn).toBeHidden();
+        await expect(closeBtn).toBeVisible();
         await expect(bar).toBeHidden();
         await page.locator(subView + ' [data-review-back]').click();
         await expect(page.locator('#deck-review-admin-view')).toBeVisible();
@@ -728,12 +784,12 @@ test('playback hides in Review, Back and Close are consistent on every screen', 
     await expect(page.locator(parent)).toBeVisible();
     await expect(closeBtn).toBeVisible();
   }
-  // Detail: Back returns to Decks to review, Close hidden.
+  // Detail: Back returns to Decks to review, Close visible.
   await page.getByRole('button', { name: 'Decks to review ›' }).click();
   await page.locator('#deck-review-assigned .deck-review-row').first().click();
   await expect(page.locator('#deck-review-detail')).toBeVisible();
   await expect(page.locator('#deck-review-detail .deck-review-back')).toBeVisible();
-  await expect(closeBtn).toBeHidden();
+  await expect(closeBtn).toBeVisible();
   await expect(bar).toBeHidden();
   await page.locator('#deck-review-detail .deck-review-back').click();
   await expect(page.locator('#deck-review-view-assigned')).toBeVisible();
@@ -760,4 +816,128 @@ test('playback hides in Review, Back and Close are consistent on every screen', 
   await closeBtn.click();
   await expect(page.locator('#deck-review-modal')).not.toHaveClass(/visible/);
   await expect(bar).toBeVisible();
+});
+
+test('main view hashes track clicks and refresh restores Decks, Notes, Insights', async ({ page }) => {
+  const calls = [];
+  await seed(page);
+  await mockSupabase(page, calls);
+  await page.goto('/');
+  const crumbs = page.locator('#app-breadcrumbs .breadcrumb-crumb');
+  const clickMode = (mode) => page.evaluate((m) =>
+    document.querySelector('.top-sticky-bar .seg-btn[data-mode="' + m + '"]').click(), mode);
+  const hash = () => page.evaluate(() => window.location.hash);
+
+  await clickMode('notes');
+  await expect.poll(hash).toBe('#/notes');
+  await expect(crumbs.last()).toHaveText('Notes');
+  await page.reload();
+  await expect.poll(hash).toBe('#/notes');
+  await expect(crumbs.last()).toHaveText('Notes');
+
+  await clickMode('analytics');
+  await expect.poll(hash).toBe('#/insights');
+  await expect(crumbs.last()).toHaveText('Insights');
+  await page.reload();
+  await expect.poll(hash).toBe('#/insights');
+  await expect(crumbs.last()).toHaveText('Insights');
+  // Insights keeps the playback bar.
+  await expect(page.locator('.mobile-playback-bar')).toBeVisible();
+
+  await clickMode('lists');
+  await expect.poll(hash).toBe('#/decks');
+  await expect(crumbs.last()).toHaveText('Decks');
+  await page.reload();
+  await expect.poll(hash).toBe('#/decks');
+  await expect(crumbs.last()).toHaveText('Decks');
+
+  // AI Governance hash still works alongside the main-view hashes.
+  await clickMode('governance');
+  await expect.poll(hash).toBe('#/ai-governance');
+  await clickMode('lists');
+  await expect.poll(hash).toBe('#/decks');
+});
+
+test('old #/review/mine alias opens My requests and rewrites to my-requests', async ({ page }) => {
+  const calls = [];
+  await seed(page);
+  await mockSupabase(page, calls);
+  await openAndSubmit(page, { stopAfterSubmit: true });
+  await page.goto('/#/review/mine');
+  await expect(page.locator('#deck-review-view-mine')).toBeVisible();
+  await expect.poll(() => page.evaluate(() => window.location.hash))
+    .toBe('#/review/my-requests');
+  await page.reload();
+  await expect(page.locator('#deck-review-modal')).toHaveClass(/visible/);
+  await expect(page.locator('#deck-review-view-mine')).toBeVisible();
+  // Detail return-view alias: .../mine restores the detail and the
+  // hash is rewritten with my-requests.
+  await page.goto('/#/review/detail/' + REQUEST_ID + '/mine');
+  await expect(page.locator('#deck-review-detail')).toBeVisible();
+  await expect.poll(() => page.evaluate(() => window.location.hash))
+    .toBe('#/review/detail/' + REQUEST_ID + '/my-requests');
+  await page.locator('#deck-review-detail .deck-review-back').click();
+  await expect(page.locator('#deck-review-view-mine')).toBeVisible();
+  await expect.poll(() => page.evaluate(() => window.location.hash))
+    .toBe('#/review/my-requests');
+  // Detail return-view alias: .../assigned rewrites to decks-to-review.
+  await page.goto('/#/review/detail/' + REQUEST_ID + '/assigned');
+  await expect(page.locator('#deck-review-detail')).toBeVisible();
+  await expect.poll(() => page.evaluate(() => window.location.hash))
+    .toBe('#/review/detail/' + REQUEST_ID + '/decks-to-review');
+  await page.locator('#deck-review-detail .deck-review-back').click();
+  await expect(page.locator('#deck-review-view-assigned')).toBeVisible();
+  await expect.poll(() => page.evaluate(() => window.location.hash))
+    .toBe('#/review/decks-to-review');
+});
+
+test('items 56-59: main Back, sub-screen Close, email-first invite, admin routes, privacy route', async ({ page }) => {
+  const calls = [];
+  await seed(page);
+  await mockSupabase(page, calls);
+  await openAndSubmit(page, { stopAfterSubmit: true });
+  const hash = () => page.evaluate(() => window.location.hash);
+  // 56: main Review Back exits to Decks.
+  await expect(page.locator('#deck-review-main-back')).toBeVisible();
+  await page.locator('#deck-review-main-back').click();
+  await expect(page.locator('#deck-review-modal')).not.toHaveClass(/visible/);
+  await expect.poll(hash).toBe('#/decks');
+  // 57: Close bottom right on a sub-screen exits the sheet.
+  await page.goto('/#/review/my-requests');
+  await expect(page.locator('#deck-review-view-mine')).toBeVisible();
+  await expect(page.locator('#deck-review-close')).toBeVisible();
+  await page.locator('#deck-review-close').click();
+  await expect(page.locator('#deck-review-modal')).not.toHaveClass(/visible/);
+  // 59: new admin routes, old aliases rewrite to them.
+  await page.goto('/#/review/queue');
+  await expect(page.locator('#deck-review-view-queue')).toBeVisible();
+  await expect.poll(hash).toBe('#/review/admin/assignment-queue');
+  await page.goto('/#/review/invites');
+  await expect(page.locator('#deck-review-view-invites')).toBeVisible();
+  await expect.poll(hash).toBe('#/review/admin/invite-tracking');
+  await page.goto('/#/review-queue');
+  await expect(page.locator('#deck-review-view-queue')).toBeVisible();
+  await expect.poll(hash).toBe('#/review/admin/assignment-queue');
+  // 58 + Subject area: empty email errors first, no qualification error.
+  await page.locator('#deck-review-view-queue [data-review-back]').click();
+  await expect(page.locator('#deck-review-admin-view')).toBeVisible();
+  await expect(page.locator('label[for="deck-review-invite-scope"]')).toHaveText('Subject area');
+  await page.locator('#deck-review-invite-email').fill('');
+  await page.locator('#deck-review-invite-basis').fill('');
+  await page.locator('#deck-review-invite-submit').click();
+  await expect(page.locator('#deck-review-invite-email-error')).toBeVisible();
+  await expect(page.locator('#deck-review-invite-email-error')).toContainText('valid reviewer email');
+  await expect(page.locator('#deck-review-invite-basis-error')).toBeHidden();
+  await page.locator('#deck-review-close').click();
+  // Privacy Policy route: click appends hash, refresh restores, Back
+  // returns to the prior view hash.
+  await page.evaluate(() => document.querySelector('.seg-btn[data-mode="notes"]').click());
+  await expect.poll(hash).toBe('#/notes');
+  await page.locator('#privacy-link').click();
+  await expect(page.locator('#privacy-workspace')).toBeVisible();
+  await expect.poll(hash).toBe('#/privacy-policy');
+  await page.reload();
+  await expect(page.locator('#privacy-workspace')).toBeVisible();
+  await page.locator('#privacy-back-btn').click();
+  await expect.poll(hash).toBe('#/notes');
 });

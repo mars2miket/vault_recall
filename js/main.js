@@ -322,20 +322,28 @@ document.addEventListener('click', function (e) {
   var lastMine = null, lastAssigned = null, lastNotes = null, lastReviewers = null, lastInvites = null, lastQueue = null, lastAssignedAdmin = null;
   var lastStatus = null; // {key, isError, vars} so language switch can rerender
   // Item 48: the current review view lives in the URL hash
-  // (#/review, #/review/mine, #/review/assigned, #/review/admin,
-  // #/review/queue, #/review/invites, #/review/detail/<id>/<from>)
+  // (#/review, #/review/my-requests, #/review/decks-to-review, #/review/admin,
+  // #/review/admin/assignment-queue, #/review/admin/invite-tracking,
+  // #/review/detail/<id>/<from>)
   // so a refresh restores it instead of dropping back to Decks.
-  // replaceState keeps view changes out of browser history.
+  // The old #/review/mine (and detail .../mine) still works as an
+  // alias; new hashes always write my-requests. Internal view names
+  // stay 'mine' etc. so markup, breadcrumbs, and data attributes are
+  // untouched. replaceState keeps view changes out of browser history.
+  var REVIEW_SLUG = { mine: 'my-requests', assigned: 'decks-to-review', queue: 'admin/assignment-queue', invites: 'admin/invite-tracking' };
+  var REVIEW_VIEW = { 'my-requests': 'mine', mine: 'mine', 'decks-to-review': 'assigned', assigned: 'assigned', 'admin/assignment-queue': 'queue', queue: 'queue', 'admin/invite-tracking': 'invites', invites: 'invites' };
+  function reviewSlug(view) { return REVIEW_SLUG[view] || view; }
   var routeActive = false;
   var restoreRoute = null; // parsed hash waiting for auth/hydration
   var pendingDetailId = null;
   var suppressRouteSync = false;
   function parseReviewRoute(hash) {
     if (hash === '#/review-queue') return { view: 'queue' }; // admin email deep link
-    var m = (hash || '').match(/^#\/review(?:\/(mine|assigned|admin|queue|invites))?$/);
-    if (m) return { view: m[1] || 'main' };
-    m = (hash || '').match(/^#\/review\/detail\/([^/]+)\/(mine|assigned|main)$/);
-    if (m) return { view: 'detail', id: decodeURIComponent(m[1]), from: m[2] };
+    var m = (hash || '').match(/^#\/review(?:\/(my-requests|mine|decks-to-review|assigned|admin\/assignment-queue|admin\/invite-tracking|admin|queue|invites))?$/);
+    if (m) return { view: REVIEW_VIEW[m[1]] || m[1] || 'main' };
+    m = (hash || '').match(/^#\/review\/detail\/([^/]+)\/(my-requests|mine|decks-to-review|assigned|main)$/);
+    if (m) return { view: 'detail', id: decodeURIComponent(m[1]),
+      from: REVIEW_VIEW[m[2]] || m[2] };
     return null;
   }
   function syncReviewRoute() {
@@ -345,9 +353,9 @@ document.addEventListener('click', function (e) {
     if (pendingAdminView && currentView === 'main') return;
     var hash = '#/review';
     if (currentView === 'detail' && selected && selected.id) {
-      hash += '/detail/' + encodeURIComponent(selected.id) + '/' + detailReturnView;
+      hash += '/detail/' + encodeURIComponent(selected.id) + '/' + reviewSlug(detailReturnView);
     } else if (currentView !== 'main' && currentView !== 'detail') {
-      hash += '/' + currentView;
+      hash += '/' + reviewSlug(currentView);
     }
     if (window.location.hash !== hash) {
       try { window.history.replaceState(null, '', hash); } catch (e) { /* hash stays */ }
@@ -507,10 +515,10 @@ document.addEventListener('click', function (e) {
       if (el) el.hidden = view !== name;
     });
     if (view !== 'detail') detailEl.hidden = true;
-    // Back replaces Close on every sub-screen; the main Review screen
-    // keeps its bottom Close.
+    // Item 57: bottom-right Close on every Review screen, main and
+    // sub-screens alike; Back stays on sub-screens (and main, item 56).
     var closeRow = document.getElementById('deck-review-close-row');
-    if (closeRow) closeRow.hidden = view !== 'main';
+    if (closeRow) closeRow.hidden = false;
     renderReviewBreadcrumbs(view);
     syncReviewRoute();
   }
@@ -618,7 +626,10 @@ document.addEventListener('click', function (e) {
     var summary = text('div', '', 'deck-review-summary');
     summary.appendChild(text('p', t('drDeckNameLine', 'Deck name: {name}', { name: r.deck_name }), 'deck-review-summary-name'));
     summary.appendChild(text('p', t('drSubmittedLine', 'Submitted: {date}', { date: fmtDate(r.submitted_at) }), 'deck-review-muted'));
-    summary.appendChild(text('p', t('drStatusOnlyLine', 'Status: {status}', { status: statusLabel(r.status) }), 'deck-review-muted'));
+    var statusClass = { rejected: 'deck-review-status-rejected', approved: 'deck-review-status-approved',
+      pending_review: 'deck-review-status-in-review', pending_assignment: 'deck-review-status-in-review' }[r.status] || '';
+    summary.appendChild(text('p', t('drStatusOnlyLine', 'Status: {status}', { status: statusLabel(r.status) }),
+      'deck-review-muted deck-review-detail-status' + (statusClass ? ' ' + statusClass : '')));
     summary.appendChild(text('p', t('drReferenceId', 'Reference ID: …{ref}', { ref: String(r.content_hash || '').slice(-8) }), 'deck-review-muted deck-review-ref'));
     if (r.decision_reason) {
       summary.appendChild(text('p', t('drDecisionReason', 'Decision reason: {reason}', { reason: r.decision_reason }), 'deck-review-summary-reason'));
@@ -1035,6 +1046,9 @@ document.addEventListener('click', function (e) {
     hideModal();
     var decksBtn = document.querySelector('.seg-btn[data-mode="lists"]');
     if (decksBtn && !decksBtn.classList.contains('active')) decksBtn.click();
+    if (window.location.hash !== '#/decks') {
+      try { window.history.replaceState(null, '', '#/decks'); } catch (e) { /* hash stays */ }
+    }
     refreshPendingBadge();
   }
   async function refreshPendingBadge() {
@@ -1105,6 +1119,8 @@ document.addEventListener('click', function (e) {
   });
   openBtn.addEventListener('click', function () { open('main'); });
   document.getElementById('deck-review-close').addEventListener('click', close);
+  var mainBackBtn = document.getElementById('deck-review-main-back');
+  if (mainBackBtn) mainBackBtn.addEventListener('click', close);
   modal.addEventListener('click', function (e) { if (e.target === modal) close(); });
   document.addEventListener('keydown', function (e) {
     if (e.key === 'Escape' && modal.classList.contains('visible')) close();
@@ -1116,10 +1132,20 @@ document.addEventListener('click', function (e) {
     if (el) { el.textContent = msg || ''; el.hidden = !msg; }
   }
   if (inviteBtn) inviteBtn.addEventListener('click', async function () {
+    fieldError('deck-review-invite-email-error', '');
     fieldError('deck-review-invite-scope-error', '');
     fieldError('deck-review-invite-basis-error', '');
+    // Item 58: reviewer email required and validated first, inline,
+    // before subject area or qualification basis errors can show.
+    var inviteEmail = (document.getElementById('deck-review-invite-email').value || '').trim();
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(inviteEmail)) {
+      fieldError('deck-review-invite-email-error',
+        t('drReviewerEmailRequired', 'Enter a valid reviewer email.'));
+      document.getElementById('deck-review-invite-email').focus();
+      return;
+    }
     try {
-      window.deckReview.validateReviewField(document.getElementById('deck-review-invite-scope').value || 'testing', 'Subject scope');
+      window.deckReview.validateReviewField(document.getElementById('deck-review-invite-scope').value || 'testing', 'Subject area');
     } catch (e) {
       fieldError('deck-review-invite-scope-error', e.message);
       document.getElementById('deck-review-invite-scope').focus();
@@ -1239,7 +1265,7 @@ document.addEventListener('click', function (e) {
       // refresh during loading still restores the same detail.
       try {
         window.history.replaceState(null, '',
-          '#/review/detail/' + encodeURIComponent(route.id) + '/' + route.from);
+          '#/review/detail/' + encodeURIComponent(route.id) + '/' + reviewSlug(route.from));
       } catch (e) { /* hash stays */ }
     } else {
       open(route.view);
@@ -1337,8 +1363,47 @@ document.addEventListener('click', function (e) {
   'use strict';
   var MODES = {
     lists: ['decks', 'Decks'], notes: ['notes', 'Notes'],
-    analytics: ['dashboard', 'Insights'], governance: ['aiGovernance', 'AI Governance']
+    analytics: ['dashboard', 'Insights'], governance: ['aiGovernance', 'AI Governance'],
+    privacy: ['privacyPolicy', 'Privacy Policy']
   };
+  // Main views live in the hash too, same pattern as Review and AI
+  // Governance: clicking Decks, Notes, or Insights appends #/decks,
+  // #/notes, or #/insights, and a refresh or deep link restores that
+  // view. AI Governance keeps #/ai-governance (ai-governance.js also
+  // syncs it; both write the same hash, so they never fight).
+  var HASH_BY_MODE = {
+    lists: '#/decks', notes: '#/notes',
+    analytics: '#/insights', governance: '#/ai-governance', privacy: '#/privacy-policy'
+  };
+  var MODE_BY_HASH = {
+    '#/decks': 'lists', '#/notes': 'notes',
+    '#/insights': 'analytics', '#/ai-governance': 'governance', '#/privacy-policy': 'privacy'
+  };
+  function reviewOpen() {
+    var modal = document.getElementById('deck-review-modal');
+    return !!(modal && modal.classList.contains('visible'));
+  }
+  function syncMainHash(mode) {
+    var hash = HASH_BY_MODE[mode];
+    // Review owns the hash while its sheet is open, and while a
+    // refresh/deep-link restore is still waiting to open it; the
+    // header-nav click handler below re-syncs after Review exits.
+    if (!hash || reviewOpen()) return;
+    if (/^#\/review(-queue|\/|$)/.test(window.location.hash)) return;
+    if (window.location.hash !== hash) {
+      try { window.history.replaceState(null, '', hash); } catch (e) { /* hash stays */ }
+    }
+  }
+  function applyMainHash() {
+    var mode = MODE_BY_HASH[window.location.hash];
+    if (!mode) return;
+    // Persist first: if boot hydration has not run yet it reads the
+    // saved viewMode, so the deep link must win there too.
+    if (window.storage) window.storage.set('viewMode', mode);
+    var current = window.getState && window.getState().viewMode;
+    if (current !== mode && window.setState) window.setState({ viewMode: mode });
+    else if (reviewOpen()) goMode(mode); // same mode, but exit Review
+  }
   function t(key, fb) {
     var v = (window.__i18n__ && window.__i18n__.t) ? window.__i18n__.t(key) : null;
     return (v && v !== key) ? v : fb;
@@ -1386,7 +1451,20 @@ document.addEventListener('click', function (e) {
     ]);
   }
   renderApp();
+  applyMainHash();
+  window.addEventListener('hashchange', applyMainHash);
+  // Header/mobile nav clicks: sync after the click settles. This
+  // covers exiting Review to the mode already underneath it (no
+  // viewMode change fires) and the Review sheet clearing its hash.
+  document.querySelectorAll('.seg-btn[data-mode], .mobile-nav-item[data-mode]')
+    .forEach(function (btn) {
+      btn.addEventListener('click', function () {
+        var mode = btn.getAttribute('data-mode');
+        setTimeout(function () { syncMainHash(mode); }, 0);
+      });
+    });
   if (window.subscribe) window.subscribe(function (next, prev) {
+    if (next.viewMode !== prev.viewMode) syncMainHash(next.viewMode);
     if (next.viewMode !== prev.viewMode || next.lang !== prev.lang) renderApp();
   });
   window.addEventListener('language-changed', renderApp);

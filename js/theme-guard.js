@@ -10,6 +10,13 @@
   var theme = get('theme', 'light');
   if (['dark', 'light'].indexOf(theme) === -1) theme = 'light';
   var view = get('viewMode', 'lists');
+  // A main-view deep link wins over the saved view before first paint,
+  // so refreshing on #/notes or #/insights never flashes Decks.
+  var hashView = {
+    '#/decks': 'lists', '#/notes': 'notes',
+    '#/insights': 'analytics', '#/ai-governance': 'governance', '#/privacy-policy': 'privacy'
+  }[window.location.hash || ''];
+  if (hashView) view = hashView;
   var lang = get('lang', 'en');
 
   var root = document.documentElement;
@@ -24,7 +31,7 @@
       // paint so it does not flash while sign-in hydration restores the
       // sheet. Guests/signed-out (no saved session) are never covered;
       // main.js removes the class when the sheet opens or restore ends.
-      if (/^#\/review(-queue|\/(mine|assigned|admin|queue|invites|detail\/[^/]+\/(mine|assigned|main)))?$/.test(window.location.hash || '')) {
+      if (/^#\/review(-queue|\/(my-requests|mine|decks-to-review|assigned|admin\/assignment-queue|admin\/invite-tracking|admin|queue|invites|detail\/[^/]+\/(my-requests|mine|decks-to-review|assigned|main)))?$/.test(window.location.hash || '')) {
         root.classList.add('review-restore-pending');
       }
     }

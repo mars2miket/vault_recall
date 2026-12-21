@@ -2425,3 +2425,37 @@ body.review-open #m-menu-popup,
 body.review-open #m-speed-popup{display:none!important}
 
 .gov-usage-face .gov-provider-name{font-weight:700}
+
+/* Deck detail color (2026-12-21): detail was monochromatic because the
+   summary and question cards used the same surface as the sheet.
+   Lighter cards plus alternating purple/teal left accents (visual
+   separation only, colors carry no meaning). Scoped to the detail
+   screen so list rows elsewhere are unchanged. */
+#deck-review-detail .deck-review-summary{background:var(--bg-surface);background:color-mix(in srgb,var(--bg-surface) 88%,#fff)}
+#deck-review-detail .deck-review-preview{background:var(--bg-surface);background:color-mix(in srgb,var(--bg-surface) 84%,#fff);border-left:4px solid #6d7cff}
+#deck-review-detail .deck-review-preview:nth-child(even){border-left-color:#14a085}
+/* Flagged keeps its orange warning border over the accent. */
+#deck-review-detail .deck-review-preview.is-flagged{border:2px solid #f97316;outline:2px solid rgba(249,115,22,.25)}
+/* Per-status colors (2026-12-21): main.js adds the status class.
+   Darker shades on light theme, lighter on dark, both readable. */
+#deck-review-detail .deck-review-detail-status{font-weight:700}
+#deck-review-detail .deck-review-status-rejected{color:#b91c1c}
+#deck-review-detail .deck-review-status-approved{color:#15803d}
+#deck-review-detail .deck-review-status-in-review{color:#b45309}
+[data-theme="dark"] #deck-review-detail .deck-review-status-rejected{color:#fca5a5}
+[data-theme="dark"] #deck-review-detail .deck-review-status-approved{color:#86efac}
+[data-theme="dark"] #deck-review-detail .deck-review-status-in-review{color:#fcd34d}
+
+/* Decks to review list color (2026-12-21): same treatment as deck
+   detail. Rows sit lighter than the group box with alternating
+   purple/teal left accents (visual separation only). Scoped to the
+   assigned list; hover outline stays off. Status text shares one
+   span with the date and carries no status class, so per-status
+   color needs a main.js class, not CSS. */
+/* Light theme: --bg-surface is white, so mixing toward white left
+   rows white on the white group box. Tint toward the accent instead.
+   Dark theme keeps the lighter-than-group mix. */
+#deck-review-assigned .deck-review-row{background:var(--bg-surface);background:color-mix(in srgb,var(--bg-surface) 93%,#6d7cff);border-left:4px solid #6d7cff}
+[data-theme="dark"] #deck-review-assigned .deck-review-row{background:color-mix(in srgb,var(--bg-surface) 78%,#fff)}
+#deck-review-assigned .deck-review-row:nth-child(even){border-left-color:#14a085}
+#deck-review-assigned .deck-review-row:hover{outline:none!important;box-shadow:none!important}
