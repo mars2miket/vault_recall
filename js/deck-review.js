@@ -375,6 +375,9 @@
 
     var reasonCode = cleanText(input.reasonCode) || null;
     var reason = requireText(input.reason, 'Decision reason');
+    if (/<\s*\/?\s*script/i.test(reason)) {
+      throw new Error('Decision reason contains illegal characters. Use letters, numbers, spaces, and basic punctuation only.');
+    }
     if (decision === 'rejected') {
       if (!reasonCode || REJECTION_REASONS.indexOf(reasonCode) === -1) {
         throw new Error('Choose a valid rejection reason.');
@@ -390,6 +393,34 @@
       p_reason: reason,
       p_attestation_text: ATTESTATION_TEXT,
       p_review_standard_version: REVIEW_STANDARD_VERSION,
+    });
+  }
+
+  // Reviewer declines an assignment (distinct from rejecting the deck):
+  // the request returns to pending_assignment with the comment recorded.
+  async function declineReview(requestId, comment) {
+    await requireConsentedUser();
+    return callRpc('decline_deck_review', {
+      p_request_id: requireText(requestId, 'Review request ID'),
+      p_comment: validateReviewField(comment, 'Decline comment'),
+    });
+  }
+
+  // Submitter withdraws their own pending request (terminal).
+  async function withdrawReview(requestId, comment) {
+    await requireConsentedUser();
+    return callRpc('withdraw_deck_review', {
+      p_request_id: requireText(requestId, 'Review request ID'),
+      p_comment: validateReviewField(comment, 'Withdraw comment'),
+    });
+  }
+
+  // Admin unassigns a reviewer; the deck returns to the queue.
+  async function unassignReview(requestId, comment) {
+    await requireConsentedUser();
+    return callRpc('unassign_deck_review', {
+      p_request_id: requireText(requestId, 'Review request ID'),
+      p_comment: validateReviewField(comment, 'Unassign comment'),
     });
   }
 
@@ -445,6 +476,9 @@
     validateReviewField: validateReviewField,
     getReviewRequest: getReviewRequest,
     decideReview: decideReview,
+    declineReview: declineReview,
+    withdrawReview: withdrawReview,
+    unassignReview: unassignReview,
     revokeApprovedSnapshot: revokeApprovedSnapshot,
     getApprovedSnapshot: getApprovedSnapshot,
     listNotifications: listNotifications,

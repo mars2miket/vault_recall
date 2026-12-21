@@ -21,7 +21,6 @@
   <style>
     #deck-review-modal{padding:0}
     #deck-review-modal .deck-review-card{box-sizing:border-box;width:100vw;height:100dvh;max-width:none;max-height:none;border-radius:0;overflow-y:auto;padding:24px}
-    .deck-review-close-x{float:right}
     .deck-review-field-error{color:var(--state-incorrect,#b42318);margin:2px 0 8px;font-size:.9em}
     #pending-review-badge .pending-review-count{display:inline-block;min-width:1.4em;padding:0 .35em;border-radius:999px;background:var(--accent,#4f46c8);color:#fff;font-weight:700;text-align:center}
   </style>
@@ -63,7 +62,7 @@
 
       <div class="topbar-actions">
         <button class="seg-btn governance-nav-btn" data-mode="governance" type="button" data-i18n="aiGovernance">AI Governance</button>
-        <button id="pending-review-badge" class="seg-btn" type="button" hidden>Review <span class="pending-review-count" id="pending-review-count">0</span></button>
+        <button id="pending-review-badge" class="seg-btn" type="button" hidden><span data-i18n="drReviewBtn">Review</span> <span class="pending-review-count" id="pending-review-count">0</span></button>
         <button id="sync-pill" class="sync-pill" type="button" data-i18n="syncNotSynced" data-i18n-title="privacyConsentTitle">Not synced</button>
 
         <button id="settings-toggle" class="icon-btn" type="button" aria-label="Settings">
@@ -88,12 +87,12 @@
           </div>
           <div class="library-folder-tools">
             <input id="library-search" class="library-search" type="search" data-i18n-placeholder="librarySearch" placeholder="Search titles and content…">
-            <div class="library-select-row"><button id="library-select-mode" type="button">Organize</button><span id="library-add-folder-slot"></span></div>
-            <button id="library-new-folder" class="library-sort-dir" type="button">+ Folder</button>
+            <div class="library-select-row"><button id="library-select-mode" type="button" data-i18n="libOrganize">Organize</button><span id="library-add-folder-slot"></span></div>
+            <button id="library-new-folder" class="library-sort-dir" type="button" data-i18n="libNewFolderBtn">+ Folder</button>
           </div>
           <div id="library-bulk-tools" class="library-bulk-tools" hidden>
             <div id="library-move-choices" class="library-move-choices" hidden></div>
-            <button id="library-bulk-move" type="button">Move selected</button>
+            <button id="library-bulk-move" type="button" data-i18n="libMoveSelected">Move selected</button>
           </div>
           
           <div id="library-list" class="library-list"></div>
@@ -604,11 +603,10 @@
   <!-- Governed deck review -->
   <div class="modal-overlay" id="deck-review-modal" role="dialog" aria-modal="true" aria-labelledby="deck-review-title" aria-hidden="true">
     <div class="modal-card deck-review-card">
-      <button id="deck-review-close-x" class="modal-btn deck-review-close-x" type="button" aria-label="Close review">×</button>
       <h3 class="modal-title" id="deck-review-title" data-i18n="drTitle">Governed Deck Review</h3>
       <p class="cloud-login-desc" data-i18n="drIntro">Submit the current synced deck, track your requests, and complete reviews assigned to you.</p>
       <p id="deck-review-status" class="deck-review-status" role="status" aria-live="polite"></p>
-      <button id="deck-review-accept-privacy" class="modal-btn confirm" type="button" hidden>Accept Privacy Policy</button>
+      <button id="deck-review-accept-privacy" class="modal-btn confirm" type="button" data-i18n="drAcceptPrivacy" hidden>Accept Privacy Policy</button>
       <div id="deck-review-main-view">
       <section class="deck-review-section">
         <h4 data-i18n="drSubmitCurrent">Submit current deck</h4>
@@ -616,42 +614,43 @@
         <button id="deck-review-submit" class="modal-btn confirm" type="button" data-i18n="drSubmit">Submit for review</button>
       </section>
       <section class="deck-review-section" id="deck-review-invite-section" hidden>
-        <h4>Invite a reviewer</h4>
-        <label class="ctrl-label" for="deck-review-invite-email">Reviewer email</label>
+        <h4 data-i18n="drInviteReviewer">Invite a reviewer</h4>
+        <label class="ctrl-label" for="deck-review-invite-email" data-i18n="drReviewerEmail">Reviewer email</label>
         <input id="deck-review-invite-email" class="ctrl-input deck-review-full" type="email" autocomplete="off" placeholder="expert@example.com" />
-        <label class="ctrl-label" for="deck-review-invite-scope">Subject scope</label>
+        <label class="ctrl-label" for="deck-review-invite-scope" data-i18n="drSubjectScope">Subject scope</label>
         <input id="deck-review-invite-scope" class="ctrl-input deck-review-full" type="text" autocomplete="off" placeholder="testing" />
         <p id="deck-review-invite-scope-error" class="deck-review-field-error" role="alert" hidden></p>
-        <label class="ctrl-label" for="deck-review-invite-basis">Qualification basis</label>
-        <input id="deck-review-invite-basis" class="ctrl-input deck-review-full" type="text" autocomplete="off" placeholder="Why they are qualified to review this deck" />
+        <label class="ctrl-label" for="deck-review-invite-basis" data-i18n="drQualificationBasis">Qualification basis</label>
+        <input id="deck-review-invite-basis" class="ctrl-input deck-review-full" type="text" autocomplete="off" data-i18n-placeholder="drQualificationPlaceholder" placeholder="Why they are qualified to review this deck" />
         <p id="deck-review-invite-basis-error" class="deck-review-field-error" role="alert" hidden></p>
-        <button id="deck-review-invite-submit" class="modal-btn confirm" type="button">Invite and assign current deck</button>
+        <button id="deck-review-invite-submit" class="modal-btn confirm" type="button" data-i18n="drInviteAssign">Invite and assign current deck</button>
       </section>
       <nav class="deck-review-links" aria-label="Review tracking">
-        <button class="mgmt-btn" type="button" data-review-view="mine">My requests ›</button>
-        <button class="mgmt-btn" type="button" data-review-view="assigned">Assigned to me ›</button>
-        <button class="mgmt-btn" type="button" data-review-view="invites" data-admin-only hidden>Invite tracking ›</button>
-        <button class="mgmt-btn" type="button" data-review-view="queue" data-admin-only hidden>Assignment queue ›</button>
+        <button class="mgmt-btn" type="button" data-review-view="mine" data-i18n="drMyRequestsLink">My requests ›</button>
+        <button class="mgmt-btn" type="button" data-review-view="assigned" data-i18n="drAssignedLink">Assigned to me ›</button>
+        <button class="mgmt-btn" type="button" data-review-view="invites" data-i18n="drInviteTracking" data-admin-only hidden>Invite tracking ›</button>
+        <button class="mgmt-btn" type="button" data-review-view="queue" data-i18n="drAssignmentQueue" data-admin-only hidden>Assignment queue ›</button>
       </nav>
       </div>
       <section class="deck-review-section" id="deck-review-view-mine" hidden>
-        <button class="mgmt-btn" type="button" data-review-back>‹ Back</button>
+        <button class="mgmt-btn" type="button" data-review-back data-i18n="drBack">‹ Back</button>
         <h4 data-i18n="drNotifications">Notifications</h4><div id="deck-review-notifications" class="deck-review-list"></div>
         <h4 data-i18n="drMyRequests">My requests</h4><div id="deck-review-mine" class="deck-review-list"></div>
       </section>
       <section class="deck-review-section" id="deck-review-view-assigned" hidden>
-        <button class="mgmt-btn" type="button" data-review-back>‹ Back</button>
+        <button class="mgmt-btn" type="button" data-review-back data-i18n="drBack">‹ Back</button>
         <h4 data-i18n="drAssigned">Assigned to me</h4><div id="deck-review-assigned" class="deck-review-list"></div>
       </section>
       <section class="deck-review-section" id="deck-review-view-invites" hidden>
-        <button class="mgmt-btn" type="button" data-review-back>‹ Back</button>
-        <h4>Invite tracking</h4><div id="deck-review-invites" class="deck-review-list"></div>
+        <button class="mgmt-btn" type="button" data-review-back data-i18n="drBack">‹ Back</button>
+        <h4 data-i18n="drInviteTracking">Invite tracking</h4><div id="deck-review-invites" class="deck-review-list"></div>
       </section>
       <section class="deck-review-section" id="deck-review-view-queue" hidden>
-        <button class="mgmt-btn" type="button" data-review-back>‹ Back</button>
-        <h4>Assignment queue</h4><div id="deck-review-queue" class="deck-review-list"></div>
+        <button class="mgmt-btn" type="button" data-review-back data-i18n="drBack">‹ Back</button>
+        <h4 data-i18n="drAssignmentQueue">Assignment queue</h4><div id="deck-review-queue" class="deck-review-list"></div>
       </section>
       <section class="deck-review-section" id="deck-review-detail" hidden></section>
+      <p id="deck-review-status-bottom" class="deck-review-status deck-review-status-bottom" role="status" aria-live="polite"></p>
       <div class="modal-actions"><button id="deck-review-close" class="modal-btn" type="button" data-i18n="drClose">Close</button></div>
     </div>
   </div>

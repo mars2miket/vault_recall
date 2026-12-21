@@ -138,6 +138,21 @@ async function mockSupabase(page, calls, reviewers = [REVIEWER], isAdmin = true)
         created_at: new Date().toISOString(),
       }] : [];
     }
+    if (name === 'decline_deck_review' || name === 'unassign_deck_review') {
+      request = {
+        ...request, reviewer_id: null, status: 'pending_assignment',
+        last_workflow_action: name === 'decline_deck_review' ? 'declined' : 'unassigned',
+        last_workflow_comment: body.p_comment,
+      };
+      result = request;
+    }
+    if (name === 'withdraw_deck_review') {
+      request = {
+        ...request, status: 'withdrawn', decided_at: new Date().toISOString(),
+        last_workflow_action: 'withdrawn', last_workflow_comment: body.p_comment,
+      };
+      result = request;
+    }
     if (name === 'decide_deck_review') {
       request = {
         ...request,
@@ -157,7 +172,7 @@ async function mockSupabase(page, calls, reviewers = [REVIEWER], isAdmin = true)
   });
 }
 
-async function openAndSubmit(page) {
+async function openAndSubmit(page, options = {}) {
   await page.goto('/');
   const dismissOnboarding = page.locator('#onboarding-dismiss');
   if (await dismissOnboarding.isVisible().catch(() => false)) {
@@ -188,9 +203,11 @@ async function openAndSubmit(page) {
     );
   }).toBeLessThanOrEqual(1);
 
+  await expect(page.locator('#deck-review-close-x')).toHaveCount(0);
   await page.locator('#deck-review-submit').click();
   await expect(page.locator('#deck-review-status'))
     .toContainText('Deck submitted. An admin will assign a reviewer.');
+  if (options.stopAfterSubmit) return;
   await page.getByRole('button', { name: 'My requests ›' }).click();
   await expect(page.locator('#deck-review-mine')).toContainText('pending assignment');
   await page.locator('#deck-review-view-mine [data-review-back]').click();
@@ -301,9 +318,105 @@ test('close exits review to Decks and badge reopens Assigned', async ({ page }) 
   await seed(page);
   await mockSupabase(page, calls);
   await openAndSubmit(page);
-  await page.locator('#deck-review-close-x').click();
+  await expect(page.locator('#deck-review-close-x')).toHaveCount(0);
+  await page.locator('#deck-review-close').click();
   await expect(page.locator('#deck-review-modal')).not.toHaveClass(/visible/);
   await page.locator('#pending-review-badge').click();
   await expect(page.locator('#deck-review-modal')).toHaveClass(/visible/);
   await expect(page.locator('#deck-review-view-assigned')).toBeVisible();
+});
+
+test('reviewer declines with a comment and the deck returns to the queue', async ({ page }) => {
+  const calls = [];
+  await seed(page);
+  await mockSupabase(page, calls);
+  await openAndSubmit(page);
+
+  await page.locator('#deck-review-assigned .deck-review-row').click();
+  await page.locator('.deck-review-workflow-comment').first()
+    .fill('Outside my subject area.');
+  await page.getByRole('button', { name: 'Decline assignment' }).click();
+
+  await expect(page.locator('#deck-review-status'))
+    .toContainText('Assignment declined. The deck is back in the assignment queue.');
+  await expect(page.locator('#deck-review-status-bottom'))
+    .toContainText('Assignment declined.');
+  const decline = calls.find((c) => c.name === 'decline_deck_review');
+  expect(decline.body.p_request_id).toBe(REQUEST_ID);
+  expect(decline.body.p_comment).toBe('Outside my subject area.');
+  expect(calls.some((c) => c.name === 'decide_deck_review')).toBe(false);
+
+  await page.locator('#deck-review-view-assigned [data-review-back]').click();
+  await page.getByRole('button', { name: 'Assignment queue ›' }).click();
+  await expect(page.locator('#deck-review-queue')).toContainText('Test Deck');
+});
+
+test('submitter withdraws a pending request with a comment', async ({ page }) => {
+  const calls = [];
+  await seed(page);
+  await mockSupabase(page, calls);
+  await openAndSubmit(page, { stopAfterSubmit: true });
+
+  await page.getByRole('button', { name: 'My requests ›' }).click();
+  await page.locator('#deck-review-mine .deck-review-row').click();
+  await page.locator('.deck-review-workflow-comment').fill('Deck needs more work first.');
+  await page.getByRole('button', { name: 'Withdraw request' }).click();
+
+  await expect(page.locator('#deck-review-status'))
+    .toContainText('Review request withdrawn.');
+  const withdraw = calls.find((c) => c.name === 'withdraw_deck_review');
+  expect(withdraw.body.p_request_id).toBe(REQUEST_ID);
+  expect(withdraw.body.p_comment).toBe('Deck needs more work first.');
+  await expect(page.locator('#deck-review-mine')).toContainText('withdrawn');
+});
+
+test('admin unassigns a reviewer with a comment', async ({ page }) => {
+  const calls = [];
+  await seed(page);
+  await mockSupabase(page, calls);
+  await openAndSubmit(page);
+
+  await page.locator('#deck-review-assigned .deck-review-row').click();
+  await page.locator('.deck-review-workflow-comment').nth(1)
+    .fill('Reviewer is unavailable this week.');
+  await page.getByRole('button', { name: 'Unassign reviewer' }).click();
+
+  await expect(page.locator('#deck-review-status'))
+    .toContainText('Reviewer unassigned. The deck is back in the assignment queue.');
+  const unassign = calls.find((c) => c.name === 'unassign_deck_review');
+  expect(unassign.body.p_request_id).toBe(REQUEST_ID);
+  expect(unassign.body.p_comment).toBe('Reviewer is unavailable this week.');
+  await expect(page.locator('#deck-review-queue')).toContainText('Test Deck');
+});
+
+test('script in a flagged-question note blocks the decision inline and at the bottom', async ({ page }) => {
+  const calls = [];
+  await seed(page);
+  await mockSupabase(page, calls);
+  await openAndSubmit(page);
+
+  await page.locator('#deck-review-assigned .deck-review-row').click();
+  await page.getByRole('button', { name: 'Flag', exact: true }).first().click();
+  await page.locator('.deck-review-preview.is-flagged .deck-review-flag-note')
+    .fill('<script>alert("fromCopied");</script>');
+  await page.locator('#deck-review-detail textarea').fill('Definition one is inaccurate.');
+  await page.locator('#deck-review-detail input[type="checkbox"]').check();
+  await page.locator('#deck-review-detail select').selectOption('inaccurate_content');
+  await page.getByRole('button', { name: 'Reject', exact: true }).click();
+
+  await expect(page.locator('.deck-review-flag-error:visible')).toBeVisible();
+  await expect(page.locator('.deck-review-flag-error:visible'))
+    .toContainText('illegal characters');
+  await expect(page.locator('#deck-review-status-bottom'))
+    .toContainText('illegal characters');
+  expect(calls.some((c) => c.name === 'decide_deck_review')).toBe(false);
+});
+
+test('admin email deep link opens the assignment queue', async ({ page }) => {
+  const calls = [];
+  await seed(page);
+  await mockSupabase(page, calls);
+  await page.goto('/#/review-queue');
+  await expect(page.locator('#deck-review-modal')).toHaveClass(/visible/);
+  await expect(page.locator('#deck-review-view-queue')).toBeVisible();
 });

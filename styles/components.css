@@ -2222,3 +2222,18 @@ button.deck-review-row { cursor: pointer; }
 .gov-bg-panel .gov-val { color: #4f46e5; }
 .gov-bg-controls { background-position: center right; }
 .gov-bg-controls .gov-card-head-text { max-width: 72%; }
+
+/* Review workflow bundle 2026-12-20: folder modal theme, folder-plus
+   contrast, review bottom status and workflow controls. */
+.folder-modal{background:var(--bg-surface);color:var(--text-primary);border:1px solid var(--border-color);box-shadow:var(--shadow-modal)}
+.folder-modal h3{color:var(--text-primary)}
+.folder-modal-input{background:var(--control-bg,var(--bg-surface-2));color:var(--text-primary);border:1px solid var(--control-border,var(--border-color))}
+.folder-modal-actions button{background:var(--control-bg,var(--bg-surface-2));color:var(--text-primary);border:1px solid var(--control-border,var(--border-color));cursor:pointer}
+.folder-modal-actions button:hover{border-color:#6366F1;color:#6366F1}
+[data-theme="dark"] .library-add-folder{color:var(--text-primary)}
+[data-theme="dark"] .library-folder-plus{color:var(--text-primary)}
+.library-folder-svg path{stroke:currentColor}
+.deck-review-status-bottom{margin:12px 0 4px}
+.deck-review-workflow{border-top:1px solid var(--border-color);margin-top:16px;padding-top:12px;display:grid;gap:8px}
+.deck-review-workflow .modal-btn{justify-self:start}
+.deck-review-flag-error{color:var(--state-incorrect,#b42318);margin:2px 0 8px;font-size:.9em}

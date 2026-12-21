@@ -99,17 +99,21 @@ Deno.serve(async (req) => {
 
   const deckName = String(request.deck_name ?? "Untitled deck");
   const subject = `Vault Recall: assign a reviewer — ${deckName}`;
+  // Deep link: opens the review sheet directly on the Assignment queue
+  // after sign-in (handled in js/main.js).
+  const queueUrl =
+    "https://mars2miket.github.io/vault_recall/#/review-queue";
   const html = [
     `<p>A deck was submitted for governed review and needs a reviewer assigned.</p>`,
     `<p><strong>Deck:</strong> ${escapeHtml(deckName)}</p>`,
-    `<p>Open Vault Recall, then <strong>Review</strong>, then <strong>Assignment queue</strong> to assign a qualified reviewer.</p>`,
+    `<p>Open <a href="${queueUrl}">Vault Recall</a> to assign a qualified reviewer.</p>`,
   ].join("\n");
   const text = [
     "A deck was submitted for governed review and needs a reviewer assigned.",
     "",
     `Deck: ${deckName}`,
     "",
-    "Open Vault Recall, then Review, then Assignment queue to assign a qualified reviewer.",
+    `Open Vault Recall to assign a qualified reviewer: ${queueUrl}`,
   ].join("\n");
 
   const resendRes = await fetch("https://api.resend.com/emails", {
