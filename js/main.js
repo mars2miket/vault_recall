@@ -514,8 +514,16 @@ document.addEventListener('click', function (e) {
       notesEl.appendChild(row);
     });
   }
+  // Draft of the open detail form, kept across re-renders (route
+  // restore timers, language change) so flag/reason/attestation and a
+  // shown validation error are never wiped under the reviewer.
+  var detailDraft = null;
   function showDetail(r, assigned) {
     selected = r; selectedAssigned = assigned;
+    if (!detailDraft || detailDraft.id !== r.id) {
+      detailDraft = { id: r.id, flagged: {}, reason: '', reasonCode: '', attest: false, errorIdx: null };
+    }
+    var draft = detailDraft;
     detailReturnView = currentView === 'detail' ? detailReturnView : currentView;
     showView('detail');
     detailEl.hidden = false;
@@ -555,10 +563,24 @@ document.addEventListener('click', function (e) {
         var flagError = text('p', '', 'deck-review-flag-error');
         flagError.setAttribute('role', 'alert');
         flagError.hidden = true;
+        if (Object.prototype.hasOwnProperty.call(draft.flagged, idx)) {
+          flagged[idx] = { front: c.front, noteEl: flagNote, errorEl: flagError };
+          flagNote.value = draft.flagged[idx];
+          flagNote.hidden = false;
+          card.classList.add('is-flagged');
+          flagBtn.setAttribute('aria-pressed', 'true');
+          flagBtn.textContent = t('drFlagged', 'Flagged');
+          if (draft.errorIdx === idx) {
+            flagError.textContent = t('drFlagNoteIllegal',
+              'Flagged-question note contains illegal characters. Use letters, numbers, spaces, and basic punctuation only.');
+            flagError.hidden = false;
+          }
+        }
+        flagNote.addEventListener('input', function () { draft.flagged[idx] = flagNote.value; });
         flagBtn.addEventListener('click', function () {
           var on = !flagged[idx];
-          if (on) flagged[idx] = { front: c.front, noteEl: flagNote, errorEl: flagError };
-          else delete flagged[idx];
+          if (on) { flagged[idx] = { front: c.front, noteEl: flagNote, errorEl: flagError }; draft.flagged[idx] = flagNote.value; }
+          else { delete flagged[idx]; delete draft.flagged[idx]; if (draft.errorIdx === idx) draft.errorIdx = null; }
           card.classList.toggle('is-flagged', on);
           flagNote.hidden = !on;
           if (!on) { flagError.hidden = true; flagError.textContent = ''; }
@@ -668,6 +690,7 @@ document.addEventListener('click', function (e) {
               item.errorEl.textContent = t('drFlagNoteIllegal',
                 'Flagged-question note contains illegal characters. Use letters, numbers, spaces, and basic punctuation only.');
               item.errorEl.hidden = false;
+              draft.errorIdx = Number(key);
               item.noteEl.focus();
               throw new Error(item.errorEl.textContent);
             }
@@ -686,6 +709,7 @@ document.addEventListener('click', function (e) {
             reasonCode: reasonCode.value || null,
             reason: finalReason, attestationAccepted: attest.checked
           });
+          detailDraft = null;
           setStatusKey(decision === 'approved' ? 'drApprovedMsg' : 'drRejectedMsg', 'Review ' + decision + '.');
           showView('assigned');
           await load();
@@ -693,6 +717,12 @@ document.addEventListener('click', function (e) {
       });
       actions.appendChild(btn);
     });
+    reasonCode.value = draft.reasonCode || '';
+    reason.value = draft.reason || '';
+    attest.checked = !!draft.attest;
+    reasonCode.addEventListener('change', function () { draft.reasonCode = reasonCode.value; });
+    reason.addEventListener('input', function () { draft.reason = reason.value; });
+    attest.addEventListener('change', function () { draft.attest = attest.checked; });
     detailEl.append(reasonCode, reason, attestLabel, actions);
     workflow.forEach(function (el) { detailEl.appendChild(el); });
     detailEl.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
@@ -1063,6 +1093,10 @@ document.addEventListener('click', function (e) {
     if (modal.classList.contains('visible') && routeActive &&
         window.location.hash.indexOf('#/review') === 0 &&
         !restoreRoute) {
+      // Already on this view/detail (boot timers and cloud-hydrated
+      // re-fire restore): do not reopen and wipe the form.
+      if (route.view === currentView &&
+          (route.view !== 'detail' || (selected && selected.id === route.id))) return;
       // Hash edited by hand while open: follow it.
       if (route.view === 'detail') {
         detailReturnView = route.from;

@@ -114,6 +114,22 @@ Deno.serve(async (req: Request): Promise<Response> => {
     );
   }
 
+  // AI quiz feedback opt-out (item 51): server-enforced like consent.
+  // Missing column/row means not opted out; an explicit true blocks
+  // before any provider call, whatever the client sent.
+  const { data: profileRow } = await supabase
+    .from("profiles")
+    .select("ai_feedback_opt_out")
+    .eq("user_id", user.id)
+    .maybeSingle();
+  if (profileRow?.ai_feedback_opt_out === true) {
+    return jsonResponse(
+      { available: false, reason: "ai_feedback_opted_out" },
+      403,
+      cors,
+    );
+  }
+
   let body: any;
   try {
     body = await req.json();

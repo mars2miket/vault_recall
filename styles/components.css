@@ -2304,3 +2304,9 @@ button.deck-review-row { cursor: pointer; }
 .deck-review-group .deck-review-row,.deck-review-invite-box .ctrl-input{background:var(--bg-surface-2);background:color-mix(in srgb,var(--bg-surface) 70%,#fff)}
 .deck-review-group .ctrl-input,.deck-review-group .ctrl-select{background:color-mix(in srgb,var(--bg-surface) 58%,#fff);color:var(--text-primary)}
 .deck-review-invite-box .ctrl-input{color:var(--text-primary)}
+
+/* Insights combined KPI tile (item 11) */
+.analytics-card-combined { grid-column: 1 / -1; }
+.analytics-card-combined .analytics-val:nth-of-type(2) { margin-top: 0.75rem; }
+/* Organize Move with nothing selected (item 8) */
+#library-bulk-move:disabled { opacity: 0.45; cursor: not-allowed; }

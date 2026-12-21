@@ -67,30 +67,26 @@
     var kpiRow = document.createElement('div');
     kpiRow.className = 'analytics-kpi-grid';
 
-    var kpiTests = document.createElement('div');
-    kpiTests.className = 'analytics-card';
+    // One tile: total tests and average accuracy together (item 11).
+    var kpiCombined = document.createElement('div');
+    kpiCombined.className = 'analytics-card analytics-card-combined';
     var kpiTestsVal = document.createElement('span');
     kpiTestsVal.className = 'analytics-val';
     kpiTestsVal.textContent = stats.totalTests;
     var kpiTestsLbl = document.createElement('span');
     kpiTestsLbl.className = 'analytics-lbl';
     kpiTestsLbl.textContent = t('analyticsTotalTests', 'Total Tests Taken');
-    kpiTests.appendChild(kpiTestsVal);
-    kpiTests.appendChild(kpiTestsLbl);
-
-    var kpiAcc = document.createElement('div');
-    kpiAcc.className = 'analytics-card';
     var kpiAccVal = document.createElement('span');
     kpiAccVal.className = 'analytics-val';
     kpiAccVal.textContent = stats.avgAccuracy + '%';
     var kpiAccLbl = document.createElement('span');
     kpiAccLbl.className = 'analytics-lbl';
     kpiAccLbl.textContent = t('analyticsAvgAccuracy', 'Average Accuracy');
-    kpiAcc.appendChild(kpiAccVal);
-    kpiAcc.appendChild(kpiAccLbl);
-
-    kpiRow.appendChild(kpiTests);
-    kpiRow.appendChild(kpiAcc);
+    kpiCombined.appendChild(kpiTestsVal);
+    kpiCombined.appendChild(kpiTestsLbl);
+    kpiCombined.appendChild(kpiAccVal);
+    kpiCombined.appendChild(kpiAccLbl);
+    kpiRow.appendChild(kpiCombined);
     container.appendChild(kpiRow);
 
     // ─── Top Missed Items ──────────────────────────────────────────────────
@@ -365,7 +361,7 @@
     card.appendChild(head);
 
     var NS = 'http://www.w3.org/2000/svg';
-    var W = 640, H = 148, L = 44, R = 16, T = 12, B = 27;
+    var W = 640, H = 198, L = 44, R = 16, T = 12, B = 27;
     var svg = document.createElementNS(NS, 'svg');
     svg.setAttribute('viewBox', '0 0 ' + W + ' ' + H);
     svg.setAttribute('class', 'analytics-graph-svg' +

@@ -799,6 +799,7 @@
   }
 
   async function initCloudSync() {
+    bindAiFeedbackToggle();
     bindStateSync();
     updateStorageBadges();
     if (!client) { if (window.__endCloudLoading__) window.__endCloudLoading__(); return; }
@@ -840,9 +841,14 @@
     if (!client || !currentUser) { clearProfileCache(); return null; }
     var uid = currentUser.id;
     if (currentProfileUserId && currentProfileUserId !== uid) clearProfileCache();
-    var res = await client.from('profiles').select('first_name,last_name,avatar_url').eq('user_id', uid).maybeSingle();
+    var res = await client.from('profiles').select('first_name,last_name,avatar_url,ai_feedback_opt_out').eq('user_id', uid).maybeSingle();
+    if (res.error) {
+      // Opt-out column not migrated yet: profile must still load.
+      res = await client.from('profiles').select('first_name,last_name,avatar_url').eq('user_id', uid).maybeSingle();
+    }
     if (!currentUser || currentUser.id !== uid) return null; // account switched mid-load
     if (!res.error) { currentProfile = res.data || null; currentProfileUserId = uid; }
+    syncAiFeedbackToggle();
     updateStorageBadges();
     return currentProfile;
   }
@@ -871,6 +877,39 @@
     window.dispatchEvent(new Event('cloud-hydrated'));
     if (currentUser) hydrateFromCloud(currentUser);
     return true;
+  }
+
+  function isAiFeedbackOptedOut() {
+    return !!(currentUser && currentProfileUserId === currentUser.id &&
+      currentProfile && currentProfile.ai_feedback_opt_out);
+  }
+  async function setAiFeedbackOptOut(optOut) {
+    if (!client || !currentUser) return false;
+    var res = await client.from('profiles')
+      .upsert({ user_id: currentUser.id, ai_feedback_opt_out: !!optOut }, { onConflict: 'user_id' })
+      .select('first_name,last_name,avatar_url,ai_feedback_opt_out').single();
+    if (res.error) return false;
+    currentProfile = res.data;
+    currentProfileUserId = currentUser.id;
+    syncAiFeedbackToggle();
+    return true;
+  }
+  function syncAiFeedbackToggle() {
+    var box = document.getElementById('ai-feedback-optout');
+    if (!box) return;
+    box.disabled = !currentUser;
+    box.checked = isAiFeedbackOptedOut();
+  }
+  function bindAiFeedbackToggle() {
+    var box = document.getElementById('ai-feedback-optout');
+    if (!box || box.__bound) return;
+    box.__bound = true;
+    box.addEventListener('change', async function () {
+      var ok = await setAiFeedbackOptOut(box.checked);
+      if (!ok) syncAiFeedbackToggle();
+    });
+    window.addEventListener('cloud-hydrated', syncAiFeedbackToggle);
+    syncAiFeedbackToggle();
   }
 
   async function createFolder(kind, name, parentId) {
@@ -906,6 +945,8 @@
     hasValidProfileName: profileNameValid,
     loadProfile: loadProfile,
     saveProfile: saveProfile,
+    isAiFeedbackOptedOut: isAiFeedbackOptedOut,
+    setAiFeedbackOptOut: setAiFeedbackOptOut,
     createFolder: createFolder,
     setItemOrganization: setItemOrganization,
     renameFolder: renameFolder,

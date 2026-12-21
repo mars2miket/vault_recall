@@ -462,6 +462,17 @@ test('script in a flagged-question note blocks the decision inline and at the bo
   await expect(page.locator('#deck-review-status-bottom'))
     .toContainText('illegal characters');
   expect(calls.some((c) => c.name === 'decide_deck_review')).toBe(false);
+  // State preserved: flag, note, reason, and attestation survive, and
+  // a detail re-render (language change) does not wipe them or the error.
+  await expect(page.locator('.deck-review-preview.is-flagged .deck-review-flag-note'))
+    .toHaveValue('<script>alert("fromCopied");</script>');
+  await expect(page.locator('#deck-review-detail textarea')).toHaveValue('Definition one is inaccurate.');
+  await expect(page.locator('#deck-review-detail input[type="checkbox"]')).toBeChecked();
+  await page.evaluate(() => window.dispatchEvent(new Event('language-changed')));
+  await expect(page.locator('.deck-review-flag-error:visible')).toContainText('illegal characters');
+  await expect(page.locator('.deck-review-preview.is-flagged .deck-review-flag-note'))
+    .toHaveValue('<script>alert("fromCopied");</script>');
+  await expect(page.locator('#deck-review-detail input[type="checkbox"]')).toBeChecked();
 });
 
 test('admin email deep link opens the assignment queue', async ({ page }) => {

@@ -519,4 +519,7 @@ cloudSignInFailed: "Đăng nhập thất bại.",
   drProgressPreparing: "Đang chuẩn bị đánh giá",
   drProgressAlmost: "Sắp xong",
   drAiPanelDisclosure: "Gửi cũng gửi bộ thẻ này đến ba AI độc lập (Google Gemini, Groq và Cloudflare Workers AI) để đánh giá và chấm công việc của nhau. Con người quyết định cuối cùng. Bạn sẽ không được cho biết AI nào đã đánh giá bộ thẻ của bạn.",
+  settingsAiFeedback: "Phản hồi AI cho bài kiểm tra",
+  settingsAiFeedbackOptOut: "Tắt",
+  aiOptedOut: "Phản hồi AI cho bài kiểm tra đang tắt trong Cài đặt.",
 };

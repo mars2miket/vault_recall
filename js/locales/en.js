@@ -522,4 +522,7 @@ cloudSignInFailed: "Sign in failed.",
   drProgressPreparing: "Preparing your review",
   drProgressAlmost: "Almost done",
   drAiPanelDisclosure: "Submitting also sends this deck to three independent AIs (Google Gemini, Groq, and Cloudflare Workers AI) that review it and score each other's work. A human makes the final decision. You will not be told which AI reviewed your deck.",
+  settingsAiFeedback: "AI quiz feedback",
+  settingsAiFeedbackOptOut: "Opt out",
+  aiOptedOut: "AI quiz feedback is off in Settings.",
 };

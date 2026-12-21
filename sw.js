@@ -1,5 +1,5 @@
 // Bump CACHE when you want to force-refresh all cached files.
-var CACHE = 'vault-recall-v1.7.1';
+var CACHE = 'vault-recall-v1.7.3';
 var FILES = [
   './', 'index.html', 'manifest.json',
   'styles/components.css', 'styles/layout.css', 'styles/qbank.css',
@@ -50,7 +50,8 @@ self.addEventListener('fetch', function (e) {
   }
 
   // Question banks: network first so new questions arrive, cache as offline fallback
-  if (new URL(e.request.url).pathname.indexOf('/banks/') !== -1) {
+  if (new URL(e.request.url).pathname.indexOf('/banks/') !== -1 ||
+      e.request.url.indexOf('governance-metrics.json') !== -1) {
     e.respondWith(fetch(e.request).then(function (res) {
       if (res && res.ok) {
         var copy = res.clone();

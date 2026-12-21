@@ -42,3 +42,24 @@ test('Insights quiz progress graph pages 20 at a time with hover labels', async 
   await page.locator('.analytics-graph-deck-item', { hasText: 'Deck A' }).click();
   await expect(points).toHaveCount(13);
 });
+
+test('Insights total tests and average accuracy share one tile', async ({ page }) => {
+  await page.addInitScript(() => {
+    localStorage.setItem('vault-recall:hintDismissed', 'true');
+    localStorage.setItem('vault-recall:onboarded', 'true');
+    localStorage.setItem('vault-recall:viewMode', JSON.stringify('analytics'));
+    localStorage.setItem('vault-recall:notes', JSON.stringify({
+      '__TEST_RESULTS__':
+        'Test: Deck A\nDate: 2026-12-01\nScore: 8/10 (80%)\n---\n' +
+        'Test: Deck B\nDate: 2026-12-02\nScore: 6/10 (60%)\n',
+    }));
+  });
+  await page.goto('/');
+  const tile = page.locator('.analytics-card-combined');
+  await expect(tile).toHaveCount(1);
+  await expect(page.locator('.analytics-kpi-grid .analytics-card')).toHaveCount(1);
+  await expect(tile).toContainText('2');
+  await expect(tile).toContainText('70%');
+  await expect(tile).toContainText('Total Tests Taken');
+  await expect(tile).toContainText('Average Accuracy');
+});

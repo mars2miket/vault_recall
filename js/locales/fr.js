@@ -516,4 +516,7 @@ cloudSignInFailed: "Échec de la connexion.",
   drProgressPreparing: "Préparation de votre révision",
   drProgressAlmost: "Presque terminé",
   drAiPanelDisclosure: "La soumission envoie aussi ce jeu à trois IA indépendantes (Google Gemini, Groq et Cloudflare Workers AI) qui le révisent et notent le travail les unes des autres. Un humain prend la décision finale. On ne vous dira pas quelle IA a révisé votre jeu.",
+  settingsAiFeedback: "Retour IA sur les quiz",
+  settingsAiFeedbackOptOut: "Désactiver",
+  aiOptedOut: "Le retour IA sur les quiz est désactivé dans les Paramètres.",
 };

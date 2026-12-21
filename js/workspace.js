@@ -174,8 +174,26 @@
   var librarySort = 'recent';
   var librarySortDir = -1;
   try { librarySort = localStorage.getItem('vault-recall:librarySort') || 'recent'; } catch (e) {}
-  function collapsedFolderKeys(){try{return new Set(JSON.parse(localStorage.getItem('vault-recall:collapsedFolders')||'[]'));}catch(e){return new Set();}}
-  function saveCollapsedFolderKeys(s){try{localStorage.setItem('vault-recall:collapsedFolders',JSON.stringify(Array.from(s)));}catch(e){}}
+  // Collapsed-folder state is per account: a shared key let one
+  // account's sign-out/guest render and another account's folders
+  // overwrite each other, so folders came back open after sign-in.
+  // Legacy shared key is migrated once into the current account.
+  function collapsedStorageKey(){
+    var u = window.cloudSync && window.cloudSync.getUser && window.cloudSync.getUser();
+    return 'vault-recall:collapsedFolders:' + (u && u.id ? u.id : 'guest');
+  }
+  function collapsedFolderKeys(){
+    try{
+      var key = collapsedStorageKey();
+      var raw = localStorage.getItem(key);
+      if (raw === null) {
+        var legacy = localStorage.getItem('vault-recall:collapsedFolders');
+        if (legacy !== null) { localStorage.setItem(key, legacy); raw = legacy; }
+      }
+      return new Set(JSON.parse(raw || '[]'));
+    }catch(e){return new Set();}
+  }
+  function saveCollapsedFolderKeys(s){try{localStorage.setItem(collapsedStorageKey(),JSON.stringify(Array.from(s)));}catch(e){}}
   function folderKey(kind,f){return kind+':'+String(f.name||'').toLowerCase();}
   function folderSvg(){var s=document.createElementNS('http://www.w3.org/2000/svg','svg');s.setAttribute('viewBox','0 0 24 24');s.setAttribute('class','library-folder-svg');s.setAttribute('aria-hidden','true');var path=document.createElementNS('http://www.w3.org/2000/svg','path');path.setAttribute('d','M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z');path.setAttribute('fill','none');path.setAttribute('stroke','currentColor');path.setAttribute('stroke-width','1.8');s.appendChild(path);return s;}
 
@@ -301,7 +319,7 @@
     if(selectRow&&!document.getElementById('library-new-item')){var nb=document.createElement('button');nb.id='library-new-item';nb.type='button';nb.className='library-new-item';nb.addEventListener('click',function(){var b=document.getElementById('mgmt-new-btn');if(b)b.click();});selectRow.insertBefore(nb,addSlot);}
     var newItemBtn=document.getElementById('library-new-item');if(newItemBtn)newItemBtn.textContent=mode==='notes'?'+ New note':'+ New deck';
     var moveChoices=document.getElementById('library-move-choices');
-    if(moveChoices && !moveChoices.hidden){
+    if(moveChoices && !moveChoices.hidden && librarySelected.size > 0){
       moveChoices.replaceChildren(); var heading=document.createElement('div');heading.className='library-move-heading';heading.textContent='Move '+librarySelected.size+' item'+(librarySelected.size===1?'':'s')+' to:';moveChoices.appendChild(heading);
       var dests=[['','Remove from folder']];
       org.folders.filter(function(f,idx,arr){return f.kind===kind&&arr.findIndex(function(x){return x.kind===f.kind&&x.name.toLowerCase()===f.name.toLowerCase();})===idx;}).forEach(function(f){dests.push([f.id,'📁 '+f.name]);});
@@ -393,7 +411,7 @@
         var check = document.createElement('input');
         check.type = 'checkbox'; check.className = 'library-select-check'; check.checked = librarySelected.has(item.name);
         check.setAttribute('aria-label', 'Select ' + item.display);
-        check.addEventListener('change', function () { check.checked ? librarySelected.add(item.name) : librarySelected.delete(item.name); });
+        check.addEventListener('change', function () { check.checked ? librarySelected.add(item.name) : librarySelected.delete(item.name); if (window.__syncBulkMove) window.__syncBulkMove(); });
         row.appendChild(check);
       }
       row.appendChild(main);
@@ -480,6 +498,7 @@
     if (selectModeBtn) selectModeBtn.addEventListener('click', function () {
       librarySelectMode = !librarySelectMode;
       if (!librarySelectMode) librarySelected.clear();
+      if (window.__syncBulkMove) window.__syncBulkMove();
       selectModeBtn.textContent = librarySelectMode ? 'Organize Off' : 'Organize';
       var tools = document.getElementById('library-bulk-tools'); if (tools) tools.hidden = !librarySelectMode;
       renderLibrary();
@@ -493,11 +512,26 @@
           if (itemId) await window.cloudSync.setItemOrganization(kind, itemId, patch);
         }
       }
-      librarySelected.clear(); renderLibrary();
+      librarySelected.clear(); if (window.__syncBulkMove) window.__syncBulkMove(); renderLibrary();
     }
     window.__bulkPatch = bulkPatch;
     var bulkMove = document.getElementById('library-bulk-move');
-    if (bulkMove) bulkMove.addEventListener('click', function () { var choices=document.getElementById('library-move-choices'); if(choices){choices.hidden=!choices.hidden; renderLibrary();} });
+    function syncBulkMove(){
+      if (!bulkMove) return;
+      bulkMove.disabled = librarySelected.size === 0;
+      bulkMove.setAttribute('aria-disabled', String(librarySelected.size === 0));
+      if (librarySelected.size === 0) {
+        var choices = document.getElementById('library-move-choices');
+        if (choices) choices.hidden = true;
+      }
+    }
+    window.__syncBulkMove = syncBulkMove;
+    if (bulkMove) bulkMove.addEventListener('click', function () {
+      if (librarySelected.size === 0) { syncBulkMove(); return; }
+      var choices=document.getElementById('library-move-choices');
+      if(choices){choices.hidden=!choices.hidden; renderLibrary();}
+    });
+    syncBulkMove();
     var bulkFav = document.getElementById('library-bulk-favorite');
     if (bulkFav) bulkFav.addEventListener('click', function () { bulkPatch({ is_favorite: true }); });
     var bulkArchive = document.getElementById('library-bulk-archive');
@@ -512,6 +546,7 @@
     var state = window.getState();
     markOpened(state.viewMode === 'notes' ? 'notes' : 'lists', state.viewMode === 'notes' ? state.activeNote : state.activeList);
     renderLibrary();
+    window.addEventListener('cloud-hydrated', renderLibrary);
   }
 
   function syncSortDir() {
