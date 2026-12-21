@@ -504,3 +504,48 @@ test('submit shows neutral progress steps that check off', async ({ page }) => {
     .toContainText('Deck submitted. An admin will assign a reviewer.');
   await expect(progress.locator('[data-progress-step="almost"]')).toHaveClass(/is-done/);
 });
+
+test('refresh restores the review view and lists sit in containers', async ({ page }) => {
+  const calls = [];
+  await seed(page);
+  await mockSupabase(page, calls);
+  await openAndSubmit(page, { stopAfterSubmit: true });
+
+  // My requests: hash tracks the view, refresh lands back on it.
+  await page.getByRole('button', { name: 'My requests ›' }).click();
+  await expect(page.locator('#deck-review-view-mine .deck-review-group')).toHaveCount(2);
+  await expect.poll(() => page.evaluate(() => window.location.hash)).toBe('#/review/mine');
+  await page.reload();
+  await expect(page.locator('#deck-review-modal')).toHaveClass(/visible/);
+  await expect(page.locator('#deck-review-view-mine')).toBeVisible();
+  await expect(page.locator('#deck-review-mine')).toContainText('Waiting for reviewer');
+
+  // Decks to review list is container-grouped too.
+  await page.locator('#deck-review-view-mine [data-review-back]').click();
+  await page.getByRole('button', { name: 'Decks to review ›' }).click();
+  await expect(page.locator('#deck-review-view-assigned .deck-review-group')).toHaveCount(1);
+  await expect.poll(() => page.evaluate(() => window.location.hash)).toBe('#/review/assigned');
+
+  // Assignment queue: refresh restores it; invite form is boxed.
+  await page.locator('#deck-review-view-assigned [data-review-back]').click();
+  await page.getByRole('button', { name: 'Review Admin ›' }).click();
+  await expect(page.locator('#deck-review-invite-section')).toHaveClass(/deck-review-invite-box/);
+  await page.getByRole('button', { name: 'Assignment queue ›' }).click();
+  await expect(page.locator('#deck-review-view-queue .deck-review-group')).toHaveCount(2);
+  await expect.poll(() => page.evaluate(() => window.location.hash)).toBe('#/review/queue');
+  await page.reload();
+  await expect(page.locator('#deck-review-modal')).toHaveClass(/visible/);
+  await expect(page.locator('#deck-review-view-queue')).toBeVisible();
+  await expect(page.locator('#deck-review-queue')).toContainText('Test Deck');
+
+  // Invite tracking container; Close clears the hash so refresh stays out.
+  await page.locator('#deck-review-view-queue [data-review-back]').click();
+  await page.getByRole('button', { name: 'Invite tracking ›' }).click();
+  await expect(page.locator('#deck-review-view-invites .deck-review-group')).toHaveCount(1);
+  await page.locator('#deck-review-view-invites [data-review-back]').click();
+  await page.locator('#deck-review-admin-view [data-review-back]').click();
+  await page.locator('#deck-review-close').click();
+  await expect.poll(() => page.evaluate(() => window.location.hash)).toBe('');
+  await page.reload();
+  await expect(page.locator('#deck-review-modal')).not.toHaveClass(/visible/);
+});

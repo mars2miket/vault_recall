@@ -634,7 +634,7 @@
         <h4 class="deck-review-subhead" data-i18n="drReviewAdmin">Review Admin</h4>
         <p class="deck-review-muted" data-i18n="drAdminIntro">Assign reviewers, invite reviewers, and track invites.</p>
       </section>
-      <section class="deck-review-section" id="deck-review-invite-section" hidden>
+      <section class="deck-review-section deck-review-invite-box" id="deck-review-invite-section" hidden>
         <h4 data-i18n="drInviteReviewer">Invite a reviewer</h4>
         <label class="ctrl-label" for="deck-review-invite-email" data-i18n="drReviewerEmail">Reviewer email</label>
         <input id="deck-review-invite-email" class="ctrl-input deck-review-full" type="email" autocomplete="off" placeholder="expert@example.com" />
@@ -664,16 +664,28 @@
       </section>
       <section class="deck-review-section" id="deck-review-view-assigned" hidden>
         <button class="mgmt-btn deck-review-back" type="button" data-review-back="main" data-i18n="drBack">‹ Back</button>
-        <h4 class="deck-review-subhead" data-i18n="drAssigned">Decks to review</h4><div id="deck-review-assigned" class="deck-review-list"></div>
+        <div class="deck-review-group">
+          <h4 class="deck-review-subhead" data-i18n="drAssigned">Decks to review</h4>
+          <div id="deck-review-assigned" class="deck-review-list"></div>
+        </div>
       </section>
       <section class="deck-review-section" id="deck-review-view-invites" hidden>
         <button class="mgmt-btn deck-review-back" type="button" data-review-back="admin" data-i18n="drBack">‹ Back</button>
-        <h4 class="deck-review-subhead" data-i18n="drInviteTracking">Invite tracking</h4><div id="deck-review-invites" class="deck-review-list"></div>
+        <div class="deck-review-group">
+          <h4 class="deck-review-subhead" data-i18n="drInviteTracking">Invite tracking</h4>
+          <div id="deck-review-invites" class="deck-review-list"></div>
+        </div>
       </section>
       <section class="deck-review-section" id="deck-review-view-queue" hidden>
         <button class="mgmt-btn deck-review-back" type="button" data-review-back="admin" data-i18n="drBack">‹ Back</button>
-        <h4 class="deck-review-subhead" data-i18n="drAssignmentQueue">Assignment queue</h4><div id="deck-review-queue" class="deck-review-list"></div>
-        <h4 class="deck-review-subhead" data-i18n="drAssignedReviews">Assigned reviews</h4><div id="deck-review-assigned-admin" class="deck-review-list"></div>
+        <div class="deck-review-group">
+          <h4 class="deck-review-subhead" data-i18n="drAssignmentQueue">Assignment queue</h4>
+          <div id="deck-review-queue" class="deck-review-list"></div>
+        </div>
+        <div class="deck-review-group">
+          <h4 class="deck-review-subhead" data-i18n="drAssignedReviews">Assigned reviews</h4>
+          <div id="deck-review-assigned-admin" class="deck-review-list"></div>
+        </div>
       </section>
       <section class="deck-review-section" id="deck-review-detail" hidden></section>
       <p id="deck-review-status-bottom" class="deck-review-status deck-review-status-bottom" role="status" aria-live="polite"></p>

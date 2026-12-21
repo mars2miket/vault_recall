@@ -300,6 +300,49 @@ document.addEventListener('click', function (e) {
   var selectedAssigned = false;
   var lastMine = null, lastAssigned = null, lastNotes = null, lastReviewers = null, lastInvites = null, lastQueue = null, lastAssignedAdmin = null;
   var lastStatus = null; // {key, isError, vars} so language switch can rerender
+  // Item 48: the current review view lives in the URL hash
+  // (#/review, #/review/mine, #/review/assigned, #/review/admin,
+  // #/review/queue, #/review/invites, #/review/detail/<id>/<from>)
+  // so a refresh restores it instead of dropping back to Decks.
+  // replaceState keeps view changes out of browser history.
+  var routeActive = false;
+  var restoreRoute = null; // parsed hash waiting for auth/hydration
+  var pendingDetailId = null;
+  var suppressRouteSync = false;
+  function parseReviewRoute(hash) {
+    if (hash === '#/review-queue') return { view: 'queue' }; // admin email deep link
+    var m = (hash || '').match(/^#\/review(?:\/(mine|assigned|admin|queue|invites))?$/);
+    if (m) return { view: m[1] || 'main' };
+    m = (hash || '').match(/^#\/review\/detail\/([^/]+)\/(mine|assigned|main)$/);
+    if (m) return { view: 'detail', id: decodeURIComponent(m[1]), from: m[2] };
+    return null;
+  }
+  function syncReviewRoute() {
+    if (!routeActive || suppressRouteSync) return;
+    // Admin status still unknown: load() is showing main temporarily;
+    // keep the requested admin hash until hydration decides.
+    if (pendingAdminView && currentView === 'main') return;
+    var hash = '#/review';
+    if (currentView === 'detail' && selected && selected.id) {
+      hash += '/detail/' + encodeURIComponent(selected.id) + '/' + detailReturnView;
+    } else if (currentView !== 'main' && currentView !== 'detail') {
+      hash += '/' + currentView;
+    }
+    if (window.location.hash !== hash) {
+      try { window.history.replaceState(null, '', hash); } catch (e) { /* hash stays */ }
+    }
+  }
+  function clearReviewRoute() {
+    routeActive = false;
+    restoreRoute = null;
+    pendingDetailId = null;
+    if (parseReviewRoute(window.location.hash)) {
+      try {
+        window.history.replaceState(null, '',
+          window.location.pathname + window.location.search);
+      } catch (e) { /* hash stays */ }
+    }
+  }
 
   function t(key, fb, vars) {
     var v = (window.__i18n__ && window.__i18n__.t) ? window.__i18n__.t(key) : null;
@@ -387,6 +430,7 @@ document.addEventListener('click', function (e) {
     // keeps its bottom Close.
     var closeRow = document.getElementById('deck-review-close-row');
     if (closeRow) closeRow.hidden = view !== 'main';
+    syncReviewRoute();
   }
 
   function requestRow(r, assigned, showStatus) {
@@ -808,8 +852,22 @@ document.addEventListener('click', function (e) {
     renderQueue(results[5], results[0]);
     renderAssignedAdmin(results[6], results[0]);
     refreshPendingBadge();
+    if (pendingDetailId) {
+      var wanted = pendingDetailId;
+      pendingDetailId = null;
+      var pools = [[results[2], true], [results[1], false]];
+      var found = null, foundAssigned = false;
+      pools.forEach(function (pool) {
+        (pool[0] || []).forEach(function (r) {
+          if (!found && r.id === wanted) { found = r; foundAssigned = pool[1]; }
+        });
+      });
+      if (found) showDetail(found, foundAssigned);
+      else showView(detailReturnView);
+    }
   }
   function open(view) {
+    routeActive = true;
     showView(view || 'main');
     setProgress(null);
     modal.classList.add('visible');
@@ -841,6 +899,7 @@ document.addEventListener('click', function (e) {
   function hideModal() {
     modal.classList.remove('visible');
     modal.setAttribute('aria-hidden', 'true');
+    clearReviewRoute();
   }
   function close() {
     hideModal();
@@ -992,26 +1051,59 @@ document.addEventListener('click', function (e) {
     submitBtn.disabled = false;
   });
 
-  // Admin email deep link: #/review-queue opens the sheet directly on
-  // the Assignment queue. If signed out, the intent is kept and honored
-  // when cloud hydration finishes after sign-in.
-  var deepLinkPending = false;
-  function maybeOpenReviewQueue() {
-    if (window.location.hash !== '#/review-queue' && !deepLinkPending) return;
-    if (!window.cloudSync || !window.cloudSync.isAuthenticated()) {
-      deepLinkPending = true;
+  // Refresh / deep-link restore (item 48). The admin email link
+  // #/review-queue still opens the Assignment queue; every review
+  // view now has its own hash (see parseReviewRoute). If signed out,
+  // or the profile name gate is not satisfied yet, the intent is kept
+  // and honored when cloud hydration finishes after sign-in. Admin
+  // views still bounce to main for non-admins inside load().
+  function maybeRestoreReviewRoute() {
+    var route = parseReviewRoute(window.location.hash) || restoreRoute;
+    if (!route) return;
+    if (modal.classList.contains('visible') && routeActive &&
+        window.location.hash.indexOf('#/review') === 0 &&
+        !restoreRoute) {
+      // Hash edited by hand while open: follow it.
+      if (route.view === 'detail') {
+        detailReturnView = route.from;
+        pendingDetailId = route.id;
+        open(route.from);
+      } else if (route.view !== currentView) {
+        open(route.view);
+      }
       return;
     }
-    deepLinkPending = false;
-    try {
-      window.history.replaceState(null, '', window.location.pathname + window.location.search);
-    } catch (e) { /* hash stays; opening once is still correct */ }
-    open('queue');
+    if (!window.cloudSync || !window.cloudSync.isAuthenticated()) {
+      restoreRoute = route;
+      return;
+    }
+    if (typeof window.cloudSync.hasValidProfileName === 'function' &&
+        !window.cloudSync.hasValidProfileName()) {
+      restoreRoute = route;
+      return;
+    }
+    restoreRoute = null;
+    if (route.view === 'detail') {
+      detailReturnView = route.from;
+      pendingDetailId = route.id;
+      suppressRouteSync = true;
+      open(route.from);
+      suppressRouteSync = false;
+      syncReviewRoute(); // writes the detail hash back (selected not set yet: from-view hash until load finds it)
+      // Keep the detail hash in the URL while load() runs so a second
+      // refresh during loading still restores the same detail.
+      try {
+        window.history.replaceState(null, '',
+          '#/review/detail/' + encodeURIComponent(route.id) + '/' + route.from);
+      } catch (e) { /* hash stays */ }
+    } else {
+      open(route.view);
+    }
   }
-  window.addEventListener('hashchange', maybeOpenReviewQueue);
-  window.addEventListener('cloud-hydrated', maybeOpenReviewQueue);
+  window.addEventListener('hashchange', maybeRestoreReviewRoute);
+  window.addEventListener('cloud-hydrated', maybeRestoreReviewRoute);
   [0, 500, 1500, 3000].forEach(function (ms) {
-    setTimeout(maybeOpenReviewQueue, ms);
+    setTimeout(maybeRestoreReviewRoute, ms);
   });
 })();
 

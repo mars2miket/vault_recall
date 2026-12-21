@@ -2295,3 +2295,12 @@ button.deck-review-row { cursor: pointer; }
 
 /* Review nav buttons: breathing room between stacked links (2026-12-20) */
 .deck-review-links { display: flex; flex-direction: column; align-items: flex-start; gap: 12px; margin-top: 16px; }
+
+/* Item 49: clearer lighter steps on every review screen. Container one
+   clear step up from the page, rows and inputs one more step up, both
+   themes. Overrides the subtler item 47 mixes above. */
+.deck-review-group,.deck-review-submit-box,.deck-review-invite-box{background:var(--bg-surface);background:color-mix(in srgb,var(--bg-surface) 86%,#fff);border:1px solid var(--border-color);border-radius:12px;padding:14px}
+.deck-review-invite-box{margin-top:16px}
+.deck-review-group .deck-review-row,.deck-review-invite-box .ctrl-input{background:var(--bg-surface-2);background:color-mix(in srgb,var(--bg-surface) 70%,#fff)}
+.deck-review-group .ctrl-input,.deck-review-group .ctrl-select{background:color-mix(in srgb,var(--bg-surface) 58%,#fff);color:var(--text-primary)}
+.deck-review-invite-box .ctrl-input{color:var(--text-primary)}
