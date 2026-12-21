@@ -45,7 +45,7 @@ async function seed(page) {
   }, USER);
 }
 
-async function mockSupabase(page, calls, reviewers = [REVIEWER], isAdmin = true) {
+async function mockSupabase(page, calls, reviewers = [REVIEWER], isAdmin = true, options = {}) {
   let request = null;
 
   await page.route('**/auth/v1/**', (route) => route.fulfill({
@@ -98,6 +98,9 @@ async function mockSupabase(page, calls, reviewers = [REVIEWER], isAdmin = true)
     if (name === 'list_reviewer_invites') result = [];
     if (name === 'list_unassigned_deck_reviews') {
       result = request && request.status === 'pending_assignment' ? [request] : [];
+    }
+    if (name === 'list_assigned_deck_reviews_admin') {
+      result = request && request.status === 'pending_review' ? [request] : [];
     }
     if (name === 'assign_deck_review') {
       request = { ...request, reviewer_id: body.p_reviewer_id, status: 'pending_review' };
@@ -166,6 +169,9 @@ async function mockSupabase(page, calls, reviewers = [REVIEWER], isAdmin = true)
       result = request;
     }
 
+    if (name === 'submit_deck_review' && options.delaySubmitMs) {
+      await new Promise((resolve) => setTimeout(resolve, options.delaySubmitMs));
+    }
     await route.fulfill({
       status: 200, contentType: 'application/json', body: JSON.stringify(result),
     });
@@ -211,14 +217,19 @@ async function openAndSubmit(page, options = {}) {
   await page.getByRole('button', { name: 'My requests ›' }).click();
   await expect(page.locator('#deck-review-mine')).toContainText('pending assignment');
   await page.locator('#deck-review-view-mine [data-review-back]').click();
-  // Admin assigns from the queue.
+  // Review Admin is its own screen; the queue lives inside it.
+  await page.getByRole('button', { name: 'Review Admin ›' }).click();
+  await expect(page.locator('#deck-review-admin-view')).toBeVisible();
+  await expect(page.locator('#deck-review-close')).toBeHidden();
   await page.getByRole('button', { name: 'Assignment queue ›' }).click();
   await expect(page.locator('#deck-review-queue')).toContainText('Test Deck');
   await expect(page.locator('#deck-review-queue select')).toContainText('Test Reviewer');
   await page.locator('#deck-review-queue').getByRole('button', { name: 'Assign reviewer' }).click();
   await expect(page.locator('#deck-review-status')).toContainText('Reviewer assigned');
   await page.locator('#deck-review-view-queue [data-review-back]').click();
-  await page.getByRole('button', { name: 'Assigned to me ›' }).click();
+  await expect(page.locator('#deck-review-admin-view')).toBeVisible();
+  await page.locator('#deck-review-admin-view [data-review-back]').click();
+  await page.getByRole('button', { name: 'Decks to review ›' }).click();
   await expect(page.locator('#deck-review-assigned')).toContainText('Test Deck');
   await expect(page.locator('#pending-review-count')).toHaveText('1');
   await expect(page.locator('#pending-review-badge')).not.toHaveAttribute('hidden', '');
@@ -286,6 +297,13 @@ test('rejection requires a reason code and attestation', async ({ page }) => {
   await expect(page.locator('#deck-review-mine')).toContainText('rejected');
   await expect(page.locator('#deck-review-notifications')).toContainText('was rejected');
 
+  await page.locator('#deck-review-mine .deck-review-row').click();
+  const summary = page.locator('#deck-review-detail .deck-review-summary');
+  await expect(summary).toContainText('Deck name: Test Deck');
+  await expect(summary).toContainText('Status: rejected');
+  await expect(summary).toContainText('Decision reason:');
+  await expect(summary).toContainText('Definition one is inaccurate.');
+
   const decision = calls.find((c) => c.name === 'decide_deck_review');
   expect(decision.body.p_decision).toBe('rejected');
   expect(decision.body.p_reason_code).toBe('inaccurate_content');
@@ -294,7 +312,7 @@ test('rejection requires a reason code and attestation', async ({ page }) => {
   expect(decision.body.p_attestation_text).toContain('exact submitted version');
 });
 
-test('non-admin sees no assignment queue or invite tracking', async ({ page }) => {
+test('non-admin sees no Review Admin screen, queue, or invite tracking', async ({ page }) => {
   const calls = [];
   await seed(page);
   await mockSupabase(page, calls, [REVIEWER], false);
@@ -308,22 +326,31 @@ test('non-admin sees no assignment queue or invite tracking', async ({ page }) =
   await page.locator('#deck-review-open-btn').click();
 
   await expect(page.getByRole('button', { name: 'My requests ›' })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Decks to review ›' })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Review Admin ›' })).toBeHidden();
   await expect(page.getByRole('button', { name: 'Assignment queue ›' })).toBeHidden();
   await expect(page.getByRole('button', { name: 'Invite tracking ›' })).toBeHidden();
+  await expect(page.locator('#deck-review-invite-section')).toBeHidden();
   expect(calls.some((c) => c.name === 'list_assignable_deck_reviewers')).toBe(false);
+  expect(calls.some((c) => c.name === 'list_assigned_deck_reviews_admin')).toBe(false);
 });
 
-test('close exits review to Decks and badge reopens Assigned', async ({ page }) => {
+test('close exits review to Decks and badge reopens Decks to review', async ({ page }) => {
   const calls = [];
   await seed(page);
   await mockSupabase(page, calls);
   await openAndSubmit(page);
   await expect(page.locator('#deck-review-close-x')).toHaveCount(0);
+  // Sub-screens use Back, not Close.
+  await expect(page.locator('#deck-review-close')).toBeHidden();
+  await page.locator('#deck-review-view-assigned [data-review-back]').click();
+  await expect(page.locator('#deck-review-close')).toBeVisible();
   await page.locator('#deck-review-close').click();
   await expect(page.locator('#deck-review-modal')).not.toHaveClass(/visible/);
   await page.locator('#pending-review-badge').click();
   await expect(page.locator('#deck-review-modal')).toHaveClass(/visible/);
   await expect(page.locator('#deck-review-view-assigned')).toBeVisible();
+  await expect(page.locator('#deck-review-view-assigned')).toContainText('Decks to review');
 });
 
 test('reviewer declines with a comment and the deck returns to the queue', async ({ page }) => {
@@ -333,20 +360,32 @@ test('reviewer declines with a comment and the deck returns to the queue', async
   await openAndSubmit(page);
 
   await page.locator('#deck-review-assigned .deck-review-row').click();
-  await page.locator('.deck-review-workflow-comment').first()
+  // Summary container: name, submitted, status, reference ID only.
+  const summary = page.locator('#deck-review-detail .deck-review-summary');
+  await expect(summary).toContainText('Deck name: Test Deck');
+  await expect(summary).toContainText('Submitted:');
+  await expect(summary).toContainText('Status: pending review');
+  await expect(summary).toContainText(/Reference ID: …[0-9a-f]{8}/);
+  await expect(page.locator('#deck-review-detail')).not.toContainText('Content hash');
+  const hash = calls.find((c) => c.name === 'submit_deck_review').body.p_content_hash;
+  await expect(page.locator('#deck-review-detail')).not.toContainText(hash);
+  // Unassign is an admin control; it must not appear here.
+  await expect(page.getByRole('button', { name: 'Unassign reviewer' })).toHaveCount(0);
+  await page.locator('#deck-review-detail .deck-review-workflow-comment:visible')
     .fill('Outside my subject area.');
-  await page.getByRole('button', { name: 'Decline assignment' }).click();
+  await page.getByRole('button', { name: 'Decline review' }).click();
 
   await expect(page.locator('#deck-review-status'))
-    .toContainText('Assignment declined. The deck is back in the assignment queue.');
+    .toContainText('Review declined. The deck is waiting for a new reviewer.');
   await expect(page.locator('#deck-review-status-bottom'))
-    .toContainText('Assignment declined.');
+    .toContainText('Review declined.');
   const decline = calls.find((c) => c.name === 'decline_deck_review');
   expect(decline.body.p_request_id).toBe(REQUEST_ID);
   expect(decline.body.p_comment).toBe('Outside my subject area.');
   expect(calls.some((c) => c.name === 'decide_deck_review')).toBe(false);
 
   await page.locator('#deck-review-view-assigned [data-review-back]').click();
+  await page.getByRole('button', { name: 'Review Admin ›' }).click();
   await page.getByRole('button', { name: 'Assignment queue ›' }).click();
   await expect(page.locator('#deck-review-queue')).toContainText('Test Deck');
 });
@@ -359,7 +398,7 @@ test('submitter withdraws a pending request with a comment', async ({ page }) =>
 
   await page.getByRole('button', { name: 'My requests ›' }).click();
   await page.locator('#deck-review-mine .deck-review-row').click();
-  await page.locator('.deck-review-workflow-comment').fill('Deck needs more work first.');
+  await page.locator('#deck-review-detail .deck-review-workflow-comment:visible').fill('Deck needs more work first.');
   await page.getByRole('button', { name: 'Withdraw request' }).click();
 
   await expect(page.locator('#deck-review-status'))
@@ -370,16 +409,21 @@ test('submitter withdraws a pending request with a comment', async ({ page }) =>
   await expect(page.locator('#deck-review-mine')).toContainText('withdrawn');
 });
 
-test('admin unassigns a reviewer with a comment', async ({ page }) => {
+test('admin unassigns a reviewer from the assignment queue with a comment', async ({ page }) => {
   const calls = [];
   await seed(page);
   await mockSupabase(page, calls);
   await openAndSubmit(page);
 
-  await page.locator('#deck-review-assigned .deck-review-row').click();
-  await page.locator('.deck-review-workflow-comment').nth(1)
+  await page.locator('#deck-review-view-assigned [data-review-back]').click();
+  await page.getByRole('button', { name: 'Review Admin ›' }).click();
+  await page.getByRole('button', { name: 'Assignment queue ›' }).click();
+  const assignedAdmin = page.locator('#deck-review-assigned-admin');
+  await expect(assignedAdmin).toContainText('Test Deck');
+  await expect(assignedAdmin).toContainText('Reviewer: Test Reviewer');
+  await assignedAdmin.locator('.deck-review-workflow-comment:visible')
     .fill('Reviewer is unavailable this week.');
-  await page.getByRole('button', { name: 'Unassign reviewer' }).click();
+  await assignedAdmin.getByRole('button', { name: 'Unassign reviewer' }).click();
 
   await expect(page.locator('#deck-review-status'))
     .toContainText('Reviewer unassigned. The deck is back in the assignment queue.');
@@ -387,6 +431,7 @@ test('admin unassigns a reviewer with a comment', async ({ page }) => {
   expect(unassign.body.p_request_id).toBe(REQUEST_ID);
   expect(unassign.body.p_comment).toBe('Reviewer is unavailable this week.');
   await expect(page.locator('#deck-review-queue')).toContainText('Test Deck');
+  await expect(assignedAdmin).toContainText('No assigned reviews right now.');
 });
 
 test('script in a flagged-question note blocks the decision inline and at the bottom', async ({ page }) => {
@@ -419,4 +464,36 @@ test('admin email deep link opens the assignment queue', async ({ page }) => {
   await page.goto('/#/review-queue');
   await expect(page.locator('#deck-review-modal')).toHaveClass(/visible/);
   await expect(page.locator('#deck-review-view-queue')).toBeVisible();
+  await expect(page.locator('#deck-review-view-queue [data-review-back]')).toBeVisible();
+  await page.locator('#deck-review-view-queue [data-review-back]').click();
+  await expect(page.locator('#deck-review-admin-view')).toBeVisible();
+});
+
+test('submit shows neutral progress steps that check off', async ({ page }) => {
+  const calls = [];
+  await seed(page);
+  await mockSupabase(page, calls, [REVIEWER], true, { delaySubmitMs: 1500 });
+  await page.goto('/');
+  const dismissOnboarding = page.locator('#onboarding-dismiss');
+  if (await dismissOnboarding.isVisible().catch(() => false)) {
+    await dismissOnboarding.click();
+  }
+  await revealWorkspace(page);
+  await page.locator('#mgmt-menu-btn').click();
+  await page.locator('#deck-review-open-btn').click();
+  await expect(page.locator('#deck-review-modal')).toHaveClass(/visible/);
+  await page.locator('#deck-review-submit').click();
+
+  const progress = page.locator('#deck-review-progress');
+  await expect(progress).toBeVisible();
+  await expect(progress).toContainText('Checking your deck');
+  await expect(progress).toContainText('Preparing your review');
+  await expect(progress).toContainText('Almost done');
+  await expect(progress).not.toContainText('%');
+  await expect(progress.locator('[data-progress-step="checking"]')).toHaveClass(/is-done/);
+  await expect(progress.locator('[data-progress-step="preparing"]')).toHaveClass(/is-active/);
+
+  await expect(page.locator('#deck-review-status'))
+    .toContainText('Deck submitted. An admin will assign a reviewer.');
+  await expect(progress.locator('[data-progress-step="almost"]')).toHaveClass(/is-done/);
 });

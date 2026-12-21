@@ -217,8 +217,14 @@
     return data; // { status: 'received', review_id } — never reviewer identity
   }
 
-  async function submitDeckForReview(input) {
+  // onPhase (optional) reports real client-known phases for the submit
+  // wait state: 'checking' (consent, name gate, hashing), 'preparing'
+  // (submission and panel request in flight), 'almost' (server has
+  // answered; caller is finishing up). It never reports completion.
+  async function submitDeckForReview(input, onPhase) {
     input = input || {};
+    var phase = typeof onPhase === 'function' ? onPhase : function () {};
+    phase('checking');
     var user = await requireConsentedUser();
 
     var deckId = requireText(input.deckId, 'Deck ID');
@@ -229,6 +235,7 @@
     }
     var hashed = await hashDeck(input.deckName, input.cards);
 
+    phase('preparing');
     var result = await callRpc('submit_deck_review', {
       p_deck_id: deckId,
       p_reviewer_id: reviewerId,
@@ -251,6 +258,7 @@
     } catch (e) {
       aiPanel = { status: 'unavailable', error: e.message || String(e) };
     }
+    phase('almost');
     if (result && typeof result === 'object' && !Array.isArray(result)) {
       result.aiPanel = aiPanel;
       return result;
@@ -332,6 +340,13 @@
       p_request_id: requireText(requestId, 'Review request ID'),
       p_reviewer_id: requireText(reviewerId, 'Reviewer'),
     });
+  }
+
+  // Admin-only (enforced in SQL): assigned pending reviews, for the
+  // Assignment queue unassign controls. Reviewers never see this list.
+  async function listAssignedReviewsAdmin() {
+    await requireConsentedUser();
+    return callRpc('list_assigned_deck_reviews_admin', {});
   }
 
   async function listReviewerInvites() {
@@ -467,6 +482,7 @@
     inviteReviewer: inviteReviewer,
     notifyReviewAdmin: notifyReviewAdmin,
     listUnassignedReviewRequests: listUnassignedReviewRequests,
+    listAssignedReviewsAdmin: listAssignedReviewsAdmin,
     assignReviewer: assignReviewer,
     listReviewerInvites: listReviewerInvites,
     submitDeckForReview: submitDeckForReview,

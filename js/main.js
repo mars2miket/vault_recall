@@ -291,12 +291,14 @@ document.addEventListener('click', function (e) {
   var detailEl = document.getElementById('deck-review-detail');
   var invitesEl = document.getElementById('deck-review-invites');
   var queueEl = document.getElementById('deck-review-queue');
+  var assignedAdminEl = document.getElementById('deck-review-assigned-admin');
   var isAdmin = false;
+  var pendingAdminView = null; // admin view requested before admin status known
   var currentView = 'main';
   var detailReturnView = 'main';
   var selected = null;
   var selectedAssigned = false;
-  var lastMine = null, lastAssigned = null, lastNotes = null, lastReviewers = null, lastInvites = null, lastQueue = null;
+  var lastMine = null, lastAssigned = null, lastNotes = null, lastReviewers = null, lastInvites = null, lastQueue = null, lastAssignedAdmin = null;
   var lastStatus = null; // {key, isError, vars} so language switch can rerender
 
   function t(key, fb, vars) {
@@ -355,14 +357,21 @@ document.addEventListener('click', function (e) {
   }
   function fmtDate(v) { return v ? new Date(v).toLocaleString() : ''; }
   function empty(el, msg) { el.replaceChildren(text('p', msg, 'deck-review-muted')); }
+  var ADMIN_VIEWS = { admin: 1, invites: 1, queue: 1 };
   function showView(view) {
     currentView = view;
     document.getElementById('deck-review-main-view').hidden = view !== 'main';
+    var adminView = document.getElementById('deck-review-admin-view');
+    if (adminView) adminView.hidden = view !== 'admin';
     ['mine', 'assigned', 'invites', 'queue'].forEach(function (name) {
       var el = document.getElementById('deck-review-view-' + name);
       if (el) el.hidden = view !== name;
     });
     if (view !== 'detail') detailEl.hidden = true;
+    // Back replaces Close on every sub-screen; the main Review screen
+    // keeps its bottom Close.
+    var closeRow = document.getElementById('deck-review-close-row');
+    if (closeRow) closeRow.hidden = view !== 'main';
   }
 
   function renderRequests(el, rows, assigned, emptyMsg) {
@@ -401,12 +410,25 @@ document.addEventListener('click', function (e) {
     detailReturnView = currentView === 'detail' ? detailReturnView : currentView;
     showView('detail');
     detailEl.hidden = false;
-    var backBtn = text('button', t('drBack', '‹ Back'), 'mgmt-btn'); backBtn.type = 'button';
+    var backBtn = text('button', t('drBack', '‹ Back'), 'mgmt-btn deck-review-back'); backBtn.type = 'button';
     backBtn.addEventListener('click', function () { showView(detailReturnView); });
     detailEl.replaceChildren(backBtn);
-    detailEl.appendChild(text('h4', r.deck_name));
-    detailEl.appendChild(text('p', t('drStatusLine', 'Status: {status} · Submitted {date}', { status: statusLabel(r.status), date: fmtDate(r.submitted_at) }), 'deck-review-muted'));
-    detailEl.appendChild(text('p', t('drContentHash', 'Content hash: {hash}', { hash: r.content_hash }), 'deck-review-hash'));
+    // Summary container: deck name, submitted, status, reference ID
+    // (last 8 of the content hash; the full hash stays in logs/audit,
+    // never in the UI), then the decision reason when there is one.
+    var summary = text('div', '', 'deck-review-summary');
+    summary.appendChild(text('p', t('drDeckNameLine', 'Deck name: {name}', { name: r.deck_name }), 'deck-review-summary-name'));
+    summary.appendChild(text('p', t('drSubmittedLine', 'Submitted: {date}', { date: fmtDate(r.submitted_at) }), 'deck-review-muted'));
+    summary.appendChild(text('p', t('drStatusOnlyLine', 'Status: {status}', { status: statusLabel(r.status) }), 'deck-review-muted'));
+    summary.appendChild(text('p', t('drReferenceId', 'Reference ID: …{ref}', { ref: String(r.content_hash || '').slice(-8) }), 'deck-review-muted deck-review-ref'));
+    if (r.decision_reason) {
+      summary.appendChild(text('p', t('drDecisionReason', 'Decision reason: {reason}', { reason: r.decision_reason }), 'deck-review-summary-reason'));
+    }
+    if (r.last_workflow_comment) {
+      summary.appendChild(text('p', t('drLastWorkflow', 'Last workflow update ({action}): {comment}',
+        { action: String(r.last_workflow_action || '').replace(/_/g, ' '), comment: r.last_workflow_comment }), 'deck-review-muted'));
+    }
+    detailEl.appendChild(summary);
     var cards = text('div', '', 'deck-review-cards');
     var flagged = {};
     (r.cards || []).forEach(function (c, idx) {
@@ -440,11 +462,6 @@ document.addEventListener('click', function (e) {
       cards.appendChild(card);
     });
     detailEl.appendChild(cards);
-    if (r.decision_reason) detailEl.appendChild(text('p', t('drDecisionReason', 'Decision reason: {reason}', { reason: r.decision_reason })));
-    if (r.last_workflow_comment) {
-      detailEl.appendChild(text('p', t('drLastWorkflow', 'Last workflow update ({action}): {comment}',
-        { action: String(r.last_workflow_action || '').replace(/_/g, ' '), comment: r.last_workflow_comment }), 'deck-review-muted'));
-    }
 
     // Decline / withdraw / unassign: comment required, validated inline,
     // deck returns to the queue (decline, unassign) or closes (withdraw).
@@ -483,14 +500,12 @@ document.addEventListener('click', function (e) {
     }
     var workflow = [];
     if (assigned && r.status === 'pending_review') {
-      workflow.push(workflowControl('drDecline', 'Decline assignment', 'drDeclineComment', 'Why are you declining?',
+      // Decline is the reviewer's control and stays in Decks to review.
+      // Unassign is the admin's control and lives in the Assignment
+      // queue (renderAssignedAdmin), never on this screen.
+      workflow.push(workflowControl('drDecline', 'Decline review', 'drDeclineComment', 'Why are you declining?',
         function (c) { return window.deckReview.declineReview(r.id, c); },
-        'drDeclinedMsg', 'Assignment declined. The deck is back in the assignment queue.', 'assigned'));
-      if (isAdmin) {
-        workflow.push(workflowControl('drUnassign', 'Unassign reviewer', 'drUnassignComment', 'Why are you unassigning?',
-          function (c) { return window.deckReview.unassignReview(r.id, c); },
-          'drUnassignedMsg', 'Reviewer unassigned. The deck is back in the assignment queue.', 'queue'));
-      }
+        'drDeclinedMsg', 'Review declined. The deck is waiting for a new reviewer.', 'assigned'));
     }
     if (!assigned && (r.status === 'pending_assignment' || r.status === 'pending_review')) {
       workflow.push(workflowControl('drWithdraw', 'Withdraw request', 'drWithdrawComment', 'Why are you withdrawing?',
@@ -628,14 +643,78 @@ document.addEventListener('click', function (e) {
       queueEl.appendChild(row);
     });
   }
+  // Admin-only: assigned pending reviews with the unassign control.
+  // Comment required, same validation as the other workflow controls.
+  function renderAssignedAdmin(rows, reviewers) {
+    if (!assignedAdminEl) return;
+    assignedAdminEl.replaceChildren();
+    if (!rows || !rows.length) { empty(assignedAdminEl, t('drNoAssignedReviews', 'No assigned reviews right now.')); return; }
+    var names = {};
+    (reviewers || []).forEach(function (rev) { names[rev.user_id] = rev.display_name; });
+    rows.forEach(function (r) {
+      var row = text('div', '', 'deck-review-row deck-review-assigned-admin-row');
+      row.appendChild(text('strong', r.deck_name));
+      row.appendChild(text('span', t('drReviewerLine', 'Reviewer: {name}',
+        { name: names[r.reviewer_id] || t('drReviewerFallback', 'Reviewer') }) + ' · ' + fmtDate(r.submitted_at)));
+      var comment = document.createElement('input');
+      comment.className = 'ctrl-input deck-review-full deck-review-workflow-comment';
+      comment.placeholder = t('drUnassignComment', 'Why are you unassigning?');
+      var err = text('p', '', 'deck-review-flag-error');
+      err.setAttribute('role', 'alert');
+      err.hidden = true;
+      var btn = text('button', t('drUnassign', 'Unassign reviewer'), 'modal-btn');
+      btn.type = 'button';
+      btn.addEventListener('click', async function () {
+        err.hidden = true; err.textContent = '';
+        try {
+          window.deckReview.validateReviewField(comment.value, t('drUnassign', 'Unassign reviewer'));
+        } catch (e) {
+          err.textContent = comment.value.trim()
+            ? e.message : t('drCommentRequired', 'Add a short comment first.');
+          err.hidden = false;
+          setStatus(err.textContent, true);
+          comment.focus();
+          return;
+        }
+        btn.disabled = true;
+        try {
+          await window.deckReview.unassignReview(r.id, comment.value.trim());
+          setStatusKey('drUnassignedMsg', 'Reviewer unassigned. The deck is back in the assignment queue.');
+          await load();
+        } catch (e) { setStatus(e.message, true); btn.disabled = false; }
+      });
+      row.append(comment, err, btn);
+      assignedAdminEl.appendChild(row);
+    });
+  }
   async function load() {
     if (!window.deckReview) throw new Error(t('drUnavailable', 'Deck review module did not load.'));
     var deck = currentDeck();
     currentEl.textContent = t('drCurrentDeck', 'Current deck: {name} · {n} rows', { name: deck.name, n: deck.cards.length });
     isAdmin = false;
-    if (window.deckReview.isReviewerInviteAdmin) {
-      try { isAdmin = await window.deckReview.isReviewerInviteAdmin(); } catch (e) { isAdmin = false; }
+    // Admin status can be unknown (not false) while sign-in, profile,
+    // or consent is still loading, especially on the mobile deep link.
+    // A thrown check is retried briefly; only a completed false answer
+    // may bounce an admin view or show the admins-only message.
+    var adminKnown = !window.deckReview.isReviewerInviteAdmin;
+    var maxAttempts = ADMIN_VIEWS[currentView] ? 6 : 1;
+    for (var attempt = 0; attempt < maxAttempts && !adminKnown; attempt++) {
+      try {
+        isAdmin = await window.deckReview.isReviewerInviteAdmin();
+        adminKnown = true;
+      } catch (e) {
+        if (attempt < maxAttempts - 1) await new Promise(function (r) { setTimeout(r, 400); });
+      }
     }
+    if (!adminKnown && ADMIN_VIEWS[currentView]) {
+      // Still unknown: keep the intent, show main without the
+      // admins-only error, and retry when cloud hydration finishes.
+      pendingAdminView = currentView;
+      showView('main');
+      setStatusKey('drLoading', 'Loading deck review\u2026');
+      return;
+    }
+    if (adminKnown) pendingAdminView = null;
     var inviteSec = document.getElementById('deck-review-invite-section');
     if (inviteSec) inviteSec.hidden = !isAdmin;
     modal.querySelectorAll('[data-admin-only]').forEach(function (el) { el.hidden = !isAdmin; });
@@ -645,22 +724,53 @@ document.addEventListener('click', function (e) {
       window.deckReview.listAssignedReviewRequests(),
       window.deckReview.listNotifications(),
       isAdmin ? window.deckReview.listReviewerInvites() : Promise.resolve([]),
-      isAdmin ? window.deckReview.listUnassignedReviewRequests() : Promise.resolve([])
+      isAdmin ? window.deckReview.listUnassignedReviewRequests() : Promise.resolve([]),
+      isAdmin && window.deckReview.listAssignedReviewsAdmin
+        ? window.deckReview.listAssignedReviewsAdmin() : Promise.resolve([])
     ]);
-    lastReviewers = results[0]; lastMine = results[1]; lastAssigned = results[2]; lastNotes = results[3]; lastInvites = results[4]; lastQueue = results[5];
+    lastReviewers = results[0]; lastMine = results[1]; lastAssigned = results[2]; lastNotes = results[3]; lastInvites = results[4]; lastQueue = results[5]; lastAssignedAdmin = results[6];
+    // Review Admin is hidden for non-admins; a deep link or stale view
+    // lands back on Review. Server RPCs enforce this regardless.
+    if (!isAdmin && ADMIN_VIEWS[currentView]) {
+      showView('main');
+      setStatusKey('drAdminOnly', 'Review Admin is for review admins only.', true);
+    }
     renderRequests(mineEl, results[1], false, t('drNoMine', 'No requests submitted yet.'));
-    renderRequests(assignedEl, results[2], true, t('drNoAssigned', 'No reviews assigned to you.'));
+    renderRequests(assignedEl, results[2], true, t('drNoAssigned', 'No decks to review right now.'));
     renderNotifications(results[3]);
     renderInvites(results[4]);
     renderQueue(results[5], results[0]);
+    renderAssignedAdmin(results[6], results[0]);
     refreshPendingBadge();
   }
   function open(view) {
     showView(view || 'main');
+    setProgress(null);
     modal.classList.add('visible');
     modal.setAttribute('aria-hidden', 'false');
     setStatusKey('drLoading', 'Loading deck review…');
-    load().then(function () { setStatus(''); }).catch(function (e) { setStatus(e.message, true); });
+    load().then(function () {
+      if (lastStatus && lastStatus.key === 'drLoading') setStatus('');
+    }).catch(function (e) { setStatus(e.message, true); });
+  }
+  // Neutral submit wait state (item 39): steps check off as real phases
+  // complete. No percentages, no AI names, and the last step only
+  // checks after the server has answered and the reload finishes.
+  var PROGRESS_STEPS = ['checking', 'preparing', 'almost'];
+  var lastProgressStep = 'checking';
+  function setProgress(step) {
+    var el = document.getElementById('deck-review-progress');
+    if (!el) return;
+    if (!step) { el.hidden = true; return; }
+    el.hidden = false;
+    if (PROGRESS_STEPS.indexOf(step) !== -1) lastProgressStep = step;
+    var active = PROGRESS_STEPS.indexOf(step === 'error' ? lastProgressStep : step);
+    el.querySelectorAll('[data-progress-step]').forEach(function (li) {
+      var idx = PROGRESS_STEPS.indexOf(li.getAttribute('data-progress-step'));
+      li.classList.toggle('is-done', step === 'done' || idx < active);
+      li.classList.toggle('is-active', step !== 'done' && step !== 'error' && idx === active);
+      li.classList.toggle('is-error', step === 'error' && idx === active);
+    });
   }
   function hideModal() {
     modal.classList.remove('visible');
@@ -690,6 +800,13 @@ document.addEventListener('click', function (e) {
   var badgeBtn = document.getElementById('pending-review-badge');
   if (badgeBtn) badgeBtn.addEventListener('click', function () { open('assigned'); });
   window.addEventListener('cloud-hydrated', refreshPendingBadge);
+  window.addEventListener('cloud-hydrated', function () {
+    if (pendingAdminView && modal.classList.contains('visible')) {
+      var view = pendingAdminView;
+      pendingAdminView = null;
+      open(view);
+    }
+  });
   refreshPendingBadge();
   syncReviewButtonVisibility();
   if (window.subscribe) {
@@ -704,17 +821,20 @@ document.addEventListener('click', function (e) {
       paintStatus(t(lastStatus.key, lastStatus.fb, lastStatus.vars), lastStatus.isError);
     }
     if (lastMine) renderRequests(mineEl, lastMine, false, t('drNoMine', 'No requests submitted yet.'));
-    if (lastAssigned) renderRequests(assignedEl, lastAssigned, true, t('drNoAssigned', 'No reviews assigned to you.'));
+    if (lastAssigned) renderRequests(assignedEl, lastAssigned, true, t('drNoAssigned', 'No decks to review right now.'));
     if (lastNotes) renderNotifications(lastNotes);
     if (lastInvites) renderInvites(lastInvites);
     if (lastQueue) renderQueue(lastQueue, lastReviewers);
+    if (lastAssignedAdmin) renderAssignedAdmin(lastAssignedAdmin, lastReviewers);
     if (selected && !detailEl.hidden) showDetail(selected, selectedAssigned);
   });
   modal.querySelectorAll('[data-review-view]').forEach(function (btn) {
     btn.addEventListener('click', function () { showView(btn.getAttribute('data-review-view')); });
   });
   modal.querySelectorAll('[data-review-back]').forEach(function (btn) {
-    btn.addEventListener('click', function () { showView('main'); });
+    btn.addEventListener('click', function () {
+      showView(btn.getAttribute('data-review-back') || 'main');
+    });
   });
   openBtn.addEventListener('click', function () { open('main'); });
   document.getElementById('deck-review-close').addEventListener('click', close);
@@ -774,8 +894,15 @@ document.addEventListener('click', function (e) {
   });
   submitBtn.addEventListener('click', async function () {
     submitBtn.disabled = true;
+    setProgress('checking');
     try {
       if (!window.cloudSync || !window.cloudSync.isAuthenticated()) throw new Error(t('drSignInFirst', 'Sign in before submitting a deck for review.'));
+      // Name gate first: a blank-name account never syncs, so checking
+      // sync first would mask the actionable name message.
+      if (typeof window.cloudSync.hasValidProfileName === 'function' &&
+          !window.cloudSync.hasValidProfileName()) {
+        throw new Error(t('drNameGate', 'Add your first and last name to finish setting up your account before using review.'));
+      }
       if (typeof window.serializeGrid === 'function') window.serializeGrid();
       await window.cloudSync.flushPending();
       var deck = currentDeck();
@@ -784,7 +911,7 @@ document.addEventListener('click', function (e) {
       var submitted = await window.deckReview.submitDeckForReview({
         deckId: deckId, reviewerId: null,
         deckName: deck.name, cards: deck.cards
-      });
+      }, setProgress);
       var requestId = submitted && (submitted.id || (submitted.request && submitted.request.id));
       var notifyNote = '';
       if (requestId && window.deckReview.notifyReviewAdmin) {
@@ -793,7 +920,8 @@ document.addEventListener('click', function (e) {
       }
       setStatus(t('drSubmittedAssign', 'Deck submitted. An admin will assign a reviewer.') + notifyNote, !!notifyNote);
       await load();
-    } catch (e) { setStatus(e.message, true); }
+      setProgress('done');
+    } catch (e) { setProgress('error'); setStatus(e.message, true); }
     submitBtn.disabled = false;
   });
 

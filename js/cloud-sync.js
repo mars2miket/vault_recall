@@ -57,6 +57,10 @@
   var bannerEl = null;
 
   var EN_FALLBACK = {
+    cloudQuotaDecks: 'Deck limit reached (100 decks max). Delete a deck to add another.',
+    cloudQuotaRows: 'This deck is over the row limit (1,000 rows max) and was not synced.',
+    cloudQuotaNotes: 'Note limit reached (100 notes max). Delete a note to add another.',
+    cloudQuotaCell: 'A cell is over the limit (2,000 characters max per cell) and was not synced.',
     cloudImportTitle: 'Import your local decks?',
     cloudImportBody: 'This account has no cloud decks yet. Import the decks and notes saved in this browser?',
     cloudImportBtn: 'Import'
@@ -141,6 +145,21 @@
       currentUser = null;
       updateStorageBadges();
       return;
+    }
+    // Server quota blocks (item 45) get a plain, specific message.
+    var quotaKeys = [
+      ['Deck limit reached', 'cloudQuotaDecks'],
+      ['Row limit reached', 'cloudQuotaRows'],
+      ['Note limit reached', 'cloudQuotaNotes'],
+      ['Cell limit exceeded', 'cloudQuotaCell'],
+      ['Note title limit exceeded', 'cloudSyncNoteTooLong'],
+      ['Note content limit exceeded', 'cloudSyncNoteTooLong']
+    ];
+    for (var i = 0; i < quotaKeys.length; i++) {
+      if (String(msg).indexOf(quotaKeys[i][0]) !== -1) {
+        showSyncBanner(t(quotaKeys[i][1]), true);
+        return;
+      }
     }
     showSyncBanner(t('cloudSyncDelayed') + ' (' + context + ')', true);
   }
@@ -427,6 +446,21 @@
       return;
     }
 
+    var parsed = window.parseList ? window.parseList(serializedText) : [];
+    var cleanRows = parsed.filter(function (r) {
+      return (r.a && r.a.trim()) || (r.b && r.b.trim());
+    });
+    if (cleanRows.length > 1000) {
+      showSyncBanner(t('cloudQuotaRows'), true);
+      return;
+    }
+    for (var i = 0; i < cleanRows.length; i++) {
+      if ((cleanRows[i].a || '').length > 2000 || (cleanRows[i].b || '').length > 2000) {
+        showSyncBanner(t('cloudSyncRowTooLong').replace('{n}', i + 1), true);
+        return;
+      }
+    }
+
     try {
       var cloudName = listName;
       if (typeof window.getDisplayName === 'function' &&
@@ -448,18 +482,6 @@
       var listId = listRes.data && listRes.data.id;
       if (!listId) return;
       listIds[listName] = listId;
-
-      var parsed = window.parseList ? window.parseList(serializedText) : [];
-      var cleanRows = parsed.filter(function (r) {
-        return (r.a && r.a.trim()) || (r.b && r.b.trim());
-      });
-
-      for (var i = 0; i < cleanRows.length; i++) {
-        if ((cleanRows[i].a || '').length > 2000 || (cleanRows[i].b || '').length > 2000) {
-          showSyncBanner(t('cloudSyncRowTooLong').replace('{n}', i + 1), true);
-          return;
-        }
-      }
 
       await withTimeout(function () {
         return client.from('list_rows').delete().eq('list_id', listId).eq('user_id', currentUser.id);
@@ -501,6 +523,9 @@
       }, 1);
       delete listIds[listName];
       hideSyncBanner();
+      if (typeof window.refreshPendingReviewBadge === 'function') {
+        window.refreshPendingReviewBadge();
+      }
     } catch (err) {
       handleQueryError(err, 'deleting deck');
     }

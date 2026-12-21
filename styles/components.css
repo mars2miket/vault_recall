@@ -2237,3 +2237,37 @@ button.deck-review-row { cursor: pointer; }
 .deck-review-workflow{border-top:1px solid var(--border-color);margin-top:16px;padding-top:12px;display:grid;gap:8px}
 .deck-review-workflow .modal-btn{justify-self:start}
 .deck-review-flag-error{color:var(--state-incorrect,#b42318);margin:2px 0 8px;font-size:.9em}
+
+/* Review process bundle 2026-12-20: Review / Review Admin split,
+   summary container, submit progress, back hover, dark status contrast. */
+/* Item 36: purple status text was blending into the dark background. */
+.deck-review-status{font-weight:600}
+[data-theme="dark"] .deck-review-status{color:#c4b5fd}
+[data-theme="dark"] .deck-review-status.is-error{color:#fca5a5}
+/* Items 41/43: headings no longer sit right up against Back. */
+.deck-review-subhead{margin-top:16px}
+#deck-review-detail .deck-review-summary{margin-top:16px}
+/* Item 46: Back gets the same purple outline hover as Close. */
+.deck-review-back:hover{background:var(--bg-surface-2);border-color:#6366F1;color:#6366F1}
+[data-theme="dark"] .deck-review-back:hover{border-color:#a5b4fc;color:#a5b4fc}
+.deck-review-back:focus-visible{outline:2px solid #6366F1;outline-offset:2px}
+/* Items 38/40/41/42: one summary container at the top of detail. */
+.deck-review-summary{border:1px solid var(--border-color);border-radius:12px;background:var(--bg-surface);padding:14px 16px;margin-bottom:12px;display:grid;gap:4px}
+.deck-review-summary p{margin:0}
+.deck-review-summary-name{font-weight:700;color:var(--text-primary)}
+.deck-review-summary-reason{color:var(--text-primary);overflow-wrap:anywhere}
+.deck-review-ref{font-family:monospace;font-size:.9em}
+/* Item 39: neutral submit progress steps. */
+.deck-review-progress{list-style:none;margin:14px 0 4px;padding:0;display:grid;gap:8px}
+.deck-review-progress li{display:flex;align-items:center;gap:10px;color:var(--text-muted)}
+.deck-review-progress-mark{flex:none;width:20px;height:20px;border-radius:999px;border:2px solid var(--border-color);display:inline-flex;align-items:center;justify-content:center;font-size:12px;font-weight:700}
+.deck-review-progress li.is-active{color:var(--text-primary);font-weight:600}
+.deck-review-progress li.is-active .deck-review-progress-mark{border-color:#6366F1;animation:deck-review-pulse 1s ease-in-out infinite}
+.deck-review-progress li.is-done{color:var(--text-primary)}
+.deck-review-progress li.is-done .deck-review-progress-mark{border-color:#6366F1;background:#6366F1;color:#fff}
+.deck-review-progress li.is-done .deck-review-progress-mark::after{content:"✓"}
+.deck-review-progress li.is-error{color:var(--state-incorrect,#b42318)}
+.deck-review-progress li.is-error .deck-review-progress-mark{border-color:var(--state-incorrect,#b42318)}
+@keyframes deck-review-pulse{0%,100%{opacity:1}50%{opacity:.35}}
+@media (prefers-reduced-motion: reduce){.deck-review-progress li.is-active .deck-review-progress-mark{animation:none}}
+.deck-review-assigned-admin-row{align-items:flex-start;flex-direction:column}

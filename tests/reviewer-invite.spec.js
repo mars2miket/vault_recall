@@ -121,11 +121,18 @@ async function openReview(page) {
   await expect(page.locator('#deck-review-current')).toContainText('Test Deck');
 }
 
+// Invite form and invite tracking live on the Review Admin screen.
+async function openReviewAdmin(page) {
+  await openReview(page);
+  await page.getByRole('button', { name: 'Review Admin ›' }).click();
+  await expect(page.locator('#deck-review-admin-view')).toBeVisible();
+}
+
 test('admin can invite a reviewer and assign the current deck', async ({ page }) => {
   const calls = [];
   await seed(page);
   await mockSupabase(page, calls, true);
-  await openReview(page);
+  await openReviewAdmin(page);
 
   await expect(page.locator('#deck-review-invite-section')).toBeVisible();
   await page.locator('#deck-review-invite-email').fill('expert@example.com');
@@ -147,7 +154,7 @@ test('admin sees invite tracking and can resend', async ({ page }) => {
   const calls = [];
   await seed(page);
   await mockSupabase(page, calls, true);
-  await openReview(page);
+  await openReviewAdmin(page);
 
   await page.getByRole('button', { name: 'Invite tracking ›' }).click();
   await expect(page.locator('#deck-review-invites')).toContainText('expert@example.com');
@@ -161,6 +168,7 @@ test('admin sees invite tracking and can resend', async ({ page }) => {
   // Resend does not assign a deck.
   expect(calls.some((c) => c.name === 'submit_deck_review')).toBe(false);
   await page.locator('#deck-review-view-invites [data-review-back]').click();
+  await expect(page.locator('#deck-review-admin-view')).toBeVisible();
   await expect(page.locator('#deck-review-invite-section')).toBeVisible();
 });
 
@@ -169,6 +177,7 @@ test('non-admin does not see the invite form', async ({ page }) => {
   await seed(page);
   await mockSupabase(page, calls, false);
   await openReview(page);
+  await expect(page.getByRole('button', { name: 'Review Admin ›' })).toBeHidden();
   await expect(page.locator('#deck-review-invite-section')).toBeHidden();
   await expect(page.getByRole('button', { name: 'Invite tracking ›' })).toBeHidden();
 });
@@ -185,7 +194,7 @@ test('script in subject scope or qualification basis is blocked inline', async (
   const calls = [];
   await seed(page);
   await mockSupabase(page, calls, true);
-  await openReview(page);
+  await openReviewAdmin(page);
   await page.locator('#deck-review-invite-email').fill('expert@example.com');
   await page.locator('#deck-review-invite-scope').fill('<script>alert("subjectScope")</script>');
   await page.locator('#deck-review-invite-basis').fill('Subject expert.');

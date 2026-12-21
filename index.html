@@ -600,11 +600,15 @@
     </div>
   </div>
 
-  <!-- Governed deck review -->
+  <!-- Governed deck review: two screens. Review (submit, my requests,
+       decks to review) for signed-in users; Review Admin (assignment
+       queue, invite, invite tracking, unassign) for admins only. The
+       admin link and screen stay hidden for non-admins, and every admin
+       action is enforced again on the server. -->
   <div class="modal-overlay" id="deck-review-modal" role="dialog" aria-modal="true" aria-labelledby="deck-review-title" aria-hidden="true">
     <div class="modal-card deck-review-card">
       <h3 class="modal-title" id="deck-review-title" data-i18n="drTitle">Governed Deck Review</h3>
-      <p class="cloud-login-desc" data-i18n="drIntro">Submit the current synced deck, track your requests, and complete reviews assigned to you.</p>
+      <p class="cloud-login-desc" id="deck-review-intro" data-i18n="drIntro">Submit the current synced deck, track your requests, and review decks waiting for you.</p>
       <p id="deck-review-status" class="deck-review-status" role="status" aria-live="polite"></p>
       <button id="deck-review-accept-privacy" class="modal-btn confirm" type="button" data-i18n="drAcceptPrivacy" hidden>Accept Privacy Policy</button>
       <div id="deck-review-main-view">
@@ -612,6 +616,23 @@
         <h4 data-i18n="drSubmitCurrent">Submit current deck</h4>
         <p id="deck-review-current" class="deck-review-muted"></p>
         <button id="deck-review-submit" class="modal-btn confirm" type="button" data-i18n="drSubmit">Submit for review</button>
+        <ol id="deck-review-progress" class="deck-review-progress" hidden>
+          <li data-progress-step="checking"><span class="deck-review-progress-mark" aria-hidden="true"></span><span data-i18n="drProgressChecking">Checking your deck</span></li>
+          <li data-progress-step="preparing"><span class="deck-review-progress-mark" aria-hidden="true"></span><span data-i18n="drProgressPreparing">Preparing your review</span></li>
+          <li data-progress-step="almost"><span class="deck-review-progress-mark" aria-hidden="true"></span><span data-i18n="drProgressAlmost">Almost done</span></li>
+        </ol>
+      </section>
+      <nav class="deck-review-links" aria-label="Review">
+        <button class="mgmt-btn" type="button" data-review-view="mine" data-i18n="drMyRequestsLink">My requests ›</button>
+        <button class="mgmt-btn" type="button" data-review-view="assigned" data-i18n="drAssignedLink">Decks to review ›</button>
+        <button class="mgmt-btn" type="button" data-review-view="admin" data-i18n="drReviewAdminLink" data-admin-only hidden>Review Admin ›</button>
+      </nav>
+      </div>
+      <div id="deck-review-admin-view" hidden>
+      <section class="deck-review-section">
+        <button class="mgmt-btn deck-review-back" type="button" data-review-back="main" data-i18n="drBack">‹ Back</button>
+        <h4 class="deck-review-subhead" data-i18n="drReviewAdmin">Review Admin</h4>
+        <p class="deck-review-muted" data-i18n="drAdminIntro">Assign reviewers, invite reviewers, and track invites.</p>
       </section>
       <section class="deck-review-section" id="deck-review-invite-section" hidden>
         <h4 data-i18n="drInviteReviewer">Invite a reviewer</h4>
@@ -625,33 +646,32 @@
         <p id="deck-review-invite-basis-error" class="deck-review-field-error" role="alert" hidden></p>
         <button id="deck-review-invite-submit" class="modal-btn confirm" type="button" data-i18n="drInviteAssign">Invite and assign current deck</button>
       </section>
-      <nav class="deck-review-links" aria-label="Review tracking">
-        <button class="mgmt-btn" type="button" data-review-view="mine" data-i18n="drMyRequestsLink">My requests ›</button>
-        <button class="mgmt-btn" type="button" data-review-view="assigned" data-i18n="drAssignedLink">Assigned to me ›</button>
-        <button class="mgmt-btn" type="button" data-review-view="invites" data-i18n="drInviteTracking" data-admin-only hidden>Invite tracking ›</button>
-        <button class="mgmt-btn" type="button" data-review-view="queue" data-i18n="drAssignmentQueue" data-admin-only hidden>Assignment queue ›</button>
+      <nav class="deck-review-links" aria-label="Review Admin">
+        <button class="mgmt-btn" type="button" data-review-view="queue" data-i18n="drAssignmentQueue">Assignment queue ›</button>
+        <button class="mgmt-btn" type="button" data-review-view="invites" data-i18n="drInviteTracking">Invite tracking ›</button>
       </nav>
       </div>
       <section class="deck-review-section" id="deck-review-view-mine" hidden>
-        <button class="mgmt-btn" type="button" data-review-back data-i18n="drBack">‹ Back</button>
-        <h4 data-i18n="drNotifications">Notifications</h4><div id="deck-review-notifications" class="deck-review-list"></div>
-        <h4 data-i18n="drMyRequests">My requests</h4><div id="deck-review-mine" class="deck-review-list"></div>
+        <button class="mgmt-btn deck-review-back" type="button" data-review-back="main" data-i18n="drBack">‹ Back</button>
+        <h4 class="deck-review-subhead" data-i18n="drNotifications">Notifications</h4><div id="deck-review-notifications" class="deck-review-list"></div>
+        <h4 class="deck-review-subhead" data-i18n="drMyRequests">My requests</h4><div id="deck-review-mine" class="deck-review-list"></div>
       </section>
       <section class="deck-review-section" id="deck-review-view-assigned" hidden>
-        <button class="mgmt-btn" type="button" data-review-back data-i18n="drBack">‹ Back</button>
-        <h4 data-i18n="drAssigned">Assigned to me</h4><div id="deck-review-assigned" class="deck-review-list"></div>
+        <button class="mgmt-btn deck-review-back" type="button" data-review-back="main" data-i18n="drBack">‹ Back</button>
+        <h4 class="deck-review-subhead" data-i18n="drAssigned">Decks to review</h4><div id="deck-review-assigned" class="deck-review-list"></div>
       </section>
       <section class="deck-review-section" id="deck-review-view-invites" hidden>
-        <button class="mgmt-btn" type="button" data-review-back data-i18n="drBack">‹ Back</button>
-        <h4 data-i18n="drInviteTracking">Invite tracking</h4><div id="deck-review-invites" class="deck-review-list"></div>
+        <button class="mgmt-btn deck-review-back" type="button" data-review-back="admin" data-i18n="drBack">‹ Back</button>
+        <h4 class="deck-review-subhead" data-i18n="drInviteTracking">Invite tracking</h4><div id="deck-review-invites" class="deck-review-list"></div>
       </section>
       <section class="deck-review-section" id="deck-review-view-queue" hidden>
-        <button class="mgmt-btn" type="button" data-review-back data-i18n="drBack">‹ Back</button>
-        <h4 data-i18n="drAssignmentQueue">Assignment queue</h4><div id="deck-review-queue" class="deck-review-list"></div>
+        <button class="mgmt-btn deck-review-back" type="button" data-review-back="admin" data-i18n="drBack">‹ Back</button>
+        <h4 class="deck-review-subhead" data-i18n="drAssignmentQueue">Assignment queue</h4><div id="deck-review-queue" class="deck-review-list"></div>
+        <h4 class="deck-review-subhead" data-i18n="drAssignedReviews">Assigned reviews</h4><div id="deck-review-assigned-admin" class="deck-review-list"></div>
       </section>
       <section class="deck-review-section" id="deck-review-detail" hidden></section>
       <p id="deck-review-status-bottom" class="deck-review-status deck-review-status-bottom" role="status" aria-live="polite"></p>
-      <div class="modal-actions"><button id="deck-review-close" class="modal-btn" type="button" data-i18n="drClose">Close</button></div>
+      <div class="modal-actions" id="deck-review-close-row"><button id="deck-review-close" class="modal-btn" type="button" data-i18n="drClose">Close</button></div>
     </div>
   </div>
 
