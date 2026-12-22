@@ -349,6 +349,9 @@ test('rejection requires a reason code and attestation', async ({ page }) => {
 
   await expect(page.locator('#deck-review-status')).toContainText('Review rejected.');
   await page.locator('#deck-review-view-assigned [data-review-back]').click();
+  // Item 69: rejected deck leaves Decks to review.
+  await expect(page.locator('#deck-review-assigned')).toContainText('No decks to review');
+  await expect(page.locator('#deck-review-assigned .deck-review-row')).toHaveCount(0);
   await page.getByRole('button', { name: 'My requests ›' }).click();
   await expect(page.locator('#deck-review-mine')).toContainText('Rejected');
   await expect(page.locator('#deck-review-notifications')).toContainText('was rejected');
@@ -743,7 +746,12 @@ test('playback hides in Review, Back and Close are consistent on every screen', 
   // Playback shows on Decks before Review opens.
   await page.goto('/');
   await expect(bar).toBeVisible();
-  await openAndSubmit(page, { stopAfterSubmit: true });
+  // Full flow assigns a reviewer, so status is pending_review and the
+  // deck stays in Decks to review (item 69 filters other statuses).
+  // openAndSubmit ends in Decks to review; return to main first.
+  await openAndSubmit(page);
+  await page.locator('#deck-review-view-assigned [data-review-back]').click();
+  await expect(page.locator('#deck-review-main-view')).toBeVisible();
   // Main Review screen: playback hidden, bottom Close, and Back (item 56).
   await expect(bar).toBeHidden();
   await expect(closeBtn).toBeVisible();

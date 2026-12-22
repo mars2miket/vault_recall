@@ -275,6 +275,15 @@ document.addEventListener('click', function (e) {
   }
 });
   if (settingsCancel) settingsCancel.addEventListener('click', closeSettings);
+  // Item 68: privacy policy opt-out mention links to Settings (no toggle in policy).
+  var privacySettingsLink = document.getElementById('privacy-settings-link');
+  if (privacySettingsLink) privacySettingsLink.addEventListener('click', function (e) {
+    e.preventDefault();
+    settingsModal = document.getElementById('settings-modal');
+    settingsBtn = document.getElementById('settings-toggle');
+    settingsCancel = document.getElementById('settings-cancel');
+    openSettings();
+  });
   if (settingsModal) {
     settingsModal.addEventListener('click', function (e) {
       if (e.target === settingsModal) closeSettings();
@@ -563,7 +572,11 @@ document.addEventListener('click', function (e) {
     el.replaceChildren();
     if (!rows || !rows.length) { empty(el, emptyMsg); return; }
     if (assigned) {
-      rows.forEach(function (r) { el.appendChild(requestRow(r, true, true)); });
+      // Item 69: decided decks (approved, rejected, withdrawn, etc.)
+      // leave Decks to review; only pending_review stays.
+      var open = rows.filter(function (r) { return r.status === 'pending_review'; });
+      if (!open.length) { empty(el, emptyMsg); return; }
+      open.forEach(function (r) { el.appendChild(requestRow(r, true, true)); });
       return;
     }
     var seen = {};

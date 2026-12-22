@@ -93,7 +93,7 @@
     flashEl.setAttribute('aria-pressed', flipped && hasCards && !done ? 'true' : 'false');
     frontFaceEl.setAttribute('aria-hidden', flipped && hasCards && !done ? 'true' : 'false');
     backFaceEl.setAttribute('aria-hidden', flipped && hasCards && !done ? 'false' : 'true');
-    barFillEl.style.width = (hasCards ? Math.round((remembered / total) * 100) : 0) + '%';
+    barFillEl.style.width = (hasCards ? Math.round(((remembered + skipped.length) / total) * 100) : 0) + '%'; // skipped counts toward completion
     rememberedEl.textContent = hasCards
       ? t('csRemembered', '{n} remembered', { n: remembered }) : '';
 
