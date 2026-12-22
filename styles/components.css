@@ -2239,7 +2239,7 @@ button.deck-review-row { cursor: pointer; }
 .deck-review-workflow .modal-btn{justify-self:start}
 .deck-review-flag-error{color:var(--state-incorrect,#b42318);margin:2px 0 8px;font-size:.9em}
 
-/* Review process bundle 2026-12-20: Review / Review Admin split,
+/* Review process bundle 2026-12-20: Review / Admin actions split,
    summary container, submit progress, back hover, dark status contrast. */
 /* Item 36: purple status text was blending into the dark background. */
 .deck-review-status{font-weight:600}
@@ -2377,7 +2377,7 @@ button.deck-review-row { cursor: pointer; }
 /* Whole rows are not buttons: no hover outline (border/background stay). */
 .deck-review-row:hover{outline:none}
 /* Breathing room between Back and the heading/group below it, all
-   sub-screens (Review Admin, My requests, Decks to review, queue,
+   sub-screens (Admin actions, My requests, Decks to review, queue,
    invites, detail). */
 .deck-review-back + .deck-review-subhead{margin-top:24px}
 .deck-review-back + .deck-review-group,
@@ -2476,3 +2476,70 @@ body.review-open #m-speed-popup{display:none!important}
 .library-folder-svg path{fill:var(--accent-mid);stroke:var(--accent-deep)}
 .library-add-folder{color:var(--accent-mid)}
 .library-folder-plus{color:#fff}
+
+/* Items 72-73 (2026-12-22): Admin actions dark contrast, sticky Back.
+   Item 49 mixed dark review surfaces toward white, which washed the
+   invite/queue inputs out to grey with low-contrast placeholder and
+   label text on the violet theme. Dark review boxes now stay a deep
+   violet step above the sheet and inputs sit darker than the box,
+   with near-white text and a readable placeholder. Light theme and
+   the violet palette are unchanged. */
+[data-theme="dark"] #deck-review-modal .deck-review-group,
+[data-theme="dark"] #deck-review-modal .deck-review-submit-box,
+[data-theme="dark"] #deck-review-modal .deck-review-invite-box{background:#2a2645;border-color:#4d4870}
+[data-theme="dark"] #deck-review-modal .deck-review-group .deck-review-row{background:#332e55}
+[data-theme="dark"] #deck-review-assigned .deck-review-row{background:#38325e}
+[data-theme="dark"] #deck-review-modal .ctrl-input,
+[data-theme="dark"] #deck-review-modal .ctrl-select{background:#17142a;color:#f2effc;border-color:#655e8f}
+[data-theme="dark"] #deck-review-modal .ctrl-input::placeholder{color:#bdb7da;opacity:1}
+[data-theme="dark"] #deck-review-modal .ctrl-label{color:#ddd8f2;font-weight:600}
+[data-theme="dark"] #deck-review-modal .deck-review-muted,
+[data-theme="dark"] #deck-review-intro{color:#c6c1e0}
+#deck-review-intro{color:var(--text-muted)}
+/* Read-only admin controls for non-admins look disabled, not broken. */
+#deck-review-modal button:disabled,
+#deck-review-modal input:disabled,
+#deck-review-modal select:disabled{opacity:.55;cursor:not-allowed}
+/* Item 73: Back sits clear of the divider line (the sticky head's
+   bottom border above it, the section border below it on Admin
+   actions) and sticks under the sticky head while the sheet
+   scrolls. main.js publishes the measured head height, which varies
+   with the route subtitle, as --deck-review-head-h. */
+.deck-review-back{display:inline-block;position:sticky;top:calc(var(--deck-review-head-h,168px) + 10px);z-index:4;margin:12px 0 4px;box-shadow:0 6px 14px rgba(15,10,40,.18)}
+#deck-review-modal .deck-review-section:has(> .deck-review-back){border-top:none;padding-top:4px}
+#deck-review-admin-view > .deck-review-back{margin-bottom:16px}
+
+/* Items 77-78 (2026-12-22): Back bar below the divider, status
+   colors, queue remove control, flagged-approve note.
+   Item 77: Back was a floating sticky pill, so form content
+   scrolled visibly beside and under it. It is now a full-width
+   opaque bar pinned directly below the sticky head's divider
+   line (top = measured head height, republished by main.js on
+   every status/intro change): content passes underneath the bar,
+   never across the Back label. Side margins span the card's 24px
+   gutters, same assumption as .deck-review-sticky-head. */
+.deck-review-back{display:flex;align-items:center;justify-content:flex-start;position:sticky;top:var(--deck-review-head-h,168px);z-index:4;box-sizing:border-box;width:calc(100% + 48px);height:auto;min-height:44px;margin:0 -24px 4px;padding:10px 24px;text-align:left;background:var(--bg-surface);border:none;border-bottom:1px solid var(--border-color);border-radius:0;box-shadow:0 6px 10px -6px rgba(15,10,40,.18)}
+.deck-review-back:hover{background:var(--bg-surface-2)}
+/* Item 78: REJECTED reads red and WITHDRAWN orange wherever the
+   status shows (My requests group heads, detail status line,
+   row status text). Darker shades on light, lighter on dark. */
+.deck-review-status-rejected .deck-review-group-head,
+#deck-review-detail .deck-review-status-rejected,
+.deck-review-status-text-rejected{color:#b91c1c}
+.deck-review-status-withdrawn .deck-review-group-head,
+#deck-review-detail .deck-review-status-withdrawn,
+.deck-review-status-text-withdrawn{color:#c2410c}
+[data-theme="dark"] .deck-review-status-rejected .deck-review-group-head,
+[data-theme="dark"] #deck-review-detail .deck-review-status-rejected,
+[data-theme="dark"] .deck-review-status-text-rejected{color:#fca5a5}
+[data-theme="dark"] .deck-review-status-withdrawn .deck-review-group-head,
+[data-theme="dark"] #deck-review-detail .deck-review-status-withdrawn,
+[data-theme="dark"] .deck-review-status-text-withdrawn{color:#fdba74}
+.deck-review-row-status{font-weight:600}
+/* Item 78: queue rows stack assign and remove controls. */
+.deck-review-queue-row{align-items:flex-start;flex-direction:column}
+.deck-review-queue-row .modal-btn{align-self:flex-start}
+/* Item 78: why Approve deck content is disabled while flagged. */
+.deck-review-approve-blocked{color:#b45309;font-weight:600;margin:8px 0}
+[data-theme="dark"] .deck-review-approve-blocked{color:#fcd34d}
+#deck-review-modal .deck-review-section:has(> .deck-review-back){padding-top:0}

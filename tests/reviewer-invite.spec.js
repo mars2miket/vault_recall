@@ -121,10 +121,10 @@ async function openReview(page) {
   await expect(page.locator('#deck-review-current')).toContainText('Test Deck');
 }
 
-// Invite form and invite tracking live on the Review Admin screen.
+// Invite form and invite tracking live on the Admin actions screen.
 async function openReviewAdmin(page) {
   await openReview(page);
-  await page.getByRole('button', { name: 'Review Admin ›' }).click();
+  await page.getByRole('button', { name: 'Admin actions ›' }).click();
   await expect(page.locator('#deck-review-admin-view')).toBeVisible();
 }
 
@@ -172,14 +172,17 @@ test('admin sees invite tracking and can resend', async ({ page }) => {
   await expect(page.locator('#deck-review-invite-section')).toBeVisible();
 });
 
-test('non-admin does not see the invite form', async ({ page }) => {
+test('non-admin sees Admin actions read-only, invite disabled', async ({ page }) => {
   const calls = [];
   await seed(page);
   await mockSupabase(page, calls, false);
   await openReview(page);
-  await expect(page.getByRole('button', { name: 'Review Admin ›' })).toBeHidden();
-  await expect(page.locator('#deck-review-invite-section')).toBeHidden();
-  await expect(page.getByRole('button', { name: 'Invite tracking ›' })).toBeHidden();
+  // Item 73: Admin actions is visible to signed-in users, but
+  // non-admin controls are disabled and admin data is not loaded.
+  await page.getByRole('button', { name: 'Admin actions ›' }).click();
+  await expect(page.locator('#deck-review-admin-view')).toBeVisible();
+  await expect(page.locator('#deck-review-invite-submit')).toBeDisabled();
+  await expect(page.getByRole('button', { name: 'Invite tracking ›' })).toBeVisible();
 });
 
 test('forgot password button is on the sign-in form', async ({ page }) => {

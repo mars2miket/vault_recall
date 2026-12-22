@@ -100,7 +100,9 @@
   --bg-elevated:   #353052;
 
   --text-primary:  #e6e2f2;
-  --text-muted:    #a39fc0;
+  /* Item 72: brighter muted text so labels and secondary text stay
+     readable on the violet dark surfaces. */
+  --text-muted:    #b6b1d4;
 
   --border-color:  #353052;
   --border-strong: #4d4870;

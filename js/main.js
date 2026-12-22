@@ -163,7 +163,7 @@ if (onboardingHint && onboardingBackdrop) {
   syncOnboardingBackdrop();
   new MutationObserver(syncOnboardingBackdrop).observe(onboardingHint, { attributes: true, attributeFilter: ['class', 'style', 'hidden'] });
   var onboardingDismiss = document.getElementById('onboarding-dismiss');
-  if (onboardingDismiss) onboardingDismiss.addEventListener('click', function () {
+  function dismissHint() {
     // Help sets inline display:block + .force-show; the hidden
     // attribute alone cannot override inline display, which is why
     // Dismiss appeared to do nothing until a refresh.
@@ -176,7 +176,24 @@ if (onboardingHint && onboardingBackdrop) {
     try { localStorage.setItem('vault-recall:hintDismissed', 'true'); } catch (e) {}
     onboardingBackdrop.hidden = true;
     setTimeout(syncOnboardingBackdrop, 0);
-  });
+  }
+  if (onboardingDismiss) onboardingDismiss.addEventListener('click', dismissHint);
+  // Item 75: any click outside the welcome/help hint closes it and
+  // must not fire the button underneath. Capture phase on document
+  // runs before the target's own handlers, so stopping propagation
+  // here swallows that click. Clicks inside the hint (including
+  // Dismiss) pass through untouched. The Help click that opens the
+  // hint is unaffected: the hint is still hidden during capture.
+  document.addEventListener('click', function (e) {
+    var hint = document.getElementById('onboarding-hint');
+    if (!hint || hint.hidden || hint.classList.contains('exam-hidden')) return;
+    if (window.getComputedStyle(hint).display === 'none') return;
+    if (hint.contains(e.target)) return;
+    e.preventDefault();
+    e.stopPropagation();
+    e.stopImmediatePropagation();
+    dismissHint();
+  }, true);
 }
 if (helpBtn) {
   helpBtn.addEventListener('click', function () {
@@ -417,9 +434,14 @@ document.addEventListener('click', function (e) {
     return out;
   }
   function statusLabel(status) {
+    // Item 78: pending_review displays as "Submitted for review"
+    // (group heads uppercase it); the internal status is unchanged.
     var map = { pending_assignment: 'drGroupWaiting', pending_review: 'drGroupInReview', approved: 'drStatusApproved',
       rejected: 'drStatusRejected', revoked: 'drStatusRevoked', superseded: 'drStatusSuperseded', withdrawn: 'drStatusWithdrawn' };
-    return map[status] ? t(map[status], status.replace(/_/g, ' ')) : String(status || '').replace(/_/g, ' ');
+    var fb = { pending_assignment: 'Waiting for reviewer', pending_review: 'Submitted for review',
+      approved: 'Approved', rejected: 'Rejected', revoked: 'Revoked',
+      superseded: 'Superseded', withdrawn: 'Withdrawn' };
+    return map[status] ? t(map[status], fb[status]) : String(status || '').replace(/_/g, ' ');
   }
 
   function syncReviewButtonVisibility() {
@@ -442,6 +464,23 @@ document.addEventListener('click', function (e) {
       el.textContent = msg || '';
       el.classList.toggle('is-error', !!isError);
     });
+    // A long status can wrap and grow the sticky head; republish its
+    // height so the sticky Back bar stays below the divider line.
+    syncStickyHeadHeight();
+  }
+  // Item 77: a review error belongs to the screen that raised it.
+  // Leaving that screen (Back, links, breadcrumbs, hash route, close)
+  // clears the top and bottom status copies and every inline field
+  // error, so a stale "Add a short comment first." never follows the
+  // user. Success messages are kept: workflow actions set theirs
+  // before navigating to the return screen, which must still show it.
+  function clearReviewErrors() {
+    if (lastStatus && lastStatus.isError) {
+      lastStatus = null;
+      paintStatus('', false);
+    }
+    modal.querySelectorAll('.deck-review-flag-error, .deck-review-field-error')
+      .forEach(function (el) { el.textContent = ''; el.hidden = true; });
   }
   function setStatus(msg, isError) {
     lastStatus = msg ? { raw: msg, isError: !!isError } : null;
@@ -465,15 +504,49 @@ document.addEventListener('click', function (e) {
     return { internalName: name, name: displayName(name), cards: cards };
   }
   function fmtDate(v) { return v ? new Date(v).toLocaleString() : ''; }
-  // Static subtitle; the deck is named in the submit box below.
-  function renderIntro() {
+  // Route-specific subtitle (item 73): each Review screen says what
+  // to do there. Detail keeps the subtitle of the screen it came
+  // from; Admin actions, Assignment queue, and Invite tracking share
+  // the administrators-only line.
+  function renderIntro(view) {
     var introEl = document.getElementById('deck-review-intro');
-    if (introEl) introEl.textContent = t('drIntro',
-      'Track your requests and review decks waiting for you.');
+    if (!introEl) return;
+    var v = view || currentView;
+    if (v === 'detail') v = detailReturnView;
+    var map = {
+      mine: ['drIntroMine', 'Review notifications or the status of your requests below. You can click the deck to view its details.'],
+      assigned: ['drIntroAssigned', 'The decks in this queue have been requested to have your formal review. To get started, click on a deck, review its content, and provide your response.'],
+      admin: ['drIntroAdmin', 'Only administrators can perform actions here.'],
+      queue: ['drIntroAdmin', 'Only administrators can perform actions here.'],
+      invites: ['drIntroAdmin', 'Only administrators can perform actions here.']
+    };
+    var entry = map[v] || ['drIntro', 'You can submit the current deck for formal review by clicking Submit for review. Be sure the deck details are accurate prior to submitting.'];
+    introEl.textContent = t(entry[0], entry[1]);
+  }
+  // Item 73: Back sticks below the sticky head while the sheet
+  // scrolls. The head height varies with the subtitle, so publish
+  // the measured height for the CSS top offset.
+  function syncStickyHeadHeight() {
+    var head = modal.querySelector('.deck-review-sticky-head');
+    if (head) modal.style.setProperty('--deck-review-head-h', head.offsetHeight + 'px');
+  }
+  // Item 73: non-admins see Admin actions read-only. Admin-only
+  // controls render disabled with the reason as their title; admins
+  // are unaffected. Server RPCs still enforce every action.
+  function adminGate(el) {
+    if (!el) return;
+    el.disabled = !isAdmin;
+    if (!isAdmin) el.title = t('drIntroAdmin', 'Only administrators can perform actions here.');
+    else el.removeAttribute('title');
+  }
+  function applyAdminReadOnly() {
+    ['deck-review-invite-email', 'deck-review-invite-scope',
+     'deck-review-invite-basis', 'deck-review-invite-submit']
+      .forEach(function (id) { adminGate(document.getElementById(id)); });
   }
   // Current-deck line with the deck name bold.
   function renderCurrentDeck(deck) {
-    var tpl = t('drCurrentDeck', 'Current deck: {name} · {n} rows')
+    var tpl = t('drCurrentDeck', 'Deck name: {name} · {n} rows')
       .split('{n}').join(deck.cards.length);
     var parts = tpl.split('{name}');
     currentEl.replaceChildren(document.createTextNode(parts[0] || ''));
@@ -482,9 +555,9 @@ document.addEventListener('click', function (e) {
   }
   function empty(el, msg) { el.replaceChildren(text('p', msg, 'deck-review-muted')); }
   var ADMIN_VIEWS = { admin: 1, invites: 1, queue: 1 };
-  // Clickable breadcrumb trail: Vault Recall > Review > ... > current
-  // screen. The Vault Recall home crumb exits Review to Decks, same as
-  // Close. Review Admin ends at Review Admin; the invite form lives on
+  // Clickable breadcrumb trail: Home > Review > ... > current
+  // screen. The Home crumb exits Review to Decks, same as Close.
+  // Admin actions ends at Admin actions; the invite form lives on
   // that screen, so it gets no crumb of its own.
   function crumbLabel(key, fb) {
     return (key ? t(key, fb) : fb).replace(/\s*›\s*$/, '');
@@ -493,9 +566,9 @@ document.addEventListener('click', function (e) {
     var nav = document.getElementById('deck-review-breadcrumbs');
     if (!nav) return;
     nav.setAttribute('aria-label', t('breadcrumbLabel', 'Breadcrumb'));
-    var home = ['home', null, 'Vault Recall'];
+    var home = ['home', 'breadcrumbHome', 'Home'];
     var review = ['main', 'drReviewBtn', 'Review'];
-    var admin = ['admin', 'drReviewAdmin', 'Review Admin'];
+    var admin = ['admin', 'drReviewAdmin', 'Admin actions'];
     var trails = {
       main: [home, review],
       mine: [home, review, ['mine', 'drMyRequests', 'My requests']],
@@ -527,6 +600,10 @@ document.addEventListener('click', function (e) {
     });
   }
   function showView(view) {
+    // Item 77: every route/view change drops the previous screen's
+    // errors. Same-view re-renders (language change, detail draft
+    // restore) keep them, so an error being read is not wiped.
+    if (view !== currentView) clearReviewErrors();
     currentView = view;
     document.getElementById('deck-review-main-view').hidden = view !== 'main';
     var adminView = document.getElementById('deck-review-admin-view');
@@ -540,7 +617,9 @@ document.addEventListener('click', function (e) {
     // sub-screens alike; Back stays on sub-screens (and main, item 56).
     var closeRow = document.getElementById('deck-review-close-row');
     if (closeRow) closeRow.hidden = false;
+    renderIntro(view);
     renderReviewBreadcrumbs(view);
+    syncStickyHeadHeight();
     syncReviewRoute();
   }
 
@@ -549,19 +628,24 @@ document.addEventListener('click', function (e) {
     btn.type = 'button';
     var main = text('span', '', 'deck-review-row-main');
     main.appendChild(text('strong', r.deck_name));
-    main.appendChild(text('span',
-      (showStatus ? statusLabel(r.status) + ' · ' : '') + fmtDate(r.submitted_at),
-      'deck-review-row-date'));
+    var meta = text('span', '', 'deck-review-row-date');
+    if (showStatus) {
+      meta.appendChild(text('span', statusLabel(r.status),
+        'deck-review-row-status deck-review-status-text-' + r.status));
+      meta.appendChild(document.createTextNode(' · '));
+    }
+    meta.appendChild(document.createTextNode(fmtDate(r.submitted_at)));
+    main.appendChild(meta);
     btn.appendChild(main);
     btn.addEventListener('click', function () { showDetail(r, assigned); });
     return btn;
   }
   // My requests are grouped by status in plain words (Waiting for
-  // reviewer, In review, then decided/closed states). Nothing is hidden:
+  // reviewer, Submitted for review, then decided/closed states).
   // an unknown status gets its own group under its plain label.
   var REQUEST_GROUPS = [
     ['pending_assignment', 'drGroupWaiting', 'Waiting for reviewer'],
-    ['pending_review', 'drGroupInReview', 'In review'],
+    ['pending_review', 'drGroupInReview', 'Submitted for review'],
     ['approved', 'drStatusApproved', 'Approved'],
     ['rejected', 'drStatusRejected', 'Rejected'],
     ['withdrawn', 'drStatusWithdrawn', 'Withdrawn'],
@@ -651,7 +735,8 @@ document.addEventListener('click', function (e) {
     var summary = text('div', '', 'deck-review-summary');
     summary.appendChild(text('p', t('drDeckNameLine', 'Deck name: {name}', { name: r.deck_name }), 'deck-review-summary-name'));
     summary.appendChild(text('p', t('drSubmittedLine', 'Submitted: {date}', { date: fmtDate(r.submitted_at) }), 'deck-review-muted'));
-    var statusClass = { rejected: 'deck-review-status-rejected', approved: 'deck-review-status-approved',
+    var statusClass = { rejected: 'deck-review-status-rejected', withdrawn: 'deck-review-status-withdrawn',
+      approved: 'deck-review-status-approved',
       pending_review: 'deck-review-status-in-review', pending_assignment: 'deck-review-status-in-review' }[r.status] || '';
     summary.appendChild(text('p', t('drStatusOnlyLine', 'Status: {status}', { status: statusLabel(r.status) }),
       'deck-review-muted deck-review-detail-status' + (statusClass ? ' ' + statusClass : '')));
@@ -666,6 +751,23 @@ document.addEventListener('click', function (e) {
     detailEl.appendChild(summary);
     var cards = text('div', '', 'deck-review-cards');
     var flagged = {};
+    // Item 78: any flagged question blocks Approve deck content
+    // until the flags are resolved (unflagged). Reject stays
+    // available; flagged notes are its evidence. The button and
+    // its note are created below, after the cards, so both start
+    // null and this sync is safe to call from the flag toggles.
+    var approveBtn = null;
+    var approveBlockedNote = null;
+    function syncApproveBlocked() {
+      var blocked = Object.keys(flagged).length > 0;
+      if (approveBtn) {
+        approveBtn.disabled = blocked;
+        if (blocked) approveBtn.title = t('drApproveBlockedByFlags',
+          'Resolve flagged questions before approving. You can still reject.');
+        else approveBtn.removeAttribute('title');
+      }
+      if (approveBlockedNote) approveBlockedNote.hidden = !blocked;
+    }
     (r.cards || []).forEach(function (c, idx) {
       var card = text('div', '', 'deck-review-preview');
       card.appendChild(text('strong', c.front));
@@ -704,6 +806,7 @@ document.addEventListener('click', function (e) {
           if (!on) { flagError.hidden = true; flagError.textContent = ''; }
           flagBtn.setAttribute('aria-pressed', String(on));
           flagBtn.textContent = on ? t('drFlagged', 'Flagged') : t('drFlag', 'Flag');
+          syncApproveBlocked();
           if (on) flagNote.focus();
         });
         card.append(flagBtn, flagNote, flagError);
@@ -786,14 +889,26 @@ document.addEventListener('click', function (e) {
     attest.type = 'checkbox';
     attestLabel.appendChild(attest);
     attestLabel.appendChild(text('span', t('drAttestation', window.deckReview.ATTESTATION_TEXT)));
+    approveBlockedNote = text('p', t('drApproveBlockedByFlags',
+      'Resolve flagged questions before approving. You can still reject.'),
+      'deck-review-approve-blocked');
+    approveBlockedNote.setAttribute('role', 'status');
+    approveBlockedNote.hidden = true;
     var actions = text('div', '', 'modal-actions');
     ['approved', 'rejected'].forEach(function (decision) {
-      var btn = text('button', decision === 'approved' ? t('drApprove', 'Approve snapshot') : t('drReject', 'Reject'), 'modal-btn' + (decision === 'approved' ? ' confirm' : ''));
+      var btn = text('button', decision === 'approved' ? t('drApprove', 'Approve deck content') : t('drReject', 'Reject'), 'modal-btn' + (decision === 'approved' ? ' confirm' : ''));
       btn.type = 'button';
+      if (decision === 'approved') approveBtn = btn;
       btn.addEventListener('click', async function () {
         btn.disabled = true;
         try {
           var flagKeys = Object.keys(flagged);
+          // Item 78 guard, in case the disabled button is bypassed:
+          // flagged questions must be resolved before approving.
+          if (decision === 'approved' && flagKeys.length) {
+            throw new Error(t('drApproveBlockedByFlags',
+              'Resolve flagged questions before approving. You can still reject.'));
+          }
           var finalReason = reason.value.trim();
           // Flagged-question notes are validated before either decision:
           // illegal characters block the submit with an inline error.
@@ -831,17 +946,22 @@ document.addEventListener('click', function (e) {
           setStatusKey(decision === 'approved' ? 'drApprovedMsg' : 'drRejectedMsg', 'Review ' + decision + '.');
           showView('assigned');
           await load();
-        } catch (e) { setStatus(e.message, true); btn.disabled = false; }
+        } catch (e) {
+          setStatus(e.message, true);
+          btn.disabled = decision === 'approved' && Object.keys(flagged).length > 0;
+        }
       });
       actions.appendChild(btn);
     });
+    // A restored draft may already carry flags: start blocked.
+    syncApproveBlocked();
     reasonCode.value = draft.reasonCode || '';
     reason.value = draft.reason || '';
     attest.checked = !!draft.attest;
     reasonCode.addEventListener('change', function () { draft.reasonCode = reasonCode.value; });
     reason.addEventListener('input', function () { draft.reason = reason.value; });
     attest.addEventListener('change', function () { draft.attest = attest.checked; });
-    detailEl.append(reasonCode, reason, attestLabel, actions);
+    detailEl.append(reasonCode, reason, attestLabel, approveBlockedNote, actions);
     workflow.forEach(function (el) { detailEl.appendChild(el); });
     detailEl.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
   }
@@ -854,6 +974,7 @@ document.addEventListener('click', function (e) {
       row.appendChild(text('strong', inv.email));
       row.appendChild(text('span', (inv.deck_name || t('drNoDeck', 'No deck')) + ' · ' + fmtDate(inv.sent_at) + ' · ' + inv.status));
       var btn = text('button', t('drResend', 'Resend'), 'mgmt-btn'); btn.type = 'button';
+      adminGate(btn);
       btn.addEventListener('click', async function () {
         btn.disabled = true;
         try {
@@ -863,7 +984,7 @@ document.addEventListener('click', function (e) {
           });
           setStatusKey('drInviteResent', 'Invite resent to {email}.', false, { email: inv.email });
           await load();
-        } catch (e) { setStatus(e.message, true); btn.disabled = false; }
+        } catch (e) { setStatus(e.message, true); btn.disabled = !isAdmin; }
       });
       row.appendChild(btn);
       invitesEl.appendChild(row);
@@ -874,29 +995,77 @@ document.addEventListener('click', function (e) {
     queueEl.replaceChildren();
     if (!rows || !rows.length) { empty(queueEl, t('drNoQueue', 'No decks waiting for assignment.')); return; }
     rows.forEach(function (r) {
-      var row = text('div', '', 'deck-review-row');
+      var row = text('div', '', 'deck-review-row deck-review-queue-row');
       row.appendChild(text('strong', r.deck_name));
       row.appendChild(text('span', t('drWaitingAssignment', 'Waiting for assignment') + ' · ' + fmtDate(r.submitted_at)));
       var select = document.createElement('select');
       select.className = 'ctrl-select deck-review-full';
       (reviewers || []).filter(function (rev) { return rev.user_id !== r.requester_id; })
         .forEach(function (rev) {
-          var op = text('option', rev.display_name || t('drReviewerFallback', 'Reviewer'));
+          var op = text('option', rev.display_name || rev.email || t('drReviewerFallback', 'Reviewer'));
           op.value = rev.user_id; select.appendChild(op);
         });
       if (!select.options.length) {
         var op = text('option', t('drNoReviewers', 'No active reviewers')); op.value = ''; select.appendChild(op);
       }
       var btn = text('button', t('drAssignReviewer', 'Assign reviewer'), 'modal-btn confirm'); btn.type = 'button';
+      adminGate(select); adminGate(btn);
       btn.addEventListener('click', async function () {
         btn.disabled = true;
         try {
           await window.deckReview.assignReviewer(r.id, select.value);
           setStatusKey('drReviewerAssigned', 'Reviewer assigned for {name}.', false, { name: r.deck_name });
           await load();
-        } catch (e) { setStatus(e.message, true); btn.disabled = false; }
+        } catch (e) { setStatus(e.message, true); btn.disabled = !isAdmin; }
       });
       row.append(select, btn);
+      // Item 78: admin can remove a deck from the assignment queue.
+      // Comment required, same validation and inline error as the
+      // unassign control. BACKEND DEPENDENCY: no remove API exists
+      // in these files yet. This calls
+      // window.deckReview.removeReviewFromQueue(requestId, comment),
+      // which js/deck-review.js must add, backed by an admin-only
+      // RPC (suggested: remove_deck_review_from_queue with
+      // p_request_id and p_comment) that closes the pending
+      // assignment request and records the comment. Until that
+      // lands, the guard below shows a clear unavailable message
+      // instead of failing silently. The requester-only
+      // withdrawReview is deliberately not reused: an admin is
+      // not the requester, so the server would reject it.
+      var removeComment = document.createElement('input');
+      removeComment.className = 'ctrl-input deck-review-full deck-review-workflow-comment deck-review-remove-comment';
+      removeComment.placeholder = t('drRemoveFromQueueComment', 'Why are you removing this deck from the queue?');
+      var removeErr = text('p', '', 'deck-review-flag-error');
+      removeErr.setAttribute('role', 'alert');
+      removeErr.hidden = true;
+      var removeBtn = text('button', t('drRemoveFromQueue', 'Remove from queue'), 'modal-btn');
+      removeBtn.type = 'button';
+      adminGate(removeComment); adminGate(removeBtn);
+      removeBtn.addEventListener('click', async function () {
+        removeErr.hidden = true; removeErr.textContent = '';
+        try {
+          window.deckReview.validateReviewField(removeComment.value,
+            t('drRemoveFromQueue', 'Remove from queue'));
+        } catch (e) {
+          removeErr.textContent = removeComment.value.trim()
+            ? e.message : t('drCommentRequired', 'Add a short comment first.');
+          removeErr.hidden = false;
+          setStatus(removeErr.textContent, true);
+          removeComment.focus();
+          return;
+        }
+        removeBtn.disabled = true;
+        try {
+          if (!window.deckReview || typeof window.deckReview.removeReviewFromQueue !== 'function') {
+            throw new Error(t('drRemoveFromQueueUnavailable',
+              'Removing a deck from the queue is not available yet.'));
+          }
+          await window.deckReview.removeReviewFromQueue(r.id, removeComment.value.trim());
+          setStatusKey('drRemovedFromQueueMsg', 'Deck removed from the assignment queue.');
+          await load();
+        } catch (e) { setStatus(e.message, true); removeBtn.disabled = !isAdmin; }
+      });
+      row.append(removeComment, removeErr, removeBtn);
       queueEl.appendChild(row);
     });
   }
@@ -907,12 +1076,25 @@ document.addEventListener('click', function (e) {
     assignedAdminEl.replaceChildren();
     if (!rows || !rows.length) { empty(assignedAdminEl, t('drNoAssignedReviews', 'No assigned reviews right now.')); return; }
     var names = {};
-    (reviewers || []).forEach(function (rev) { names[rev.user_id] = rev.display_name; });
+    (reviewers || []).forEach(function (rev) {
+      names[rev.user_id] = rev.display_name || rev.email || '';
+    });
     rows.forEach(function (r) {
       var row = text('div', '', 'deck-review-row deck-review-assigned-admin-row');
       row.appendChild(text('strong', r.deck_name));
-      row.appendChild(text('span', t('drReviewerLine', 'Reviewer: {name}',
-        { name: names[r.reviewer_id] || t('drReviewerFallback', 'Reviewer') }) + ' · ' + fmtDate(r.submitted_at)));
+      // Item 78: show the real reviewer name or email when one is
+      // known. With neither, omit the line's reviewer segment
+      // instead of the duplicated placeholder "Reviewer: Reviewer".
+      var reviewerName = String(names[r.reviewer_id] || r.reviewer_name ||
+        r.reviewer_email || '').trim();
+      var placeholders = [t('drReviewerFallback', 'Reviewer'), t('drReviewer', 'Reviewer')];
+      if (placeholders.some(function (ph) {
+        return reviewerName.toLowerCase() === String(ph).trim().toLowerCase();
+      })) reviewerName = '';
+      row.appendChild(text('span',
+        (reviewerName
+          ? t('drReviewerLine', 'Reviewer: {name}', { name: reviewerName }) + ' · '
+          : '') + fmtDate(r.submitted_at)));
       var comment = document.createElement('input');
       comment.className = 'ctrl-input deck-review-full deck-review-workflow-comment';
       comment.placeholder = t('drUnassignComment', 'Why are you unassigning?');
@@ -921,6 +1103,7 @@ document.addEventListener('click', function (e) {
       err.hidden = true;
       var btn = text('button', t('drUnassign', 'Unassign reviewer'), 'modal-btn');
       btn.type = 'button';
+      adminGate(comment); adminGate(btn);
       btn.addEventListener('click', async function () {
         err.hidden = true; err.textContent = '';
         try {
@@ -938,7 +1121,7 @@ document.addEventListener('click', function (e) {
           await window.deckReview.unassignReview(r.id, comment.value.trim());
           setStatusKey('drUnassignedMsg', 'Reviewer unassigned. The deck is back in the assignment queue.');
           await load();
-        } catch (e) { setStatus(e.message, true); btn.disabled = false; }
+        } catch (e) { setStatus(e.message, true); btn.disabled = !isAdmin; }
       });
       row.append(comment, err, btn);
       assignedAdminEl.appendChild(row);
@@ -974,9 +1157,14 @@ document.addEventListener('click', function (e) {
       return;
     }
     if (adminKnown) pendingAdminView = null;
+    // Admin actions is visible to non-admins read-only (item 73):
+    // the invite form shows with its controls disabled. Admin data
+    // (reviewers, invites, queue, assigned-admin) is still only
+    // fetched for admins below, so invite emails and the queue
+    // never load for a non-admin; the server enforces this too.
     var inviteSec = document.getElementById('deck-review-invite-section');
-    if (inviteSec) inviteSec.hidden = !isAdmin;
-    modal.querySelectorAll('[data-admin-only]').forEach(function (el) { el.hidden = !isAdmin; });
+    if (inviteSec) inviteSec.hidden = false;
+    applyAdminReadOnly();
     var results = await Promise.all([
       isAdmin ? window.deckReview.listAssignableReviewers(null) : Promise.resolve([]),
       window.deckReview.listMyReviewRequests(),
@@ -988,12 +1176,6 @@ document.addEventListener('click', function (e) {
         ? window.deckReview.listAssignedReviewsAdmin() : Promise.resolve([])
     ]);
     lastReviewers = results[0]; lastMine = results[1]; lastAssigned = results[2]; lastNotes = results[3]; lastInvites = results[4]; lastQueue = results[5]; lastAssignedAdmin = results[6];
-    // Review Admin is hidden for non-admins; a deep link or stale view
-    // lands back on Review. Server RPCs enforce this regardless.
-    if (!isAdmin && ADMIN_VIEWS[currentView]) {
-      showView('main');
-      setStatusKey('drAdminOnly', 'Review Admin is for review admins only.', true);
-    }
     renderRequests(mineEl, results[1], false, t('drNoMine', 'No requests submitted yet.'));
     renderRequests(assignedEl, results[2], true, t('drNoAssigned', 'No decks to review right now.'));
     renderNotifications(results[3]);
@@ -1058,6 +1240,7 @@ document.addEventListener('click', function (e) {
     });
   }
   function hideModal() {
+    clearReviewErrors();
     clearRestoreCover();
     var wasVisible = modal.classList.contains('visible');
     modal.classList.remove('visible');
@@ -1104,6 +1287,7 @@ document.addEventListener('click', function (e) {
       if (modal.classList.contains('visible')) hideModal();
     });
   });
+  window.addEventListener('resize', syncStickyHeadHeight);
   window.addEventListener('cloud-hydrated', refreshPendingBadge);
   window.addEventListener('cloud-hydrated', function () {
     if (pendingAdminView && modal.classList.contains('visible')) {
@@ -1123,6 +1307,8 @@ document.addEventListener('click', function (e) {
     var deck = currentDeck();
     renderCurrentDeck(deck);
     renderIntro();
+    applyAdminReadOnly();
+    syncStickyHeadHeight();
     if (lastStatus && lastStatus.key) {
       paintStatus(t(lastStatus.key, lastStatus.fb, lastStatus.vars), lastStatus.isError);
     }
@@ -1208,7 +1394,7 @@ document.addEventListener('click', function (e) {
       }
       await load();
     } catch (e) { setStatus(e.message, true); }
-    inviteBtn.disabled = false;
+    inviteBtn.disabled = !isAdmin;
   });
   submitBtn.addEventListener('click', async function () {
     submitBtn.disabled = true;
@@ -1387,8 +1573,8 @@ document.addEventListener('click', function (e) {
   }
 })();
 
-// Breadcrumbs for main views and Settings: Vault Recall > current view.
-// Clicking Vault Recall goes to Decks; clicking the current crumb
+// Breadcrumbs for main views and Settings: Home > current view.
+// Clicking Home goes to Decks; clicking the current crumb
 // re-selects that view. Review sub-screens render their own trail above.
 (function () {
   'use strict';
@@ -1468,12 +1654,12 @@ document.addEventListener('click', function (e) {
     var mode = (window.getState && window.getState().viewMode) || 'lists';
     if (!MODES[mode]) mode = 'lists';
     render(document.getElementById('app-breadcrumbs'), [
-      { label: 'Vault Recall', mode: 'lists', onClick: function () { goMode('lists'); } },
+      { label: t('breadcrumbHome', 'Home'), mode: 'lists', onClick: function () { goMode('lists'); } },
       { label: t(MODES[mode][0], MODES[mode][1]), mode: mode,
         onClick: function () { goMode(mode); } }
     ]);
     render(document.getElementById('settings-breadcrumbs'), [
-      { label: 'Vault Recall', mode: 'lists', onClick: function () {
+      { label: t('breadcrumbHome', 'Home'), mode: 'lists', onClick: function () {
           var m = document.getElementById('settings-modal');
           if (m) { m.classList.remove('visible'); m.setAttribute('aria-hidden', 'true'); }
           goMode('lists');

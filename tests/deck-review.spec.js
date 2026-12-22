@@ -199,7 +199,9 @@ async function openAndSubmit(page, options = {}) {
   await expect(page.locator('#deck-review-open-btn')).toBeVisible();
   await page.locator('#deck-review-open-btn').click();
   await expect(page.locator('#deck-review-modal')).toHaveClass(/visible/);
-  await expect(page.locator('#deck-review-current')).toContainText('Test Deck');
+  await expect(page.locator('#deck-review-current')).toContainText('Deck name: Test Deck');
+  await expect(page.locator('#deck-review-current')).not.toContainText('Current deck:');
+  await expect(page.locator('#deck-review-intro')).toHaveText('You can submit the current deck for formal review by clicking Submit for review. Be sure the deck details are accurate prior to submitting.');
   // Submitter never picks (or sees) a reviewer.
   await expect(page.locator('#deck-review-reviewer')).toHaveCount(0);
   await expect(page.locator('#deck-review-modal')).not.toContainText('An admin assigns a qualified reviewer');
@@ -230,27 +232,40 @@ async function openAndSubmit(page, options = {}) {
   await mineRow.hover();
   await expect.poll(() => mineRow.evaluate((el) => getComputedStyle(el).outlineStyle)).toBe('none');
   await expect(page.locator('#deck-review-mine')).not.toContainText('pending assignment');
-  await expect(page.locator('#deck-review-intro')).toHaveText('Track your requests and review decks waiting for you.');
+  await expect(page.locator('#deck-review-intro')).toHaveText('Review notifications or the status of your requests below. You can click the deck to view its details.');
   await expect(page.locator('#deck-review-current strong')).toHaveText('Test Deck');
   // Stored "assigned to you" wording displays as waiting; unread badge shows.
   await expect(page.locator('#deck-review-notifications')).toContainText('Test Deck is waiting for your review');
   await expect(page.locator('#deck-review-notifications')).not.toContainText('assigned to you');
   await expect(page.locator('#deck-review-notifications-badge')).toHaveText('1 new');
   await page.locator('#deck-review-view-mine [data-review-back]').click();
-  // Review Admin is its own screen; the queue lives inside it.
-  await page.getByRole('button', { name: 'Review Admin ›' }).click();
+  // Admin actions is its own screen; the queue lives inside it.
+  await page.getByRole('button', { name: 'Admin actions ›' }).click();
   await expect(page.locator('#deck-review-admin-view')).toBeVisible();
+  await expect(page.locator('#deck-review-intro')).toHaveText('Only administrators can perform actions here.');
+  // Admins keep working invite controls.
+  await expect(page.locator('#deck-review-invite-submit')).toBeEnabled();
+  await expect(page.locator('#deck-review-invite-submit')).toHaveText('Invite formal review');
+  await expect(page.locator('#deck-review-invite-scope'))
+    .toHaveAttribute('placeholder', 'Domain i.e. AI Governance');
+  await expect(page.locator('#deck-review-invite-email')).toBeEnabled();
   await expect(page.locator('#deck-review-close')).toBeVisible();
   await page.getByRole('button', { name: 'Assignment queue ›' }).click();
+  await expect(page.locator('#deck-review-intro')).toHaveText('Only administrators can perform actions here.');
   await expect(page.locator('#deck-review-queue')).toContainText('Test Deck');
   await expect(page.locator('#deck-review-queue select')).toContainText('Test Reviewer');
+  await expect(page.locator('#deck-review-queue').getByRole('button', { name: 'Assign reviewer' })).toBeEnabled();
   await page.locator('#deck-review-queue').getByRole('button', { name: 'Assign reviewer' }).click();
   await expect(page.locator('#deck-review-status')).toContainText('Reviewer assigned');
   await page.locator('#deck-review-view-queue [data-review-back]').click();
   await expect(page.locator('#deck-review-admin-view')).toBeVisible();
   await page.locator('#deck-review-admin-view [data-review-back]').click();
   await page.getByRole('button', { name: 'Decks to review ›' }).click();
+  await expect(page.locator('#deck-review-intro')).toHaveText('The decks in this queue have been requested to have your formal review. To get started, click on a deck, review its content, and provide your response.');
   await expect(page.locator('#deck-review-assigned')).toContainText('Test Deck');
+  await expect(page.locator('#deck-review-assigned .deck-review-row-status'))
+    .toHaveText('Submitted for review');
+  await expect(page.locator('#deck-review-assigned')).not.toContainText('In review');
   await expect(page.locator('#pending-review-count')).toHaveText('1');
   await expect(page.locator('#pending-review-badge')).not.toHaveAttribute('hidden', '');
 }
@@ -275,11 +290,22 @@ test('submit, assign, attest, and approve a deck with mocked Supabase', async ({
   await page.locator('#deck-review-assigned .deck-review-row').click();
   await expect(page.locator('#deck-review-detail')).toContainText('Term one');
   await page.locator('#deck-review-detail textarea').fill('Test approval of the exact submitted version.');
-  await page.getByRole('button', { name: 'Approve snapshot' }).click();
+  // Item 78: a flagged question blocks Approve deck content until
+  // the flag is resolved; Reject stays available.
+  await page.getByRole('button', { name: 'Flag', exact: true }).first().click();
+  await expect(page.getByRole('button', { name: 'Approve deck content' })).toBeDisabled();
+  await expect(page.locator('.deck-review-approve-blocked')).toBeVisible();
+  await expect(page.locator('.deck-review-approve-blocked'))
+    .toContainText('Resolve flagged questions before approving.');
+  await expect(page.getByRole('button', { name: 'Reject', exact: true })).toBeEnabled();
+  await page.getByRole('button', { name: 'Flagged', exact: true }).first().click();
+  await expect(page.getByRole('button', { name: 'Approve deck content' })).toBeEnabled();
+  await expect(page.locator('.deck-review-approve-blocked')).toBeHidden();
+  await page.getByRole('button', { name: 'Approve deck content' }).click();
   await expect(page.locator('#deck-review-status')).toContainText('Reviewer attestation is required.');
   expect(calls.some((c) => c.name === 'decide_deck_review')).toBe(false);
   await page.locator('#deck-review-detail input[type="checkbox"]').check();
-  await page.getByRole('button', { name: 'Approve snapshot' }).click();
+  await page.getByRole('button', { name: 'Approve deck content' }).click();
 
   await expect(page.locator('#deck-review-status')).toContainText('Review approved.');
   await page.locator('#deck-review-view-assigned [data-review-back]').click();
@@ -355,6 +381,22 @@ test('rejection requires a reason code and attestation', async ({ page }) => {
   await page.getByRole('button', { name: 'My requests ›' }).click();
   await expect(page.locator('#deck-review-mine')).toContainText('Rejected');
   await expect(page.locator('#deck-review-notifications')).toContainText('was rejected');
+  // Item 78: REJECTED status text is red in both themes.
+  const rejectedColors = await page.evaluate(() => {
+    const head = document.querySelector(
+      '#deck-review-mine .deck-review-status-rejected .deck-review-group-head');
+    const root = document.documentElement;
+    const originalTheme = root.getAttribute('data-theme');
+    root.setAttribute('data-theme', 'light');
+    const light = getComputedStyle(head).color;
+    root.setAttribute('data-theme', 'dark');
+    const dark = getComputedStyle(head).color;
+    if (originalTheme === null) root.removeAttribute('data-theme');
+    else root.setAttribute('data-theme', originalTheme);
+    return { light, dark };
+  });
+  expect(rejectedColors.light).toBe('rgb(185, 28, 28)');
+  expect(rejectedColors.dark).toBe('rgb(252, 165, 165)');
 
   await page.locator('#deck-review-mine .deck-review-row').click();
   const summary = page.locator('#deck-review-detail .deck-review-summary');
@@ -371,7 +413,7 @@ test('rejection requires a reason code and attestation', async ({ page }) => {
   expect(decision.body.p_attestation_text).toContain('exact submitted version');
 });
 
-test('non-admin sees no Review Admin screen, queue, or invite tracking', async ({ page }) => {
+test('non-admin sees Admin actions read-only with invite disabled', async ({ page }) => {
   const calls = [];
   await seed(page);
   await mockSupabase(page, calls, [REVIEWER], false);
@@ -386,13 +428,58 @@ test('non-admin sees no Review Admin screen, queue, or invite tracking', async (
 
   await expect(page.getByRole('button', { name: 'My requests ›' })).toBeVisible();
   await expect(page.getByRole('button', { name: 'Decks to review ›' })).toBeVisible();
-  await expect(page.getByRole('button', { name: 'Review Admin ›' })).toBeHidden();
-  await expect(page.getByRole('button', { name: 'Assignment queue ›' })).toBeHidden();
-  await expect(page.getByRole('button', { name: 'Invite tracking ›' })).toBeHidden();
-  await expect(page.locator('#deck-review-invite-section')).toBeHidden();
+  await expect(page.locator('#deck-review-intro')).toHaveText('You can submit the current deck for formal review by clicking Submit for review. Be sure the deck details are accurate prior to submitting.');
+  // Admin actions is visible to non-admins, but read-only.
+  await page.getByRole('button', { name: 'Admin actions ›' }).click();
+  await expect(page.locator('#deck-review-admin-view')).toBeVisible();
+  await expect(page.locator('#deck-review-admin-view')).toContainText('Admin actions');
+  await expect(page.locator('#deck-review-intro')).toHaveText('Only administrators can perform actions here.');
+  await expect(page.locator('#deck-review-invite-section')).toBeVisible();
+  await expect(page.locator('#deck-review-invite-submit')).toBeDisabled();
+  await expect(page.locator('#deck-review-invite-submit'))
+    .toHaveAttribute('title', 'Only administrators can perform actions here.');
+  await expect(page.locator('#deck-review-invite-email')).toBeDisabled();
+  await expect(page.locator('#deck-review-invite-scope')).toBeDisabled();
+  await expect(page.locator('#deck-review-invite-basis')).toBeDisabled();
+  // Item 72: dark-theme invite inputs are a dark violet surface with
+  // readable label text, not washed-out grey.
+  const dark = await page.evaluate(() => {
+    document.documentElement.setAttribute('data-theme', 'dark');
+    const input = document.getElementById('deck-review-invite-email');
+    const label = document.querySelector('label[for="deck-review-invite-email"]');
+    return {
+      inputBg: getComputedStyle(input).backgroundColor,
+      inputColor: getComputedStyle(input).color,
+      labelColor: getComputedStyle(label).color,
+    };
+  });
+  expect(dark.inputBg).toBe('rgb(23, 20, 42)');
+  expect(dark.inputColor).toBe('rgb(242, 239, 252)');
+  expect(dark.labelColor).toBe('rgb(221, 216, 242)');
+  // Queue and invite tracking open read-only and empty: admin data
+  // is never fetched for a non-admin, so no assign or unassign
+  // control can appear enabled.
+  await page.getByRole('button', { name: 'Assignment queue ›' }).click();
+  await expect(page.locator('#deck-review-view-queue')).toBeVisible();
+  await expect(page.locator('#deck-review-intro')).toHaveText('Only administrators can perform actions here.');
+  await expect(page.locator('#deck-review-queue'))
+    .toContainText('No decks waiting for assignment.');
+  await expect(page.locator('#deck-review-assigned-admin'))
+    .toContainText('No assigned reviews right now.');
+  await expect(page.getByRole('button', { name: 'Assign reviewer' })).toHaveCount(0);
+  await expect(page.getByRole('button', { name: 'Unassign reviewer' })).toHaveCount(0);
+  await expect(page.getByRole('button', { name: 'Remove from queue' })).toHaveCount(0);
+  await page.locator('#deck-review-view-queue [data-review-back]').click();
+  await page.getByRole('button', { name: 'Invite tracking ›' }).click();
+  await expect(page.locator('#deck-review-view-invites')).toBeVisible();
+  await expect(page.locator('#deck-review-intro')).toHaveText('Only administrators can perform actions here.');
+  await expect(page.locator('#deck-review-invites')).toContainText('No invites sent yet.');
   expect(calls.some((c) => c.name === 'list_assignable_deck_reviewers')).toBe(false);
+  expect(calls.some((c) => c.name === 'list_reviewer_invites')).toBe(false);
+  expect(calls.some((c) => c.name === 'list_unassigned_deck_reviews')).toBe(false);
   expect(calls.some((c) => c.name === 'list_assigned_deck_reviews_admin')).toBe(false);
 });
+
 
 test('close exits review to Decks and badge reopens Decks to review', async ({ page }) => {
   const calls = [];
@@ -423,7 +510,7 @@ test('reviewer declines with a comment and the deck returns to the queue', async
   const summary = page.locator('#deck-review-detail .deck-review-summary');
   await expect(summary).toContainText('Deck name: Test Deck');
   await expect(summary).toContainText('Submitted:');
-  await expect(summary).toContainText('Status: In review');
+  await expect(summary).toContainText('Status: Submitted for review');
   await expect(summary).toContainText(/Reference ID: …[0-9a-f]{8}/);
   // Detail color: question cards sit on a lighter surface than the
   // sheet and alternate purple/teal left accents.
@@ -449,6 +536,21 @@ test('reviewer declines with a comment and the deck returns to the queue', async
   await expect(page.locator('#deck-review-detail')).not.toContainText(hash);
   // Unassign is an admin control; it must not appear here.
   await expect(page.getByRole('button', { name: 'Unassign reviewer' })).toHaveCount(0);
+  // Item 77: declining without a comment errors at the top and the
+  // bottom; leaving the screen clears both copies instead of the
+  // stale error following to the next route.
+  await page.getByRole('button', { name: 'Decline review' }).click();
+  await expect(page.locator('#deck-review-status'))
+    .toContainText('Add a short comment first.');
+  await expect(page.locator('#deck-review-status-bottom'))
+    .toContainText('Add a short comment first.');
+  await page.locator('#deck-review-detail .deck-review-back').click();
+  await expect(page.locator('#deck-review-view-assigned')).toBeVisible();
+  await expect(page.locator('#deck-review-status')).toHaveText('');
+  await expect(page.locator('#deck-review-status-bottom')).toHaveText('');
+  await page.locator('#deck-review-assigned .deck-review-row').click();
+  await expect(page.locator('#deck-review-detail')).toBeVisible();
+  await expect(page.locator('#deck-review-status')).toHaveText('');
   await page.locator('#deck-review-detail .deck-review-workflow-comment:visible')
     .fill('Outside my subject area.');
   await page.getByRole('button', { name: 'Decline review' }).click();
@@ -463,7 +565,7 @@ test('reviewer declines with a comment and the deck returns to the queue', async
   expect(calls.some((c) => c.name === 'decide_deck_review')).toBe(false);
 
   await page.locator('#deck-review-view-assigned [data-review-back]').click();
-  await page.getByRole('button', { name: 'Review Admin ›' }).click();
+  await page.getByRole('button', { name: 'Admin actions ›' }).click();
   await page.getByRole('button', { name: 'Assignment queue ›' }).click();
   await expect(page.locator('#deck-review-queue')).toContainText('Test Deck');
 });
@@ -485,6 +587,22 @@ test('submitter withdraws a pending request with a comment', async ({ page }) =>
   expect(withdraw.body.p_request_id).toBe(REQUEST_ID);
   expect(withdraw.body.p_comment).toBe('Deck needs more work first.');
   await expect(page.locator('#deck-review-mine')).toContainText('Withdrawn');
+  // Item 78: WITHDRAWN status text is orange in both themes.
+  const withdrawnColors = await page.evaluate(() => {
+    const head = document.querySelector(
+      '#deck-review-mine .deck-review-status-withdrawn .deck-review-group-head');
+    const root = document.documentElement;
+    const originalTheme = root.getAttribute('data-theme');
+    root.setAttribute('data-theme', 'light');
+    const light = getComputedStyle(head).color;
+    root.setAttribute('data-theme', 'dark');
+    const dark = getComputedStyle(head).color;
+    if (originalTheme === null) root.removeAttribute('data-theme');
+    else root.setAttribute('data-theme', originalTheme);
+    return { light, dark };
+  });
+  expect(withdrawnColors.light).toBe('rgb(194, 65, 12)');
+  expect(withdrawnColors.dark).toBe('rgb(253, 186, 116)');
 });
 
 test('admin unassigns a reviewer from the assignment queue with a comment', async ({ page }) => {
@@ -494,13 +612,14 @@ test('admin unassigns a reviewer from the assignment queue with a comment', asyn
   await openAndSubmit(page);
 
   await page.locator('#deck-review-view-assigned [data-review-back]').click();
-  await page.getByRole('button', { name: 'Review Admin ›' }).click();
+  await page.getByRole('button', { name: 'Admin actions ›' }).click();
   await page.getByRole('button', { name: 'Assignment queue ›' }).click();
   const assignedAdmin = page.locator('#deck-review-assigned-admin');
   await expect(assignedAdmin).toContainText('Test Deck');
   await expect(assignedAdmin).toContainText('Reviewer: Test Reviewer');
   await assignedAdmin.locator('.deck-review-workflow-comment:visible')
     .fill('Reviewer is unavailable this week.');
+  await expect(assignedAdmin.getByRole('button', { name: 'Unassign reviewer' })).toBeEnabled();
   await assignedAdmin.getByRole('button', { name: 'Unassign reviewer' }).click();
 
   await expect(page.locator('#deck-review-status'))
@@ -568,7 +687,9 @@ test('submit shows neutral progress steps that check off', async ({ page }) => {
     await dismissOnboarding.click();
   }
   await revealWorkspace(page);
+  await page.locator('#mgmt-menu-btn').scrollIntoViewIfNeeded();
   await page.locator('#mgmt-menu-btn').click();
+  await expect(page.locator('#deck-review-open-btn')).toBeVisible();
   await page.locator('#deck-review-open-btn').click();
   await expect(page.locator('#deck-review-modal')).toHaveClass(/visible/);
   await page.locator('#deck-review-submit').click();
@@ -612,7 +733,7 @@ test('refresh restores the review view and lists sit in containers', async ({ pa
 
   // Assignment queue: refresh restores it; invite form is boxed.
   await page.locator('#deck-review-view-assigned [data-review-back]').click();
-  await page.getByRole('button', { name: 'Review Admin ›' }).click();
+  await page.getByRole('button', { name: 'Admin actions ›' }).click();
   await expect(page.locator('#deck-review-invite-section')).toHaveClass(/deck-review-invite-box/);
   await page.getByRole('button', { name: 'Assignment queue ›' }).click();
   await expect(page.locator('#deck-review-view-queue .deck-review-group')).toHaveCount(2);
@@ -643,37 +764,42 @@ test('breadcrumbs show where you are and clicking a crumb navigates', async ({ p
   await page.goto('/');
   // Main view trail.
   const appCrumbs = page.locator('#app-breadcrumbs .breadcrumb-crumb');
-  await expect(appCrumbs).toHaveText(['Vault Recall', 'Decks']);
+  await expect(appCrumbs).toHaveText(['Home', 'Decks']);
   await expect(appCrumbs.last()).toHaveAttribute('aria-current', 'page');
   await openAndSubmit(page, { stopAfterSubmit: true });
   const crumbs = page.locator('#deck-review-breadcrumbs .breadcrumb-crumb');
-  await expect(crumbs).toHaveText(['Vault Recall', 'Review']);
+  await expect(crumbs).toHaveText(['Home', 'Review']);
   // Sticky header wraps the breadcrumbs; redundant heading is gone.
   const stickyHead = page.locator('.deck-review-sticky-head');
   await expect(stickyHead.locator('#deck-review-breadcrumbs')).toHaveCount(1);
   await expect.poll(() => stickyHead.evaluate((el) => getComputedStyle(el).position)).toBe('sticky');
   await expect(page.locator('#deck-review-main-view')).not.toContainText('Submit current deck');
   await page.getByRole('button', { name: 'Decks to review ›' }).click();
-  await expect(crumbs).toHaveText(['Vault Recall', 'Review', 'Decks to review']);
+  await expect(page.locator('#deck-review-intro')).toHaveText('The decks in this queue have been requested to have your formal review. To get started, click on a deck, review its content, and provide your response.');
+  await expect(crumbs).toHaveText(['Home', 'Review', 'Decks to review']);
   await expect(crumbs.last()).toHaveAttribute('aria-current', 'page');
   // Clicking the Review crumb goes back to the main Review screen.
   await crumbs.nth(1).click();
   await expect(page.locator('#deck-review-main-view')).toBeVisible();
-  await page.getByRole('button', { name: 'Review Admin ›' }).click();
-  await expect(crumbs).toHaveText(['Vault Recall', 'Review', 'Review Admin']);
+  await page.getByRole('button', { name: 'Admin actions ›' }).click();
+  await expect(crumbs).toHaveText(['Home', 'Review', 'Admin actions']);
   await expect(crumbs).not.toContainText(['Invite a reviewer']);
   await page.getByRole('button', { name: 'Assignment queue ›' }).click();
-  await expect(crumbs).toHaveText(['Vault Recall', 'Review', 'Review Admin', 'Assignment queue']);
-  // Clicking Review Admin crumb returns to the admin screen.
+  await expect(crumbs).toHaveText(['Home', 'Review', 'Admin actions', 'Assignment queue']);
+  // Clicking Admin actions crumb returns to the admin screen.
   await crumbs.nth(2).click();
   await expect(page.locator('#deck-review-admin-view')).toBeVisible();
   await page.getByRole('button', { name: 'Invite tracking ›' }).click();
-  await expect(crumbs).toHaveText(['Vault Recall', 'Review', 'Review Admin', 'Invite tracking']);
+  await expect(crumbs).toHaveText(['Home', 'Review', 'Admin actions', 'Invite tracking']);
   await crumbs.nth(1).click();
   await expect(page.locator('#deck-review-main-view')).toBeVisible();
   await page.getByRole('button', { name: 'My requests ›' }).click();
-  await expect(crumbs).toHaveText(['Vault Recall', 'Review', 'My requests']);
-  // The Vault Recall home crumb exits Review back to Decks.
+  await expect(page.locator('#deck-review-intro')).toHaveText('Review notifications or the status of your requests below. You can click the deck to view its details.');
+  // Back sticks below the sticky head while the sheet scrolls.
+  await expect.poll(() => page.locator('#deck-review-view-mine [data-review-back]')
+    .evaluate((el) => getComputedStyle(el).position)).toBe('sticky');
+  await expect(crumbs).toHaveText(['Home', 'Review', 'My requests']);
+  // The Home crumb exits Review back to Decks.
   await crumbs.first().click();
   await expect(page.locator('#deck-review-modal')).not.toHaveClass(/visible/);
 });
@@ -706,7 +832,7 @@ test('main header stays usable in Review, queue rows have no hover outline, Help
   expect(sheetBox.y).toBeGreaterThanOrEqual(headerBox.height - 1);
   await expect(page.locator('.top-sticky-bar .brand-name')).toBeVisible();
   // Assignment queue row: no whole-row outline on hover.
-  await page.getByRole('button', { name: 'Review Admin ›' }).click();
+  await page.getByRole('button', { name: 'Admin actions ›' }).click();
   await page.getByRole('button', { name: 'Assignment queue ›' }).click();
   const queueRow = page.locator('#deck-review-queue .deck-review-row').first();
   await expect(queueRow).toBeVisible();
@@ -723,10 +849,23 @@ test('main header stays usable in Review, queue rows have no hover outline, Help
   await page.locator('#settings-toggle').click();
   await page.locator('#help-toggle').click();
   await expect(page.locator('#onboarding-hint')).toBeVisible();
+  await expect(page.locator('#onboarding-hint')).toContainText(
+    'Build decks, get them expert-reviewed, and study with confidence. ' +
+    'Turn any two-column list into a study deck.');
   await expect.poll(() => page.evaluate(() =>
     document.getElementById('onboarding-hint').parentNode === document.body)).toBe(true);
   await page.locator('#onboarding-dismiss').click();
   await expect(page.locator('#onboarding-hint')).toBeHidden();
+  // Item 75: reopen Help, then click Settings outside the hint. The
+  // hint closes and the Settings button underneath must not fire
+  // (Settings stays closed).
+  await page.locator('#settings-toggle').click();
+  await page.locator('#help-toggle').click();
+  await expect(page.locator('#onboarding-hint')).toBeVisible();
+  await expect(page.locator('#settings-modal')).not.toHaveClass(/visible/);
+  await page.locator('#settings-toggle').click();
+  await expect(page.locator('#onboarding-hint')).toBeHidden();
+  await expect(page.locator('#settings-modal')).not.toHaveClass(/visible/);
   // Long URLs wrap inside their cell instead of widening the grid.
   await page.keyboard.press('Escape');
   const wrap = await page.evaluate(() => {
@@ -766,10 +905,12 @@ test('playback hides in Review, Back and Close are consistent on every screen', 
   const subScreens = [
     ['My requests ›', '#deck-review-view-mine', '#deck-review-main-view'],
     ['Decks to review ›', '#deck-review-view-assigned', '#deck-review-main-view'],
-    ['Review Admin ›', '#deck-review-admin-view', '#deck-review-main-view'],
+    ['Admin actions ›', '#deck-review-admin-view', '#deck-review-main-view'],
   ];
   for (const [label, view, parent] of subScreens) {
-    await page.getByRole('button', { name: label }).click();
+    const link = page.getByRole('button', { name: label });
+    await link.evaluate((el) => el.scrollIntoView({ block: 'center' }));
+    await link.click();
     await expect(page.locator(view)).toBeVisible();
     await expect(page.locator(view + ' .deck-review-back').first()).toBeVisible();
     await expect(closeBtn).toBeVisible();
@@ -817,7 +958,9 @@ test('playback hides in Review, Back and Close are consistent on every screen', 
   await expect(bar).toBeVisible();
   // Reopening Review hides it again; Close brings it back.
   await revealWorkspace(page);
+  await page.locator('#mgmt-menu-btn').scrollIntoViewIfNeeded();
   await page.locator('#mgmt-menu-btn').click();
+  await expect(page.locator('#deck-review-open-btn')).toBeVisible();
   await page.locator('#deck-review-open-btn').click();
   await expect(page.locator('#deck-review-modal')).toHaveClass(/visible/);
   await expect(bar).toBeHidden();
@@ -980,4 +1123,86 @@ test('items 56-59: main Back, sub-screen Close, email-first invite, admin routes
   await expect(page.locator('#privacy-workspace')).toBeVisible();
   await page.locator('#privacy-back-btn').click();
   await expect.poll(hash).toBe('#/notes');
+});
+
+test('items 77-78: admin removes from queue, no Reviewer placeholder, Back bar', async ({ page }) => {
+  const calls = [];
+  await seed(page);
+  // Reviewer with no display name or email on file.
+  await mockSupabase(page, calls, [{ ...REVIEWER, display_name: '' }]);
+  await openAndSubmit(page, { stopAfterSubmit: true });
+
+  await page.getByRole('button', { name: 'Admin actions ›' }).click();
+  await page.getByRole('button', { name: 'Assignment queue ›' }).click();
+  await expect(page.locator('#deck-review-queue')).toContainText('Test Deck');
+
+  // Item 77: Back is an opaque full-width bar below the sticky
+  // head's divider line, so scrolling content cannot cross it.
+  const backBar = await page.evaluate(() => {
+    const head = document.querySelector('.deck-review-sticky-head');
+    const back = document.querySelector('#deck-review-view-queue [data-review-back]');
+    const card = document.querySelector('.deck-review-card');
+    const headBox = head.getBoundingClientRect();
+    const backBox = back.getBoundingClientRect();
+    return {
+      headBottom: headBox.bottom,
+      backTop: backBox.top,
+      backWidth: backBox.width,
+      cardWidth: card.getBoundingClientRect().width,
+      backBg: getComputedStyle(back).backgroundColor,
+      position: getComputedStyle(back).position,
+    };
+  });
+  expect(backBar.position).toBe('sticky');
+  expect(backBar.backTop).toBeGreaterThanOrEqual(backBar.headBottom - 1);
+  expect(backBar.backWidth).toBeGreaterThanOrEqual(backBar.cardWidth - 2);
+  expect(backBar.backBg).not.toBe('rgba(0, 0, 0, 0)');
+  expect(backBar.backBg).not.toBe('transparent');
+
+  // Remove requires a comment, like unassign; the error clears on
+  // leaving the queue (item 77).
+  const removeBtn = page.locator('#deck-review-queue')
+    .getByRole('button', { name: 'Remove from queue' });
+  await expect(removeBtn).toBeEnabled();
+  await removeBtn.click();
+  await expect(page.locator('#deck-review-status'))
+    .toContainText('Add a short comment first.');
+  await page.locator('#deck-review-view-queue [data-review-back]').click();
+  await expect(page.locator('#deck-review-admin-view')).toBeVisible();
+  await expect(page.locator('#deck-review-status')).toHaveText('');
+  await expect(page.locator('#deck-review-status-bottom')).toHaveText('');
+  await page.getByRole('button', { name: 'Assignment queue ›' }).click();
+
+  // Backend dependency: js/deck-review.js does not expose
+  // removeReviewFromQueue yet (see main.js), so stub the client
+  // call and assert main.js sends the request id and comment.
+  // The mocked queue still returns the deck afterwards because no
+  // server state changed; only the call and message are asserted.
+  await page.evaluate(() => {
+    window.__removeFromQueueCalls = [];
+    window.deckReview.removeReviewFromQueue = async (requestId, comment) => {
+      window.__removeFromQueueCalls.push({ requestId, comment });
+    };
+  });
+  await page.locator('#deck-review-queue .deck-review-remove-comment')
+    .fill('Duplicate submission, removing from the queue.');
+  await page.locator('#deck-review-queue')
+    .getByRole('button', { name: 'Remove from queue' }).click();
+  await expect(page.locator('#deck-review-status'))
+    .toContainText('Deck removed from the assignment queue.');
+  const removeCalls = await page.evaluate(() => window.__removeFromQueueCalls);
+  expect(removeCalls).toEqual([{
+    requestId: REQUEST_ID,
+    comment: 'Duplicate submission, removing from the queue.',
+  }]);
+
+  // Item 78: with no reviewer name or email known, the assigned
+  // row omits the reviewer segment instead of "Reviewer: Reviewer".
+  await page.locator('#deck-review-queue')
+    .getByRole('button', { name: 'Assign reviewer' }).click();
+  await expect(page.locator('#deck-review-status')).toContainText('Reviewer assigned');
+  const assignedAdmin = page.locator('#deck-review-assigned-admin');
+  await expect(assignedAdmin).toContainText('Test Deck');
+  await expect(assignedAdmin).not.toContainText('Reviewer: Reviewer');
+  await expect(assignedAdmin).not.toContainText('Reviewer:');
 });

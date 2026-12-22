@@ -249,7 +249,7 @@ test('script in invite scope or basis is blocked, valid invite is sent', async (
   await seed(page);
   await mockSupabase(page, calls);
   await openReview(page);
-  await page.getByRole('button', { name: 'Review Admin ›' }).click();
+  await page.getByRole('button', { name: 'Admin actions ›' }).click();
   await expect(page.locator('#deck-review-admin-view')).toBeVisible();
   await expect(page.locator('#deck-review-invite-section')).toBeVisible();
   await page.locator('#deck-review-invite-email').fill('expert@example.com');
@@ -298,7 +298,7 @@ test('script in a flagged-question note blocks rejection, corrected note succeed
   await page.locator('#deck-review-submit').click();
   await expect(page.locator('#deck-review-status'))
     .toContainText('Deck submitted. An admin will assign a reviewer.');
-  await page.getByRole('button', { name: 'Review Admin ›' }).click();
+  await page.getByRole('button', { name: 'Admin actions ›' }).click();
   await page.getByRole('button', { name: 'Assignment queue ›' }).click();
   await expect(page.locator('#deck-review-queue')).toContainText('Test Deck');
   await page.locator('#deck-review-queue')

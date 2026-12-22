@@ -1,5 +1,12 @@
 // @ts-check
 const { test, expect } = require('@playwright/test');
+// Item 75: the welcome hint swallows the first outside click, so
+// seed its dismissal key (same as helpers.bootApp) before load.
+test.beforeEach(async ({ page }) => {
+  await page.addInitScript(() => {
+    try { localStorage.setItem('vault-recall:hintDismissed', 'true'); } catch (e) { /* ignore */ }
+  });
+});
 test('bulk select tools appear', async ({ page }) => {
   await page.goto('/');
   await page.waitForFunction(() => window.libraryOrg && document.querySelector('#library-select-mode'));

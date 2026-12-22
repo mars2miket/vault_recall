@@ -106,7 +106,7 @@
           <div class="onboarding-backdrop" id="onboarding-backdrop" aria-hidden="true" hidden></div>
           <div class="hint-card" id="onboarding-hint" hidden>
             <h4 data-i18n="onboardingTitle">Welcome to Vault Recall</h4>
-            <p data-i18n="onboardingBody">Turn any two-column list into a study deck.</p>
+            <p data-i18n="onboardingBody">Build decks, get them expert-reviewed, and study with confidence. Turn any two-column list into a study deck.</p>
             <ul class="hint-list">
               <li data-i18n="onboardingBullet0">Add a term and definition to each row in Decks.</li>
               <li data-i18n="onboardingBullet1">Use Cards to flip through the deck and practice. Use Start Quiz when you are ready to test yourself and track what you missed.</li>
@@ -607,16 +607,17 @@
   </div>
 
   <!-- Governed deck review: two screens. Review (submit, my requests,
-       decks to review) for signed-in users; Review Admin (assignment
-       queue, invite, invite tracking, unassign) for admins only. The
-       admin link and screen stay hidden for non-admins, and every admin
-       action is enforced again on the server. -->
+       decks to review) for signed-in users; Admin actions (assignment
+       queue, invite, invite tracking, unassign) visible to signed-in
+       users but read-only for non-admins: invite, assign, and unassign
+       controls stay disabled, admin data is only fetched for admins,
+       and every admin action is enforced again on the server. -->
   <div class="modal-overlay" id="deck-review-modal" role="dialog" aria-modal="true" aria-labelledby="deck-review-title" aria-hidden="true">
     <div class="modal-card deck-review-card">
       <div class="deck-review-sticky-head">
         <nav id="deck-review-breadcrumbs" class="breadcrumbs" aria-label="Breadcrumb"></nav>
         <h3 class="modal-title" id="deck-review-title" data-i18n="drTitle">Governed Deck Review</h3>
-        <p class="cloud-login-desc" id="deck-review-intro" data-i18n="drIntro">Track your requests and review decks waiting for you.</p>
+        <p class="cloud-login-desc" id="deck-review-intro" data-i18n="drIntro">You can submit the current deck for formal review by clicking Submit for review. Be sure the deck details are accurate prior to submitting.</p>
         <p id="deck-review-status" class="deck-review-status" role="status" aria-live="polite"></p>
       </div>
       <button id="deck-review-accept-privacy" class="modal-btn confirm" type="button" data-i18n="drAcceptPrivacy" hidden>Accept Privacy Policy</button>
@@ -634,29 +635,29 @@
       <nav class="deck-review-links" aria-label="Review">
         <button class="mgmt-btn" type="button" data-review-view="mine" data-i18n="drMyRequestsLink">My requests ›</button>
         <button class="mgmt-btn" type="button" data-review-view="assigned" data-i18n="drAssignedLink">Decks to review ›</button>
-        <button class="mgmt-btn" type="button" data-review-view="admin" data-i18n="drReviewAdminLink" data-admin-only hidden>Review Admin ›</button>
+        <button class="mgmt-btn" type="button" data-review-view="admin" data-i18n="drReviewAdminLink">Admin actions ›</button>
       </nav>
       </div>
       <div id="deck-review-admin-view" hidden>
+      <button class="mgmt-btn deck-review-back" type="button" data-review-back="main" data-i18n="drBack">‹ Back</button>
       <section class="deck-review-section">
-        <button class="mgmt-btn deck-review-back" type="button" data-review-back="main" data-i18n="drBack">‹ Back</button>
-        <h4 class="deck-review-subhead" data-i18n="drReviewAdmin">Review Admin</h4>
+        <h4 class="deck-review-subhead" data-i18n="drReviewAdmin">Admin actions</h4>
         <p class="deck-review-muted" data-i18n="drAdminIntro">Assign reviewers, invite reviewers, and track invites.</p>
       </section>
-      <section class="deck-review-section deck-review-invite-box" id="deck-review-invite-section" hidden>
+      <section class="deck-review-section deck-review-invite-box" id="deck-review-invite-section">
         <h4 data-i18n="drInviteReviewer">Invite a reviewer</h4>
         <label class="ctrl-label" for="deck-review-invite-email" data-i18n="drReviewerEmail">Reviewer email</label>
-        <input id="deck-review-invite-email" class="ctrl-input deck-review-full" type="email" autocomplete="off" placeholder="expert@example.com" />
+        <input id="deck-review-invite-email" class="ctrl-input deck-review-full" type="email" autocomplete="off" placeholder="expert@example.com" disabled />
         <p id="deck-review-invite-email-error" class="deck-review-field-error" role="alert" hidden></p>
         <label class="ctrl-label" for="deck-review-invite-scope" data-i18n="drSubjectScope">Subject area</label>
-        <input id="deck-review-invite-scope" class="ctrl-input deck-review-full" type="text" autocomplete="off" placeholder="testing" />
+        <input id="deck-review-invite-scope" class="ctrl-input deck-review-full" type="text" autocomplete="off" data-i18n-placeholder="drSubjectScopePlaceholder" placeholder="Domain i.e. AI Governance" disabled />
         <p id="deck-review-invite-scope-error" class="deck-review-field-error" role="alert" hidden></p>
         <label class="ctrl-label" for="deck-review-invite-basis" data-i18n="drQualificationBasis">Qualification basis</label>
-        <input id="deck-review-invite-basis" class="ctrl-input deck-review-full" type="text" autocomplete="off" data-i18n-placeholder="drQualificationPlaceholder" placeholder="Why they are qualified to review this deck" />
+        <input id="deck-review-invite-basis" class="ctrl-input deck-review-full" type="text" autocomplete="off" data-i18n-placeholder="drQualificationPlaceholder" placeholder="Why they are qualified to review this deck" disabled />
         <p id="deck-review-invite-basis-error" class="deck-review-field-error" role="alert" hidden></p>
-        <button id="deck-review-invite-submit" class="modal-btn confirm" type="button" data-i18n="drInviteAssign">Invite and assign current deck</button>
+        <button id="deck-review-invite-submit" class="modal-btn confirm" type="button" data-i18n="drInviteAssign" disabled>Invite formal review</button>
       </section>
-      <nav class="deck-review-links" aria-label="Review Admin">
+      <nav class="deck-review-links" aria-label="Admin actions">
         <button class="mgmt-btn" type="button" data-review-view="queue" data-i18n="drAssignmentQueue">Assignment queue ›</button>
         <button class="mgmt-btn" type="button" data-review-view="invites" data-i18n="drInviteTracking">Invite tracking ›</button>
       </nav>

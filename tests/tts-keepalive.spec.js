@@ -9,6 +9,18 @@ const { bootApp } = require('./helpers');
 
 test.use({ serviceWorkers: 'block' });
 
+// Item 75: the welcome hint swallows the first outside click, and on
+// mobile its backdrop can cover the playback bar, so the read-button
+// click times out waiting for a stable, uncovered target. Seed its
+// dismissal key before load, same as the library-bulk fix and
+// helpers.bootApp. (seed() below also sets it; this runs first and
+// cannot be undone by a throwing localStorage write inside seed.)
+test.beforeEach(async ({ page }) => {
+  await page.addInitScript(() => {
+    try { localStorage.setItem('vault-recall:hintDismissed', 'true'); } catch (e) { /* ignore */ }
+  });
+});
+
 async function seed(page) {
   await page.addInitScript(() => {
     localStorage.setItem('vault-recall:hintDismissed', 'true');
@@ -67,6 +79,11 @@ test('keepalive loop starts on play and stops on pause and stop', async ({ page 
   await seed(page);
   await bootApp(page);
 
+  // Hint must be gone before touching the playback bar; if this fails,
+  // the dismissal seed above is not taking effect on this origin.
+  await expect(page.locator('#onboarding-hint')).toBeHidden();
+  await page.locator('#m-read-btn').scrollIntoViewIfNeeded();
+  await expect(page.locator('#m-read-btn')).toBeVisible();
   await page.locator('#m-read-btn').click();
   await expect.poll(() => page.evaluate(() => window.__keepalive.started)).toBe(1);
   await expect.poll(() => page.evaluate(() => navigator.mediaSession.playbackState)).toBe('playing');
