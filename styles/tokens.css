@@ -91,28 +91,31 @@
 [data-theme="dark"] {
   color-scheme: dark;
 
-  --bg-app:        #0B0F19;
-  --bg-surface:    #1e293b;
-  --bg-surface-2:  #111827;
-  --bg-elevated:   #334155;
+  /* Violet-tinted (2026-12-21): navy/slate surfaces, borders, and
+     muted text shifted slightly toward the purple buttons/folders,
+     not matching them. Light theme and accents unchanged. */
+  --bg-app:        #131020;
+  --bg-surface:    #232038;
+  --bg-surface-2:  #17142a;
+  --bg-elevated:   #353052;
 
-  --text-primary:  #e2e8f0;
-  --text-muted:    #94a3b8;
+  --text-primary:  #e6e2f2;
+  --text-muted:    #a39fc0;
 
-  --border-color:  #334155;
-  --border-strong: #475569;
+  --border-color:  #353052;
+  --border-strong: #4d4870;
 
-  --control-bg:     #1e293b;
-  --control-border: #475569;
+  --control-bg:     #232038;
+  --control-border: #4d4870;
 
-  --scrollbar-track:       #1e293b;
-  --scrollbar-thumb:       #475569;
-  --scrollbar-thumb-hover: #64748b;
+  --scrollbar-track:       #232038;
+  --scrollbar-thumb:       #4d4870;
+  --scrollbar-thumb-hover: #6a6390;
 
   --sync-pill-bg:     #312e5e;
   --sync-pill-text:   #c9c2f5;
   --sync-pill-border: #4f46c8;
 
-  --overlay-bg: rgba(15, 23, 42, 0.65);
+  --overlay-bg: rgba(23, 18, 43, 0.65);
 }
 

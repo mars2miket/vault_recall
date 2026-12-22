@@ -2459,3 +2459,20 @@ body.review-open #m-speed-popup{display:none!important}
 [data-theme="dark"] #deck-review-assigned .deck-review-row{background:color-mix(in srgb,var(--bg-surface) 78%,#fff)}
 #deck-review-assigned .deck-review-row:nth-child(even){border-left-color:#14a085}
 #deck-review-assigned .deck-review-row:hover{outline:none!important;box-shadow:none!important}
+
+/* Items 63-64: Settings first name; whole governance tile clickable. */
+#account-first-name { font-weight: 600; font-size: 14px; }
+.gov-card { cursor: pointer; }
+.gov-card-body { cursor: default; }
+
+/* Folder polish (2026-12-21): tighter rows, purple folders,
+   shadow under Organize row only. */
+.library-select-row{padding-bottom:6px;margin-bottom:4px;border-bottom:1px solid var(--border-color);box-shadow:0 6px 8px -6px rgba(90,61,240,.35)}
+.library-folder-heading{gap:3px;padding:4px 4px}
+.library-folder-triangle{width:9px}
+.library-folder-list{gap:2px}
+.library-item{margin-bottom:1px}
+.library-item-main{padding:5px 10px}
+.library-folder-svg path{fill:var(--accent-mid);stroke:var(--accent-deep)}
+.library-add-folder{color:var(--accent-mid)}
+.library-folder-plus{color:#fff}
