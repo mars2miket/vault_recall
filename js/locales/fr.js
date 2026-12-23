@@ -542,5 +542,6 @@ cloudSignInFailed: "Échec de la connexion.",
   deleteDataDone: "Vos données ont été supprimées.",
   deleteDataFailed: "Échec de la suppression. Rien n’a été supprimé ; réessayez.",
   deleteDataSignIn: "Connectez-vous d’abord pour supprimer les données du compte.",
+  deleteDataTypeName: "Saisissez {name} pour confirmer.",
   aiOptedOut: "Le retour IA sur les quiz est désactivé dans les Paramètres.",
 };

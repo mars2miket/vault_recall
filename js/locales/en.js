@@ -548,5 +548,6 @@ cloudSignInFailed: "Sign in failed.",
   deleteDataDone: "Your data has been deleted.",
   deleteDataFailed: "Delete failed. Nothing was deleted; please try again.",
   deleteDataSignIn: "Sign in first to delete account data.",
+  deleteDataTypeName: "Type {name} to confirm.",
   aiOptedOut: "AI quiz feedback is off in Settings.",
 };

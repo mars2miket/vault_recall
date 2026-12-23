@@ -2583,8 +2583,9 @@ body.review-open #m-speed-popup{display:none!important}
 /* Items 80-82 (2026-12-22).
    Item 80: soft bottom shadow under the header/breadcrumb area on
    AI Governance, same style as the Organize row shadow. */
-[data-view-mode="governance"] #app-breadcrumbs{position:relative;z-index:4;border-bottom:1px solid var(--border-color);box-shadow:0 6px 8px -6px rgba(90,61,240,.35)}
-[data-theme="dark"][data-view-mode="governance"] #app-breadcrumbs,[data-theme="dark"] [data-view-mode="governance"] #app-breadcrumbs{box-shadow:0 6px 8px -6px rgba(90,61,240,.55)}
+/* Shadow moved to the scroll top of the workspace itself (see
+   links/shadow/name slice at the end of this file); the breadcrumb
+   row no longer carries it. */
 /* Item 81: settings, profile/account, help, and playback menu
    cards sit one step lighter than the page (values in tokens.css).
    Scoped by id, so other modals sharing .modal-card are unchanged.
@@ -2621,3 +2622,30 @@ body.review-open #m-speed-popup{display:none!important}
    into view programmatically, keep it clear of the sticky head
    instead of aligning it underneath the head. */
 .deck-review-back{scroll-margin-top:calc(var(--deck-review-head-h,168px) + 40px)}
+
+/* Links, scroll-top shadow, type-name delete (2026-12-23).
+   Nav items, breadcrumb crumbs, and deck/note tiles are real
+   anchors now so right-click and ctrl-click open a new tab.
+   These rules keep the exact button-era styling: no underline,
+   inherited font, same padding and colors from the class rules
+   above. */
+a.seg-btn{display:inline-block;text-decoration:none;font-family:inherit}
+a.seg-btn[hidden]{display:none}
+a.mobile-nav-item{text-decoration:none;box-sizing:border-box}
+a.breadcrumb-crumb{display:inline-block;text-decoration:none}
+a.library-item-main{text-decoration:none;font-family:inherit}
+/* Shadow at the top edge where Governance and Insights start
+   scrolling (the workspace element is the scroll container),
+   not up on the breadcrumb row. A sticky gradient strip pinned
+   to the scroll top overlays content as it passes under; the
+   negative margin keeps layout exactly where it was. */
+#governance-workspace::before,#analytics-workspace::before{
+  content:"";position:sticky;top:0;display:block;height:14px;
+  margin-bottom:-14px;z-index:3;pointer-events:none;
+  background:linear-gradient(to bottom,rgba(90,61,240,.28),rgba(90,61,240,0))}
+[data-theme="dark"] #governance-workspace::before,
+[data-theme="dark"] #analytics-workspace::before{
+  background:linear-gradient(to bottom,rgba(90,61,240,.5),rgba(90,61,240,0))}
+/* Type-name delete: the confirm input sits above the actions. */
+#confirm-modal-input{width:100%;box-sizing:border-box;margin:0 0 12px}
+#confirm-modal-ok:disabled{opacity:.45;cursor:not-allowed}

@@ -53,17 +53,17 @@
 
       <nav class="desktop-study-nav" aria-label="Study">
         <div class="seg-toggle" id="seg-toggle">
-          <button class="seg-btn active" data-mode="lists" type="button" data-i18n="decks">Decks</button>
-          <button class="seg-btn" data-mode="notes" type="button" data-i18n="notes">Notes</button>
+          <a class="seg-btn active" data-mode="lists" href="#/decks" data-i18n="decks">Decks</a>
+          <a class="seg-btn" data-mode="notes" href="#/notes" data-i18n="notes">Notes</a>
           <button id="qbank-open-btn" class="seg-btn" type="button" data-i18n="qbankBtn" data-i18n-title="questionBank">Q Bank</button>
-          <button class="seg-btn" data-mode="analytics" type="button" data-i18n="dashboard">Insights</button>
+          <a class="seg-btn" data-mode="analytics" href="#/insights" data-i18n="dashboard">Insights</a>
           <span class="seg-underline" aria-hidden="true"></span>
         </div>
       </nav>
 
       <div class="topbar-actions">
-        <button class="seg-btn governance-nav-btn" data-mode="governance" type="button" data-i18n="aiGovernance">AI Governance</button>
-        <button id="pending-review-badge" class="seg-btn" type="button" hidden><span data-i18n="drReviewBtn">Review</span> <span class="pending-review-count" id="pending-review-count">0</span></button>
+        <a class="seg-btn governance-nav-btn" data-mode="governance" href="#/ai-governance" data-i18n="aiGovernance">AI Governance</a>
+        <a id="pending-review-badge" class="seg-btn" href="#/review" hidden><span data-i18n="drReviewBtn">Review</span> <span class="pending-review-count" id="pending-review-count">0</span></a>
         <button id="sync-pill" class="sync-pill" type="button" data-i18n="syncNotSynced" data-i18n-title="privacyConsentTitle">Not synced</button>
 
         <button id="settings-toggle" class="icon-btn" type="button" aria-label="Settings">
@@ -127,11 +127,11 @@
                   <span id="mobile-nav-label">Decks</span><span aria-hidden="true">▾</span>
                 </button>
                 <div id="mobile-nav-menu" class="mobile-nav-menu" role="menu">
-                  <button class="mobile-nav-item" data-mode="lists" type="button" data-i18n="decks">Decks</button>
-                  <button class="mobile-nav-item" data-mode="notes" type="button" data-i18n="notes">Notes</button>
+                  <a class="mobile-nav-item" data-mode="lists" href="#/decks" data-i18n="decks">Decks</a>
+                  <a class="mobile-nav-item" data-mode="notes" href="#/notes" data-i18n="notes">Notes</a>
                   <button class="mobile-nav-item" id="mobile-nav-qbank" type="button" data-i18n="qbankBtn">Q Bank</button>
-                  <button class="mobile-nav-item" data-mode="analytics" type="button" data-i18n="dashboard">Insights</button>
-                  <button class="mobile-nav-item" data-mode="governance" type="button" data-i18n="aiGovernance">AI Governance</button>
+                  <a class="mobile-nav-item" data-mode="analytics" href="#/insights" data-i18n="dashboard">Insights</a>
+                  <a class="mobile-nav-item" data-mode="governance" href="#/ai-governance" data-i18n="aiGovernance">AI Governance</a>
                 </div>
               </div>
             </div>

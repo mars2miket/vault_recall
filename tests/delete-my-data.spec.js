@@ -52,7 +52,16 @@ test('two warnings then one RPC call', async ({ page }) => {
   expect(state.rpc).toBe(0);
   await page.locator('#confirm-modal-ok').click();
   await expect(page.locator('#confirm-modal-message')).toContainText('absolutely sure');
+  await expect(page.locator('#confirm-modal-message')).toContainText('Type Test to confirm');
   expect(state.rpc).toBe(0);
+  // Type-name gate: Delete stays disabled until the first name
+  // from the profile (Test) is typed.
+  await expect(page.locator('#confirm-modal-input')).toBeVisible();
+  await expect(page.locator('#confirm-modal-ok')).toBeDisabled();
+  await page.locator('#confirm-modal-input').fill('Wrong');
+  await expect(page.locator('#confirm-modal-ok')).toBeDisabled();
+  await page.locator('#confirm-modal-input').fill('Test');
+  await expect(page.locator('#confirm-modal-ok')).toBeEnabled();
   await page.locator('#confirm-modal-ok').click();
   await expect.poll(() => state.rpc).toBe(1);
 });

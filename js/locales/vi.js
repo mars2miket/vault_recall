@@ -545,5 +545,6 @@ cloudSignInFailed: "Đăng nhập thất bại.",
   deleteDataDone: "Dữ liệu của bạn đã bị xóa.",
   deleteDataFailed: "Xóa không thành công. Chưa có dữ liệu nào bị xóa; hãy thử lại.",
   deleteDataSignIn: "Hãy đăng nhập trước để xóa dữ liệu tài khoản.",
+  deleteDataTypeName: "Nhập {name} để xác nhận.",
   aiOptedOut: "Phản hồi AI cho bài kiểm tra đang tắt trong Cài đặt.",
 };

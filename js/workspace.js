@@ -139,7 +139,11 @@
       btn.setAttribute('aria-expanded', willOpen ? 'true' : 'false');
     });
     menu.querySelectorAll('.mobile-nav-item').forEach(function (item) {
-      item.addEventListener('click', function () {
+      item.addEventListener('click', function (e) {
+        // Nav items are links now: modified clicks open a new tab
+        // untouched; plain clicks keep the in-place mode switch.
+        if (e.metaKey || e.ctrlKey || e.shiftKey || e.altKey || e.button) return;
+        if (item.dataset.mode) e.preventDefault();
         closeAllMenus(null);
         if (item.id === 'mobile-nav-qbank') {
           var qb = document.getElementById('qbank-open-btn');
@@ -380,8 +384,12 @@
       var row = document.createElement('div');
       row.className = 'library-item' + (item.name === active ? ' active' : '') + (itemFolder ? ' library-item-indented' : '') + (parentFolder ? ' library-item-nested' : '');
 
-      var main = document.createElement('button');
-      main.type = 'button';
+      // Deck/note tiles are real links (right-click / ctrl-click
+      // opens that item in a new tab via its hash route); plain
+      // clicks keep the in-place pick below.
+      var main = document.createElement('a');
+      main.href = (mode === 'notes' ? '#/notes/' : '#/decks/') +
+        encodeURIComponent(item.name);
       main.className = 'library-item-main';
       var nameEl = document.createElement('span');
       nameEl.className = 'library-item-name';
@@ -406,7 +414,11 @@
         snip.textContent = item.snippet;
         main.appendChild(snip);
       }
-      main.addEventListener('click', function () { pickLibraryItem(mode, item.name); });
+      main.addEventListener('click', function (e) {
+        if (e.metaKey || e.ctrlKey || e.shiftKey || e.altKey || e.button) return;
+        e.preventDefault();
+        pickLibraryItem(mode, item.name);
+      });
       if (librarySelectMode) {
         var check = document.createElement('input');
         check.type = 'checkbox'; check.className = 'library-select-check'; check.checked = librarySelected.has(item.name);
@@ -576,8 +588,13 @@
 
     // Wire toggle buttons
     document.querySelectorAll('.seg-btn[data-mode]').forEach(function (btn) {
-      btn.addEventListener('click', function () {
+      btn.addEventListener('click', function (e) {
         if (btn.id === 'qbank-open-btn') return; // handled by qbank.js
+        // Nav items are links now: modified clicks open a new tab
+        // untouched; plain clicks keep the in-place mode switch
+        // (main.js syncs the hash), so no anchor navigation.
+        if (e.metaKey || e.ctrlKey || e.shiftKey || e.altKey || e.button) return;
+        e.preventDefault();
         setMode(btn.dataset.mode);
       });
     });

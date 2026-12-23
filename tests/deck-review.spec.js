@@ -1328,15 +1328,20 @@ test('items 80-81, 83: nav underline, governance shadow, raised modals', async (
   await page.locator('#deck-review-close').click();
   await expect(page.locator('#pending-review-badge')).not.toHaveClass(/active/);
 
-  // Item 80: breadcrumb area carries the soft bottom shadow on
-  // AI Governance.
+  // Item 80, moved 2026-12-23: the soft shadow sits at the top
+  // edge where the Governance workspace starts scrolling, not on
+  // the breadcrumb row above it.
   await page.evaluate(() =>
     document.querySelector('.seg-btn[data-mode="governance"]').click());
   await expect(page.locator('#governance-workspace')).toBeVisible();
-  const shadow = await page.evaluate(() =>
-    getComputedStyle(document.getElementById('app-breadcrumbs')).boxShadow);
-  expect(shadow).not.toBe('none');
-  expect(shadow).toContain('rgba(90, 61, 240');
+  const shadow = await page.evaluate(() => ({
+    crumb: getComputedStyle(document.getElementById('app-breadcrumbs')).boxShadow,
+    top: getComputedStyle(document.getElementById('governance-workspace'), '::before').backgroundImage,
+    position: getComputedStyle(document.getElementById('governance-workspace'), '::before').position,
+  }));
+  expect(shadow.crumb).toBe('none');
+  expect(shadow.top).toContain('rgba(90, 61, 240');
+  expect(shadow.position).toBe('sticky');
 
   // Item 86: AI Governance then Review must not show both
   // underlined. Governance keeps .active under Review, but its

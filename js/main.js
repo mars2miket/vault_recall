@@ -216,7 +216,8 @@ if (helpBtn) {
   });
 }
   document.querySelectorAll('.seg-btn[data-mode="analytics"]').forEach(function (btn) {
-    btn.addEventListener('click', function () {
+    btn.addEventListener('click', function (e) {
+      if (e.metaKey || e.ctrlKey || e.shiftKey || e.altKey || e.button) return;
       document.querySelectorAll('.seg-btn').forEach(function (b) { b.classList.remove('active'); });
       btn.classList.add('active');
       if (window.setState) window.setState({ viewMode: 'analytics' });
@@ -602,11 +603,20 @@ document.addEventListener('click', function (e) {
     nav.replaceChildren();
     trail.forEach(function (crumb, i) {
       if (i) nav.appendChild(text('span', '›', 'breadcrumb-sep'));
-      var btn = text('button', crumbLabel(crumb[1], crumb[2]), 'breadcrumb-crumb');
-      btn.type = 'button';
+      var btn = text('a', crumbLabel(crumb[1], crumb[2]), 'breadcrumb-crumb');
+      btn.href = crumb[0] === 'home' ? '#/decks'
+        : crumb[0] === 'main' ? '#/review'
+        : crumb[0] === 'mine' ? '#/review/my-requests'
+        : crumb[0] === 'assigned' ? '#/review/decks-to-review'
+        : crumb[0] === 'admin' ? '#/review/admin/assignment-queue'
+        : crumb[0] === 'queue' ? '#/review/admin/assignment-queue'
+        : crumb[0] === 'invites' ? '#/review/admin/invite-tracking'
+        : window.location.hash;
       btn.setAttribute('data-breadcrumb-view', crumb[0]);
       if (i === trail.length - 1) btn.setAttribute('aria-current', 'page');
-      btn.addEventListener('click', function () {
+      btn.addEventListener('click', function (e) {
+        if (e.metaKey || e.ctrlKey || e.shiftKey || e.altKey || e.button) return;
+        e.preventDefault();
         if (crumb[0] === 'home') close();
         else if (crumb[0] !== 'detail') showView(crumb[0]);
       });
@@ -1296,7 +1306,13 @@ document.addEventListener('click', function (e) {
   window.openDeckReview = open;
   window.refreshPendingReviewBadge = refreshPendingBadge;
   var badgeBtn = document.getElementById('pending-review-badge');
-  if (badgeBtn) badgeBtn.addEventListener('click', function () { open('assigned'); });
+  if (badgeBtn) badgeBtn.addEventListener('click', function (e) {
+    // Review is a link (#/review): modified clicks open a new tab;
+    // plain clicks open in place so open() owns the route.
+    if (e.metaKey || e.ctrlKey || e.shiftKey || e.altKey || e.button) return;
+    e.preventDefault();
+    open('assigned');
+  });
   // The main header stays visible above the Review sheet, so its nav
   // must exit Review like the home crumb and Close do. hideModal only:
   // the clicked nav handler still sets the destination view. Settings
@@ -1304,7 +1320,8 @@ document.addEventListener('click', function (e) {
   document.querySelectorAll(
     '.top-sticky-bar .seg-btn[data-mode], .top-sticky-bar #qbank-open-btn, .mobile-nav-item[data-mode]'
   ).forEach(function (btn) {
-    btn.addEventListener('click', function () {
+    btn.addEventListener('click', function (e) {
+      if (e.metaKey || e.ctrlKey || e.shiftKey || e.altKey || e.button) return;
       if (modal.classList.contains('visible')) hideModal();
     });
   });
@@ -1621,8 +1638,19 @@ document.addEventListener('click', function (e) {
     var modal = document.getElementById('deck-review-modal');
     return !!(modal && modal.classList.contains('visible'));
   }
+  function itemRoute() {
+    var m = /^#\/(decks|notes)\/(.+)$/.exec(window.location.hash);
+    if (!m) return null;
+    var name = m[2];
+    try { name = decodeURIComponent(name); } catch (e) { /* keep raw */ }
+    return { mode: m[1] === 'notes' ? 'notes' : 'lists', name: name };
+  }
   function syncMainHash(mode) {
     var hash = HASH_BY_MODE[mode];
+    // A deck/note tile route (#/decks/<name>) already names the
+    // view; do not flatten it to the plain mode hash.
+    var item = itemRoute();
+    if (item && item.mode === mode) return;
     // Review owns the hash while its sheet is open, and while a
     // refresh/deep-link restore is still waiting to open it; the
     // header-nav click handler below re-syncs after Review exits.
@@ -1632,15 +1660,50 @@ document.addEventListener('click', function (e) {
       try { window.history.replaceState(null, '', hash); } catch (e) { /* hash stays */ }
     }
   }
+  var pendingItem = null;
+  function applyPendingItem() {
+    if (!pendingItem || !window.getState || !window.setState) return;
+    var state = window.getState();
+    if (pendingItem.mode === 'lists') {
+      if (!state.lists || !(pendingItem.name in state.lists)) return;
+      if (state.activeList !== pendingItem.name) {
+        var lists = Object.assign({}, state.lists);
+        if (state.activeList && typeof window.serializeGrid === 'function' &&
+            state.viewMode === 'lists') {
+          // On a fresh-tab deep link the grid may not be ready yet;
+          // a serialize failure must not block selecting the deck.
+          try { lists[state.activeList] = window.serializeGrid(); } catch (e) { /* keep saved copy */ }
+        }
+        window.setState({
+          lists: lists, activeList: pendingItem.name,
+          rows: window.parseList ? window.parseList(lists[pendingItem.name]) : []
+        });
+        if (typeof window.__gridRerender__ === 'function') window.__gridRerender__();
+        if (typeof window.syncStartTestButton === 'function') window.syncStartTestButton();
+      }
+    } else {
+      if (!state.notes || !(pendingItem.name in state.notes)) return;
+      if (state.activeNote !== pendingItem.name || !state.noteActive) {
+        window.setState({ noteActive: true, activeNote: pendingItem.name });
+      }
+    }
+    pendingItem = null;
+  }
   function applyMainHash() {
-    var mode = MODE_BY_HASH[window.location.hash];
+    var item = itemRoute();
+    var mode = item ? item.mode : MODE_BY_HASH[window.location.hash];
     if (!mode) return;
+    if (item) pendingItem = item;
     // Persist first: if boot hydration has not run yet it reads the
     // saved viewMode, so the deep link must win there too.
     if (window.storage) window.storage.set('viewMode', mode);
     var current = window.getState && window.getState().viewMode;
     if (current !== mode && window.setState) window.setState({ viewMode: mode });
     else if (reviewOpen()) goMode(mode); // same mode, but exit Review
+    // Tile route: select that deck/note. On a fresh tab the cloud
+    // data may not be loaded yet, so applyPendingItem no-ops and
+    // the cloud-hydrated listener below retries.
+    applyPendingItem();
   }
   function t(key, fb) {
     var v = (window.__i18n__ && window.__i18n__.t) ? window.__i18n__.t(key) : null;
@@ -1662,12 +1725,17 @@ document.addEventListener('click', function (e) {
         sep.className = 'breadcrumb-sep'; sep.textContent = '›';
         nav.appendChild(sep);
       }
-      var btn = document.createElement('button');
-      btn.type = 'button'; btn.className = 'breadcrumb-crumb';
+      var btn = document.createElement('a');
+      btn.className = 'breadcrumb-crumb';
+      btn.href = HASH_BY_MODE[crumb.mode] || window.location.hash;
       btn.textContent = crumb.label;
       btn.setAttribute('data-breadcrumb-mode', crumb.mode);
       if (i === crumbs.length - 1) btn.setAttribute('aria-current', 'page');
-      btn.addEventListener('click', crumb.onClick);
+      btn.addEventListener('click', function (e) {
+        if (e.metaKey || e.ctrlKey || e.shiftKey || e.altKey || e.button) return;
+        e.preventDefault();
+        crumb.onClick();
+      });
       nav.appendChild(btn);
     });
   }
@@ -1691,12 +1759,41 @@ document.addEventListener('click', function (e) {
   renderApp();
   applyMainHash();
   window.addEventListener('hashchange', applyMainHash);
+  // Fresh-tab tile route (#/decks/<name>): boot hydration and cloud
+  // sync settle asynchronously and can restore the saved active
+  // deck/note over the deep link after it first applies (the
+  // links-shadow spec caught Beta Deck reverting to Alpha Deck).
+  // Re-apply from the hash a few times while boot settles; a manual
+  // tile pick or dropdown change cancels the retries so the user
+  // always wins.
+  var itemRetryTimers = [0, 300, 1000, 2500].map(function (ms) {
+    return setTimeout(function () {
+      var item = itemRoute();
+      if (!item) return;
+      pendingItem = item;
+      applyPendingItem();
+    }, ms);
+  });
+  function cancelItemRetries() {
+    itemRetryTimers.forEach(clearTimeout);
+    itemRetryTimers = [];
+    pendingItem = null;
+  }
+  document.addEventListener('click', function (e) {
+    if (e.metaKey || e.ctrlKey || e.shiftKey || e.altKey || e.button) return;
+    if (e.target && e.target.closest && e.target.closest('.library-item-main')) {
+      cancelItemRetries();
+    }
+  }, true);
+  var viewSelectEl = document.getElementById('view-select');
+  if (viewSelectEl) viewSelectEl.addEventListener('change', cancelItemRetries);
   // Header/mobile nav clicks: sync after the click settles. This
   // covers exiting Review to the mode already underneath it (no
   // viewMode change fires) and the Review sheet clearing its hash.
   document.querySelectorAll('.seg-btn[data-mode], .mobile-nav-item[data-mode]')
     .forEach(function (btn) {
-      btn.addEventListener('click', function () {
+      btn.addEventListener('click', function (e) {
+        if (e.metaKey || e.ctrlKey || e.shiftKey || e.altKey || e.button) return;
         var mode = btn.getAttribute('data-mode');
         setTimeout(function () { syncMainHash(mode); }, 0);
       });
@@ -1704,9 +1801,17 @@ document.addEventListener('click', function (e) {
   if (window.subscribe) window.subscribe(function (next, prev) {
     if (next.viewMode !== prev.viewMode) syncMainHash(next.viewMode);
     if (next.viewMode !== prev.viewMode || next.lang !== prev.lang) renderApp();
+    applyPendingItem();
   });
   window.addEventListener('language-changed', renderApp);
-  window.addEventListener('cloud-hydrated', renderApp);
+  window.addEventListener('cloud-hydrated', function () {
+    renderApp();
+    // Hydration restores the saved active deck/note; if the hash
+    // still names a tile, that deep link wins over the restore.
+    var item = itemRoute();
+    if (item) pendingItem = item;
+    applyPendingItem();
+  });
 })();
 
 // Export all data (item 50): Settings CSV (readable) and JSON (restore).
@@ -1792,17 +1897,54 @@ document.addEventListener('click', function (e) {
     var dict = (window.__LOCALES__ || {})[lang] || (window.__LOCALES__ || {}).en || {};
     return dict[key] || fallback;
   }
-  function ask(message) {
+  function ask(message, typeName) {
     return new Promise(function (resolve) {
-      if (typeof window.showConfirm !== 'function') { resolve(window.confirm(message)); return; }
+      if (typeof window.showConfirm !== 'function') {
+        if (!window.confirm(message)) { resolve(false); return; }
+        if (!typeName) { resolve(true); return; }
+        var typed = window.prompt(message);
+        resolve(!!typed &&
+          typed.trim().toLowerCase() === typeName.trim().toLowerCase());
+        return;
+      }
       var settled = false;
       var cancel = document.getElementById('confirm-modal-cancel');
-      function done(v) { if (!settled) { settled = true; resolve(v); } }
+      var ok = document.getElementById('confirm-modal-ok');
+      var input = document.getElementById('confirm-modal-input');
+      function cleanup() {
+        if (input) {
+          input.removeEventListener('input', onInput);
+          input.value = '';
+          input.hidden = true;
+          input.removeAttribute('placeholder');
+          input.removeAttribute('aria-label');
+        }
+        if (ok) ok.disabled = false;
+      }
+      function onInput() {
+        if (!ok || !input || !typeName) return;
+        ok.disabled =
+          input.value.trim().toLowerCase() !== typeName.trim().toLowerCase();
+      }
+      function done(v) {
+        if (!settled) { settled = true; cleanup(); resolve(v); }
+      }
       if (cancel) cancel.addEventListener('click', function onCancel() {
         cancel.removeEventListener('click', onCancel); done(false);
       });
       window.showConfirm(tr('settingsDeleteData', 'Delete all my data'), message,
         tr('deleteDataBtn', 'Delete everything'), function () { done(true); });
+      // Second warning only: type your first name to enable Delete.
+      // The confirm modal already carries a hidden text input.
+      if (typeName && input && ok) {
+        input.value = '';
+        input.hidden = false;
+        input.placeholder = typeName;
+        input.setAttribute('aria-label', message);
+        input.addEventListener('input', onInput);
+        onInput();
+        input.focus();
+      }
     });
   }
   btn.addEventListener('click', async function () {
@@ -1810,7 +1952,14 @@ document.addEventListener('click', function (e) {
       window.alert(tr('deleteDataSignIn', 'Sign in first to delete account data.')); return;
     }
     if (!await ask(tr('deleteDataWarn1', 'Delete all your data? This cannot be undone.'))) return;
-    if (!await ask(tr('deleteDataWarn2', 'Are you absolutely sure? This permanently deletes your account data.'))) return;
+    var nameEl = document.getElementById('account-first-name');
+    var firstName = nameEl ? nameEl.textContent.trim() : '';
+    // No profile name loaded: fall back to typing DELETE so the
+    // second confirmation still takes a deliberate typed step.
+    var typeName = firstName || 'DELETE';
+    var warn2 = tr('deleteDataWarn2', 'Are you absolutely sure? This permanently deletes your account data.') +
+      ' ' + tr('deleteDataTypeName', 'Type {name} to confirm.').split('{name}').join(typeName);
+    if (!await ask(warn2, typeName)) return;
     btn.disabled = true;
     try {
       var res = await window.cloudSync.deleteMyData();
