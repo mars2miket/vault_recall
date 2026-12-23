@@ -528,7 +528,21 @@ document.addEventListener('click', function (e) {
   // the measured height for the CSS top offset.
   function syncStickyHeadHeight() {
     var head = modal.querySelector('.deck-review-sticky-head');
-    if (head) modal.style.setProperty('--deck-review-head-h', head.offsetHeight + 'px');
+    // Never publish 0: showView runs inside open() before the sheet
+    // is visible, when offsetHeight is 0. A stale 0 (or any stale
+    // smaller height) pins the sticky Back bar under the sticky
+    // head, which then covers it and swallows clicks on mobile.
+    if (head && head.offsetHeight) {
+      modal.style.setProperty('--deck-review-head-h', head.offsetHeight + 'px');
+    }
+  }
+  // The head can grow after the last explicit sync (status wraps,
+  // fonts load, subtitle reflows on a narrow screen). Republish on
+  // every size change so the Back bar always sticks below the
+  // divider, never underneath the head.
+  var stickyHead = modal.querySelector('.deck-review-sticky-head');
+  if (stickyHead && window.ResizeObserver) {
+    new ResizeObserver(syncStickyHeadHeight).observe(stickyHead);
   }
   // Item 73: non-admins see Admin actions read-only. Admin-only
   // controls render disabled with the reason as their title; admins
@@ -1095,6 +1109,13 @@ document.addEventListener('click', function (e) {
         (reviewerName
           ? t('drReviewerLine', 'Reviewer: {name}', { name: reviewerName }) + ' · '
           : '') + fmtDate(r.submitted_at)));
+      // Item 79: no reviewer assigned yet, so there is nobody to
+      // unassign: hide the comment input and button for this row.
+      // A reviewer_id with no known name still counts as assigned.
+      if (!r.reviewer_id && !reviewerName) {
+        assignedAdminEl.appendChild(row);
+        return;
+      }
       var comment = document.createElement('input');
       comment.className = 'ctrl-input deck-review-full deck-review-workflow-comment';
       comment.placeholder = t('drUnassignComment', 'Why are you unassigning?');
@@ -1758,4 +1779,116 @@ document.addEventListener('click', function (e) {
     var payload = { app: 'Vault Recall', version: 1, exportedAt: new Date().toISOString(), decks: data.decks, notes: data.notes };
     download('vault-recall-export-' + stamp() + '.json', JSON.stringify(payload, null, 2), 'application/json;charset=utf-8');
   });
+})();
+
+// Item 62: delete all account data. Two explicit warnings; the
+// server RPC deletes child-first in one transaction.
+(function () {
+  'use strict';
+  var btn = document.getElementById('delete-my-data');
+  if (!btn) return;
+  function tr(key, fallback) {
+    var lang = (window.getState && window.getState().lang) || 'en';
+    var dict = (window.__LOCALES__ || {})[lang] || (window.__LOCALES__ || {}).en || {};
+    return dict[key] || fallback;
+  }
+  function ask(message) {
+    return new Promise(function (resolve) {
+      if (typeof window.showConfirm !== 'function') { resolve(window.confirm(message)); return; }
+      var settled = false;
+      var cancel = document.getElementById('confirm-modal-cancel');
+      function done(v) { if (!settled) { settled = true; resolve(v); } }
+      if (cancel) cancel.addEventListener('click', function onCancel() {
+        cancel.removeEventListener('click', onCancel); done(false);
+      });
+      window.showConfirm(tr('settingsDeleteData', 'Delete all my data'), message,
+        tr('deleteDataBtn', 'Delete everything'), function () { done(true); });
+    });
+  }
+  btn.addEventListener('click', async function () {
+    if (!window.cloudSync || !window.cloudSync.isAuthenticated()) {
+      window.alert(tr('deleteDataSignIn', 'Sign in first to delete account data.')); return;
+    }
+    if (!await ask(tr('deleteDataWarn1', 'Delete all your data? This cannot be undone.'))) return;
+    if (!await ask(tr('deleteDataWarn2', 'Are you absolutely sure? This permanently deletes your account data.'))) return;
+    btn.disabled = true;
+    try {
+      var res = await window.cloudSync.deleteMyData();
+      if (res && res.error) throw res.error;
+      Object.keys(localStorage).filter(function (k) { return k.indexOf('vault-recall:') === 0 && k !== 'vault-recall:supabase-auth'; })
+        .forEach(function (k) { localStorage.removeItem(k); });
+      window.alert(tr('deleteDataDone', 'Your data has been deleted.'));
+      window.location.reload();
+    } catch (e) {
+      console.error('Delete my data failed', e);
+      window.alert(tr('deleteDataFailed', 'Delete failed. Nothing was deleted; please try again.'));
+      btn.disabled = false;
+    }
+  });
+})();
+
+// Item 83: sliding underline for the top nav. One indicator element
+// inside #seg-toggle moves to the active link; a MutationObserver
+// catches active state set programmatically on route change, not
+// just clicks. On mobile the toggle is hidden (dropdown nav), so
+// the indicator hides with it and repositions on resize back.
+(function () {
+  'use strict';
+  var toggle = document.getElementById('seg-toggle');
+  if (!toggle) return;
+  var indicator = toggle.querySelector('.seg-underline');
+  if (!indicator) return;
+  // Item 84: Review sits outside #seg-toggle in .topbar-actions and
+  // never got .active, so its underline never showed. Mark it while
+  // the Review sheet is open (hash route counts too, for refresh
+  // restore before the sheet paints); its ::after underline then
+  // slides in like AI Governance. The seg underline hides meanwhile
+  // so only one link reads active.
+  var reviewBtn = document.getElementById('pending-review-badge');
+  var reviewModal = document.getElementById('deck-review-modal');
+  var topBar = toggle.closest('.top-sticky-bar');
+  function reviewActive() {
+    return !!((reviewModal && reviewModal.classList.contains('visible')) ||
+      /^#\/review(-queue|\/|$)/.test(window.location.hash));
+  }
+  function sync() {
+    var onReview = reviewActive();
+    if (reviewBtn) reviewBtn.classList.toggle('active', onReview);
+    // Item 86: AI Governance keeps .active (its viewMode is still
+    // underneath Review), and it sits in .topbar-actions beside
+    // Review with its own ::after underline, so Governance then
+    // Review showed both underlined. The header class lets CSS
+    // suppress the Governance underline while Review is open;
+    // closing Review restores it, state untouched.
+    if (topBar) topBar.classList.toggle('review-nav-active', onReview);
+    if (onReview) { indicator.style.opacity = '0'; return; }
+    var active = toggle.querySelector('.seg-btn.active');
+    if (!active || !active.offsetWidth) {
+      indicator.style.opacity = '0';
+      return;
+    }
+    indicator.style.left = active.offsetLeft + 'px';
+    indicator.style.width = active.offsetWidth + 'px';
+    indicator.style.opacity = '1';
+  }
+  sync();
+  // Enable the slide only after the first placement, so the
+  // underline does not sweep in from the left on page load.
+  window.requestAnimationFrame(function () {
+    indicator.classList.add('is-ready');
+    sync();
+  });
+  new MutationObserver(sync).observe(toggle, {
+    attributes: true, attributeFilter: ['class'], subtree: true
+  });
+  if (reviewModal) new MutationObserver(sync).observe(reviewModal, {
+    attributes: true, attributeFilter: ['class']
+  });
+  window.addEventListener('hashchange', sync);
+  window.addEventListener('resize', sync);
+  window.addEventListener('load', sync);
+  window.addEventListener('language-changed', function () {
+    window.requestAnimationFrame(sync);
+  });
+  if (window.ResizeObserver) new ResizeObserver(sync).observe(toggle);
 })();

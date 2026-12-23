@@ -4,6 +4,16 @@ const fs = require('fs');
 
 test.use({ serviceWorkers: 'block' });
 
+// Mobile Safari: the welcome hint's backdrop can cover the top bar,
+// so the Settings click times out waiting for a stable, uncovered
+// target. Seed its dismissal key in its own init script, before the
+// guest seed, same as the TTS keepalive and library-bulk fixes.
+test.beforeEach(async ({ page }) => {
+  await page.addInitScript(() => {
+    try { localStorage.setItem('vault-recall:hintDismissed', 'true'); } catch (e) { /* ignore */ }
+  });
+});
+
 async function seedGuest(page) {
   await page.addInitScript(() => {
     localStorage.setItem('vault-recall:hintDismissed', 'true');
@@ -26,13 +36,28 @@ async function seedGuest(page) {
 
 async function downloadFromSettings(page, buttonId) {
   await page.goto('/');
-  await page.locator('#settings-toggle').click();
+  const settingsToggle = page.locator('#settings-toggle');
+  await expect(settingsToggle).toBeVisible();
+  // If the welcome hint still shows, dismiss it first: its backdrop
+  // covers the top bar on phones and swallows the Settings click.
+  const dismiss = page.locator('#onboarding-dismiss');
+  if (await dismiss.isVisible().catch(() => false)) {
+    await dismiss.click();
+    await expect(page.locator('#onboarding-hint')).toBeHidden();
+  }
+  // The crowded mobile top bar can leave the gear outside the
+  // viewport; bring it into view before the real click, same as
+  // the Back-button and playback-bar mobile fixes.
+  await settingsToggle.scrollIntoViewIfNeeded();
+  await settingsToggle.click();
   await expect(page.locator('#settings-modal')).toHaveClass(/visible/);
   await expect(page.locator('#export-all-csv')).toBeVisible();
   await expect(page.locator('#export-all-json')).toBeVisible();
+  const exportButton = page.locator(buttonId);
+  await exportButton.scrollIntoViewIfNeeded();
   const [download] = await Promise.all([
     page.waitForEvent('download'),
-    page.locator(buttonId).click(),
+    exportButton.click(),
   ]);
   const path = await download.path();
   return { name: download.suggestedFilename(), text: fs.readFileSync(path, 'utf8') };

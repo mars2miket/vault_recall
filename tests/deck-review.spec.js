@@ -106,7 +106,8 @@ async function mockSupabase(page, calls, reviewers = [REVIEWER], isAdmin = true,
       result = request && request.status === 'pending_assignment' ? [request] : [];
     }
     if (name === 'list_assigned_deck_reviews_admin') {
-      result = request && request.status === 'pending_review' ? [request] : [];
+      result = request && (request.status === 'pending_review' ||
+        options.assignedAdminUnassignedRow) ? [request] : [];
     }
     if (name === 'assign_deck_review') {
       request = { ...request, reviewer_id: body.p_reviewer_id, status: 'pending_review' };
@@ -617,6 +618,8 @@ test('admin unassigns a reviewer from the assignment queue with a comment', asyn
   const assignedAdmin = page.locator('#deck-review-assigned-admin');
   await expect(assignedAdmin).toContainText('Test Deck');
   await expect(assignedAdmin).toContainText('Reviewer: Test Reviewer');
+  await expect(assignedAdmin.getByPlaceholder('Why are you unassigning?'))
+    .toBeVisible();
   await assignedAdmin.locator('.deck-review-workflow-comment:visible')
     .fill('Reviewer is unavailable this week.');
   await expect(assignedAdmin.getByRole('button', { name: 'Unassign reviewer' })).toBeEnabled();
@@ -882,6 +885,14 @@ test('playback hides in Review, Back and Close are consistent on every screen', 
   await mockSupabase(page, calls);
   const bar = page.locator('.mobile-playback-bar');
   const closeBtn = page.locator('#deck-review-close');
+  // Mobile: the sticky Back bar can sit under the sticky head if
+  // the sheet scrolls it to the top; center it first (same fix as
+  // the sub-screen links below) and click the label, not the
+  // full-width bar's center.
+  const clickBack = async (loc) => {
+    await loc.evaluate((el) => el.scrollIntoView({ block: 'center' }));
+    await loc.click({ position: { x: 48, y: 16 } });
+  };
   // Playback shows on Decks before Review opens.
   await page.goto('/');
   await expect(bar).toBeVisible();
@@ -889,7 +900,7 @@ test('playback hides in Review, Back and Close are consistent on every screen', 
   // deck stays in Decks to review (item 69 filters other statuses).
   // openAndSubmit ends in Decks to review; return to main first.
   await openAndSubmit(page);
-  await page.locator('#deck-review-view-assigned [data-review-back]').click();
+  await clickBack(page.locator('#deck-review-view-assigned [data-review-back]'));
   await expect(page.locator('#deck-review-main-view')).toBeVisible();
   // Main Review screen: playback hidden, bottom Close, and Back (item 56).
   await expect(bar).toBeHidden();
@@ -925,11 +936,11 @@ test('playback hides in Review, Back and Close are consistent on every screen', 
         await expect(page.locator(subView + ' .deck-review-back')).toBeVisible();
         await expect(closeBtn).toBeVisible();
         await expect(bar).toBeHidden();
-        await page.locator(subView + ' [data-review-back]').click();
+        await clickBack(page.locator(subView + ' [data-review-back]'));
         await expect(page.locator('#deck-review-admin-view')).toBeVisible();
       }
     }
-    await page.locator(view + ' [data-review-back]').first().click();
+    await clickBack(page.locator(view + ' [data-review-back]').first());
     await expect(page.locator(parent)).toBeVisible();
     await expect(closeBtn).toBeVisible();
   }
@@ -940,9 +951,9 @@ test('playback hides in Review, Back and Close are consistent on every screen', 
   await expect(page.locator('#deck-review-detail .deck-review-back')).toBeVisible();
   await expect(closeBtn).toBeVisible();
   await expect(bar).toBeHidden();
-  await page.locator('#deck-review-detail .deck-review-back').click();
+  await clickBack(page.locator('#deck-review-detail .deck-review-back'));
   await expect(page.locator('#deck-review-view-assigned')).toBeVisible();
-  await page.locator('#deck-review-view-assigned [data-review-back]').click();
+  await clickBack(page.locator('#deck-review-view-assigned [data-review-back]'));
   await expect(closeBtn).toBeVisible();
   // Header-nav exit to AI Governance: bar stays hidden there.
   await page.evaluate(() =>
@@ -1151,6 +1162,8 @@ test('items 77-78: admin removes from queue, no Reviewer placeholder, Back bar',
       cardWidth: card.getBoundingClientRect().width,
       backBg: getComputedStyle(back).backgroundColor,
       position: getComputedStyle(back).position,
+      backHeight: backBox.height,
+      backPaddingTop: getComputedStyle(back).paddingTop,
     };
   });
   expect(backBar.position).toBe('sticky');
@@ -1158,6 +1171,10 @@ test('items 77-78: admin removes from queue, no Reviewer placeholder, Back bar',
   expect(backBar.backWidth).toBeGreaterThanOrEqual(backBar.cardWidth - 2);
   expect(backBar.backBg).not.toBe('rgba(0, 0, 0, 0)');
   expect(backBar.backBg).not.toBe('transparent');
+  // Items 82/85: slimmer bar, scooted up against the divider.
+  expect(backBar.backPaddingTop).toBe('2px');
+  expect(backBar.backHeight).toBeLessThanOrEqual(36);
+  expect(backBar.backTop).toBeLessThanOrEqual(backBar.headBottom + 1);
 
   // Remove requires a comment, like unassign; the error clears on
   // leaving the queue (item 77).
@@ -1205,4 +1222,186 @@ test('items 77-78: admin removes from queue, no Reviewer placeholder, Back bar',
   await expect(assignedAdmin).toContainText('Test Deck');
   await expect(assignedAdmin).not.toContainText('Reviewer: Reviewer');
   await expect(assignedAdmin).not.toContainText('Reviewer:');
+});
+
+test('item 79: no unassign control when no reviewer is assigned', async ({ page }) => {
+  const calls = [];
+  await seed(page);
+  // Assigned-admin list returns the still-unassigned request.
+  await mockSupabase(page, calls, [REVIEWER], true,
+    { assignedAdminUnassignedRow: true });
+  await openAndSubmit(page, { stopAfterSubmit: true });
+
+  await page.getByRole('button', { name: 'Admin actions ›' }).click();
+  await page.getByRole('button', { name: 'Assignment queue ›' }).click();
+  const assignedAdmin = page.locator('#deck-review-assigned-admin');
+  await expect(assignedAdmin).toContainText('Test Deck');
+  await expect(assignedAdmin.getByRole('button', { name: 'Unassign reviewer' }))
+    .toHaveCount(0);
+  await expect(assignedAdmin.getByPlaceholder('Why are you unassigning?'))
+    .toHaveCount(0);
+  // Assign controls in the queue stay.
+  await expect(page.locator('#deck-review-queue')
+    .getByRole('button', { name: 'Assign reviewer' })).toBeEnabled();
+});
+
+test('items 80-81, 83: nav underline, governance shadow, raised modals', async ({ page }) => {
+  const calls = [];
+  await page.setViewportSize({ width: 1280, height: 800 });
+  await seed(page);
+  await mockSupabase(page, calls);
+  await page.goto('/');
+
+  // Item 83: plain text links, no pill, smaller font, and the
+  // sliding underline sits under the active link.
+  const nav = await page.evaluate(() => {
+    const btn = document.querySelector('.seg-btn[data-mode="lists"]');
+    const toggle = document.getElementById('seg-toggle');
+    const cs = getComputedStyle(btn);
+    return {
+      bg: cs.backgroundColor, radius: cs.borderRadius,
+      fontSize: cs.fontSize, paddingLeft: cs.paddingLeft,
+      togglePadding: getComputedStyle(toggle).paddingLeft,
+      activeWeight: cs.fontWeight,
+    };
+  });
+  expect(nav.bg).toBe('rgba(0, 0, 0, 0)');
+  expect(nav.radius).toBe('0px');
+  expect(nav.fontSize).toBe('14px');
+  expect(nav.paddingLeft).toBe('0px');
+  expect(nav.togglePadding).toBe('0px');
+  expect(nav.activeWeight).toBe('700');
+  const underlineAt = (mode) => page.evaluate((m) => {
+    const btn = document.querySelector(`.seg-btn[data-mode="${m}"]`);
+    const bar = document.querySelector('.seg-underline');
+    return {
+      left: parseFloat(bar.style.left), width: parseFloat(bar.style.width),
+      btnLeft: btn.offsetLeft, btnWidth: btn.offsetWidth,
+      opacity: bar.style.opacity, height: getComputedStyle(bar).height,
+      barBg: getComputedStyle(bar).backgroundColor,
+    };
+  }, mode);
+  await expect.poll(async () => {
+    const u = await underlineAt('lists');
+    return Math.abs(u.left - u.btnLeft) + Math.abs(u.width - u.btnWidth);
+  }).toBeLessThanOrEqual(1);
+  // Programmatic active change (route change) slides it too.
+  await page.evaluate(() =>
+    document.querySelector('.seg-btn[data-mode="notes"]').click());
+  await expect.poll(async () => {
+    const u = await underlineAt('notes');
+    return Math.abs(u.left - u.btnLeft) + Math.abs(u.width - u.btnWidth);
+  }).toBeLessThanOrEqual(1);
+  const notesBar = await underlineAt('notes');
+  expect(notesBar.opacity).toBe('1');
+  expect(notesBar.height).toBe('3px');
+  expect(notesBar.barBg).toBe('rgb(139, 124, 255)');
+
+  // Item 84: opening Review underlines Review, not the study link.
+  await page.evaluate(() => {
+    const btn = document.getElementById('pending-review-badge');
+    btn.hidden = false;
+    btn.click();
+  });
+  await expect(page.locator('#deck-review-modal')).toHaveClass(/visible/);
+  await expect(page.locator('#pending-review-badge')).toHaveClass(/active/);
+  const reviewUnderline = () => page.evaluate(() => {
+    const btn = document.getElementById('pending-review-badge');
+    // The mock has zero pending reviews, so load() re-hides this
+    // artificially unhidden button; a display:none ::after computes
+    // transform 'none'. A real pending count keeps it visible, so
+    // unhide and force reflow in the same synchronous read (load()
+    // cannot interleave), then poll past the 0.35s slide.
+    btn.hidden = false;
+    void btn.offsetWidth;
+    return {
+      transform: getComputedStyle(btn, '::after').transform,
+      segOpacity: document.querySelector('.seg-underline').style.opacity,
+      weight: getComputedStyle(btn).fontWeight,
+    };
+  });
+  await expect.poll(async () => (await reviewUnderline()).transform)
+    .toBe('matrix(1, 0, 0, 1, 0, 0)');
+  const reviewUnderlineState = await reviewUnderline();
+  expect(reviewUnderlineState.segOpacity).toBe('0');
+  expect(reviewUnderlineState.weight).toBe('700');
+  await page.locator('#deck-review-close').click();
+  await expect(page.locator('#pending-review-badge')).not.toHaveClass(/active/);
+
+  // Item 80: breadcrumb area carries the soft bottom shadow on
+  // AI Governance.
+  await page.evaluate(() =>
+    document.querySelector('.seg-btn[data-mode="governance"]').click());
+  await expect(page.locator('#governance-workspace')).toBeVisible();
+  const shadow = await page.evaluate(() =>
+    getComputedStyle(document.getElementById('app-breadcrumbs')).boxShadow);
+  expect(shadow).not.toBe('none');
+  expect(shadow).toContain('rgba(90, 61, 240');
+
+  // Item 86: AI Governance then Review must not show both
+  // underlined. Governance keeps .active under Review, but its
+  // underline stands down while Review is open and returns on
+  // close.
+  await page.evaluate(() => {
+    const btn = document.getElementById('pending-review-badge');
+    btn.hidden = false;
+    btn.click();
+  });
+  await expect(page.locator('#deck-review-modal')).toHaveClass(/visible/);
+  await expect(page.locator('#pending-review-badge')).toHaveClass(/active/);
+  const govUnderline = () => page.evaluate(() => {
+    const gov = document.querySelector('.governance-nav-btn');
+    const review = document.getElementById('pending-review-badge');
+    // Same re-hide as item 84 above: zero pending in the mock, so
+    // load() hides Review again and its ::after reads 'none' (or
+    // matrix(0, ...) mid-slide). That one-shot read after polling
+    // only Governance was the 2026-12-23 failure (expected matrix,
+    // got 'none'). Unhide and force reflow in the same synchronous
+    // read, and poll both underlines to their settled state; never
+    // assert reviewTransform from a single unpolled read.
+    review.hidden = false;
+    void review.offsetWidth;
+    return {
+      govActive: gov.classList.contains('active'),
+      govTransform: getComputedStyle(gov, '::after').transform,
+      reviewTransform: getComputedStyle(review, '::after').transform,
+    };
+  });
+  await expect.poll(async () => {
+    const u = await govUnderline();
+    return u.govTransform + '|' + u.reviewTransform;
+  }).toBe('matrix(0, 0, 0, 1, 0, 0)|matrix(1, 0, 0, 1, 0, 0)');
+  const both = await govUnderline();
+  expect(both.govActive).toBe(true);
+  // Leaving Review back to AI Governance restores its underline.
+  await page.evaluate(() =>
+    document.querySelector('.seg-btn[data-mode="governance"]').click());
+  await expect(page.locator('#deck-review-modal')).not.toHaveClass(/visible/);
+  await expect(page.locator('#pending-review-badge')).not.toHaveClass(/active/);
+  await expect.poll(async () => (await govUnderline()).govTransform)
+    .toBe('matrix(1, 0, 0, 1, 0, 0)');
+
+  // Item 81: dark settings, profile, help, and playback cards are
+  // the lighter violet; profile inputs stay the darker field color.
+  const raised = await page.evaluate(() => {
+    document.documentElement.setAttribute('data-theme', 'dark');
+    const bg = (sel) => getComputedStyle(document.querySelector(sel)).backgroundColor;
+    return {
+      settings: bg('#settings-modal .modal-card'),
+      profile: bg('#role-modal .modal-card'),
+      help: bg('#onboarding-hint'),
+      playback: bg('#m-menu-popup'),
+      speed: bg('#m-speed-popup'),
+      profileInput: bg('#profile-first-name'),
+      profileInputBorder:
+        getComputedStyle(document.getElementById('profile-first-name')).borderColor,
+    };
+  });
+  expect(raised.settings).toBe('rgb(45, 40, 80)');
+  expect(raised.profile).toBe('rgb(45, 40, 80)');
+  expect(raised.help).toBe('rgb(45, 40, 80)');
+  expect(raised.playback).toBe('rgb(45, 40, 80)');
+  expect(raised.speed).toBe('rgb(45, 40, 80)');
+  expect(raised.profileInput).toBe('rgb(35, 32, 56)');
+  expect(raised.profileInputBorder).toBe('rgb(77, 72, 112)');
 });

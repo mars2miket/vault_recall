@@ -63,7 +63,12 @@
     cloudQuotaCell: 'A cell is over the limit (2,000 characters max per cell) and was not synced.',
     cloudImportTitle: 'Import your local decks?',
     cloudImportBody: 'This account has no cloud decks yet. Import the decks and notes saved in this browser?',
-    cloudImportBtn: 'Import'
+    cloudImportBtn: 'Import',
+    cloudMergeTitle: 'Add your guest decks and notes?',
+    cloudMergeBody: 'This browser has {decks} guest deck(s) and {notes} guest note(s) that are not in your account. Add them? Nothing in your account will be overwritten; a guest item with the same name is added as a copy.',
+    cloudMergeBtn: 'Add to my account',
+    cloudMergePartial: 'Some guest items were not added because your account is at its deck or note limit. They stay saved in this browser.',
+    cloudMergeImportedSuffix: ' (imported)'
   };
   function t(key) {
     var v = (window.__i18n__ && window.__i18n__.t) ? window.__i18n__.t(key) : null;
@@ -264,16 +269,19 @@
       var remoteNotes = notesRes.data || [];
       cloudTestResults = testsRes.data || [];
 
-      var localLists = window.storage.get('lists', {});
-      var localNotes = window.storage.get('notes', {});
-      var hasLocalData = Object.keys(localLists).some(function (k) { return (localLists[k] || '').trim(); }) ||
-                         Object.keys(localNotes).some(function (k) { return k !== RESULTS_KEY && k !== '__DEFAULT_NOTE__' && (localNotes[k] || '').trim(); });
-
-      if (remoteLists.length === 0 && remoteNotes.length === 0 && hasLocalData) {
+      // Guest data merge: decks/notes made in this browser before
+      // sign-in must not vanish behind cloud data. Anything not
+      // already in the account (same name AND same content) is
+      // offered once per guest-data version; a name clash imports
+      // as a copy, never overwriting the cloud item.
+      var mergePlan = planGuestMerge(remoteLists, remoteRows, remoteNotes);
+      if (mergePlan && (mergePlan.decks.length || mergePlan.notes.length)) {
         hideSyncBanner();
-        var shouldImport = await askMigrationPrompt();
-        if (shouldImport) {
-          await migrateLocalToCloud(localLists, localNotes);
+        var shouldMerge = await askMigrationPrompt(mergePlan);
+        rememberGuestMerge(user.id, mergePlan.fingerprint);
+        if (shouldMerge) {
+          var skipped = await migrateLocalToCloud(mergePlan);
+          if (skipped > 0) showSyncBanner(t('cloudMergePartial'), true);
           // Re-run hydration inline (awaiting the new promise). The guard
           // above would otherwise coalesce with the call we're still inside.
           hydrationPromise = null;
@@ -394,20 +402,126 @@
     }
   }
 
-  async function askMigrationPrompt() {
+  // ─── Guest data merge ───────────────────────────────────────────────
+  // Local (guest) lists/notes stay in localStorage while signed in:
+  // cloud-owned keys are not written back (see main.js), so the
+  // guest snapshot is still here at sign-in. Plan what is missing
+  // from the account; identical name+content is already merged.
+  var mergePromptedKey = null;
+  function guestFingerprint(entries) {
+    var text = entries.map(function (e) { return e.kind + '\u0000' + e.name + '\u0000' + e.content; }).join('\u0001');
+    var hash = 5381;
+    for (var i = 0; i < text.length; i++) hash = ((hash << 5) + hash + text.charCodeAt(i)) >>> 0;
+    return entries.length + ':' + hash.toString(36);
+  }
+  function guestMergeSeen(userId, fingerprint) {
+    if (mergePromptedKey === userId + '|' + fingerprint) return true;
+    try {
+      return window.localStorage.getItem('vault-recall:guestMergeSeen:' + userId) === fingerprint;
+    } catch (e) { return false; }
+  }
+  function rememberGuestMerge(userId, fingerprint) {
+    // Set before importing too: a failed/partial import must not
+    // re-prompt (and re-copy) on the re-hydration that follows.
+    // Guest data stays in this browser either way; editing it as a
+    // guest changes the fingerprint and offers the merge again.
+    mergePromptedKey = userId + '|' + fingerprint;
+    try {
+      window.localStorage.setItem('vault-recall:guestMergeSeen:' + userId, fingerprint);
+    } catch (e) { /* in-session guard above still applies */ }
+  }
+  function displayGuestName(name, kind) {
+    return (typeof window.getDisplayName === 'function')
+      ? window.getDisplayName(name, kind) : name;
+  }
+  function planGuestMerge(remoteLists, remoteRows, remoteNotes) {
+    var localLists = Object.assign({}, window.storage.get('lists', {}));
+    var localNotes = window.storage.get('notes', {});
+    // Unsaved active-deck grid edits are guest work too.
+    var st = (typeof window.getState === 'function') ? window.getState() : {};
+    if (st.activeList && st.activeList in localLists &&
+        typeof window.serializeGrid === 'function') {
+      try { localLists[st.activeList] = window.serializeGrid(); } catch (e) { /* saved copy */ }
+    }
+    var rowsByListId = {};
+    (remoteRows || []).forEach(function (r) {
+      if (!rowsByListId[r.list_id]) rowsByListId[r.list_id] = [];
+      rowsByListId[r.list_id].push((r.a || '') + '\t' + (r.b || ''));
+    });
+    var cloudDecks = {}, cloudNotes = {};
+    (remoteLists || []).forEach(function (l) {
+      cloudDecks[l.name] = (rowsByListId[l.id] || []).join('\n');
+    });
+    (remoteNotes || []).forEach(function (n) { cloudNotes[n.title] = n.content || ''; });
+
+    var suffix = t('cloudMergeImportedSuffix');
+    if (suffix === 'cloudMergeImportedSuffix') suffix = ' (imported)';
+    function uniqueName(base, taken) {
+      if (!(base in taken)) return base;
+      var candidate = base + suffix, n = 2;
+      while (candidate in taken) { candidate = base + suffix + ' ' + n; n++; }
+      return candidate;
+    }
+    function collect(local, cloud, kind, skip) {
+      var taken = Object.assign({}, cloud), out = [];
+      Object.keys(local || {}).forEach(function (key) {
+        var content = String(local[key] || '');
+        if (!content.trim() || skip[key]) return;
+        var name = displayGuestName(key, kind === 'deck' ? 'lists' : 'notes');
+        // Trailing blank rows/newlines are not a difference, and an
+        // earlier "(imported)" copy with this content means merged.
+        var norm = function (v) {
+          return String(v || '').split('\n')
+            .filter(function (line) { return line.trim(); }).join('\n');
+        };
+        if (norm(cloud[name]) === norm(content) ||
+            norm(cloud[name + suffix]) === norm(content)) return;
+        var target = uniqueName(name, taken);
+        taken[target] = content;
+        out.push({ kind: kind, name: target, content: content });
+      });
+      return out;
+    }
+    var decks = collect(localLists, cloudDecks, 'deck',
+      { '__MISSED_QUESTIONS__': 1 });
+    var notes = collect(localNotes, cloudNotes, 'note',
+      { '__TEST_RESULTS__': 1 });
+    // The untouched default note is placeholder text, not guest work.
+    notes = notes.filter(function (n) {
+      return !(n.name === displayGuestName('__DEFAULT_NOTE__', 'notes') &&
+        n.content.trim() === 'Click Play to hear your notes read aloud.');
+    });
+    if (!decks.length && !notes.length) return null;
+    var fingerprint = guestFingerprint(decks.concat(notes));
+    if (guestMergeSeen(currentUser.id, fingerprint)) return null;
+    // Respect the per-account caps (100 decks / 100 notes): import
+    // what fits, report the rest instead of failing silently.
+    var deckSlots = Math.max(0, 100 - Object.keys(cloudDecks).length);
+    var noteSlots = Math.max(0, 100 - Object.keys(cloudNotes).length);
+    return {
+      decks: decks.slice(0, deckSlots),
+      notes: notes.slice(0, noteSlots),
+      skipped: Math.max(0, decks.length - deckSlots) +
+        Math.max(0, notes.length - noteSlots),
+      fingerprint: fingerprint
+    };
+  }
+
+  async function askMigrationPrompt(plan) {
     // Never cover the invite/reset set-password modal; queue behind it.
     while (document.getElementById('set-password-modal')) {
       await new Promise(function (r) { setTimeout(r, 250); });
     }
+    var body = t('cloudMergeBody')
+      .replace('{decks}', String(plan.decks.length))
+      .replace('{notes}', String(plan.notes.length));
     return new Promise(function (resolve) {
       if (typeof window.showConfirm === 'function') {
         window.showConfirm(
-          t('cloudImportTitle'),
-          t('cloudImportBody'),
-          t('cloudImportBtn'),
+          t('cloudMergeTitle'), body, t('cloudMergeBtn'),
           function () { resolve(true); }
         );
-        var cancelBtn = document.getElementById('confirm-cancel');
+        var cancelBtn = document.getElementById('confirm-modal-cancel');
         if (cancelBtn) {
           cancelBtn.addEventListener('click', function onCancel() {
             cancelBtn.removeEventListener('click', onCancel);
@@ -415,23 +529,20 @@
           });
         }
       } else {
-        resolve(window.confirm(t('cloudImportBody')));
+        resolve(window.confirm(body));
       }
     });
   }
 
-  async function migrateLocalToCloud(localLists, localNotes) {
+  async function migrateLocalToCloud(plan) {
     showSyncBanner(t('cloudSyncImporting'), false);
-    var lKeys = Object.keys(localLists || {});
-    for (var i = 0; i < lKeys.length; i++) {
-      await upsertListNow(lKeys[i], localLists[lKeys[i]]);
+    for (var i = 0; i < plan.decks.length; i++) {
+      await upsertListNow(plan.decks[i].name, plan.decks[i].content);
     }
-    var nKeys = Object.keys(localNotes || {});
-    for (var j = 0; j < nKeys.length; j++) {
-      if (nKeys[j] !== RESULTS_KEY) {
-        await upsertNoteNow(nKeys[j], localNotes[nKeys[j]]);
-      }
+    for (var j = 0; j < plan.notes.length; j++) {
+      await upsertNoteNow(plan.notes[j].name, plan.notes[j].content);
     }
+    return plan.skipped || 0;
   }
 
   // ─── Debounced List & Note Sync ──────────────────────────────────────────
@@ -943,6 +1054,15 @@
   async function renameFolder(folderId, name) { if(!client||!currentUser)return false; var res=await client.from('folders').update({name:String(name||'').trim().slice(0,80)}).eq('id',folderId).eq('user_id',currentUser.id); return !res.error; }
   async function deleteFolder(kind, folderId, deleteFiles) { if(!client||!currentUser)return false; var table=kind==='deck'?'decks':'notes'; if(deleteFiles){var del=await client.from(table).delete().eq('folder_id',folderId).eq('user_id',currentUser.id); if(del.error)return false;} else {var upd=await client.from(table).update({folder_id:null}).eq('folder_id',folderId).eq('user_id',currentUser.id); if(upd.error)return false;} var res=await client.from('folders').delete().eq('id',folderId).eq('user_id',currentUser.id); return !res.error; }
   async function moveFolder(folderId,parentId){if(!client||!currentUser)return false;var res=await client.from('folders').update({parent_id:parentId||null}).eq('id',folderId).eq('user_id',currentUser.id);return !res.error;}
+  async function deleteMyData() {
+    if (!client || !currentUser) return { error: new Error('not signed in') };
+    var res = await client.rpc('delete_my_data');
+    if (!res.error) {
+      currentProfile = null; currentProfileUserId = null;
+      listIds = {}; noteIds = {}; pendingLists = {}; pendingNotes = {};
+    }
+    return res;
+  }
   window.cloudSync = {
     isAuthenticated: function () { return !!currentUser; },
     getUser: function () { return currentUser; },
@@ -967,7 +1087,8 @@
     setItemOrganization: setItemOrganization,
     renameFolder: renameFolder,
     deleteFolder: deleteFolder,
-    moveFolder: moveFolder
+    moveFolder: moveFolder,
+    deleteMyData: deleteMyData
   };
 
 

@@ -57,6 +57,13 @@
   /* Focus ring */
   --focus-ring: #6366F1;
 
+  /* Raised modal (item 81): settings, profile, help, playback.
+     Light stays white, raised above the #eef1f6 page; inputs keep
+     the surface-2 inset so they read as fields on the card. */
+  --modal-raised-bg: #ffffff;
+  --modal-raised-input-bg: #f8fafc;
+  --modal-raised-border: #cbd5e1;
+
   /* Overlay */
   --overlay-bg: rgba(15, 23, 42, 0.55);
 
@@ -117,6 +124,12 @@
   --sync-pill-bg:     #312e5e;
   --sync-pill-text:   #c9c2f5;
   --sync-pill-border: #4f46c8;
+
+  /* Raised modal (item 81): lighter violet card above the
+     #17142a page; inputs stay #232038 with a #4d4870 border. */
+  --modal-raised-bg: #2d2850;
+  --modal-raised-input-bg: #232038;
+  --modal-raised-border: #4d4870;
 
   --overlay-bg: rgba(23, 18, 43, 0.65);
 }

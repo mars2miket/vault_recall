@@ -1069,39 +1069,75 @@ input:focus {
   justify-content: space-between;
 }
 
+/* Item 83: plain text links, no pill container or padding bulk.
+   One sliding underline (.seg-underline, moved by main.js) marks
+   the active link; AI Governance sits outside the toggle, so it
+   keeps its own underline in the same style. */
 .seg-toggle {
+  position: relative;
   display: flex;
+  align-items: center;
   background: transparent;
-  padding: 3px;
-  gap: 4px;
+  border: none;
+  padding: 0;
+  gap: 20px;
 }
 .seg-btn {
   position: relative;
-  padding: 8px 12px;
+  padding: 6px 0;
   white-space: nowrap;
   text-align: center;
-  font-size: 15px;
-  font-weight: 600;
+  font-size: 14px;
+  font-weight: 500;
   border-radius: 0;
   background: transparent;
   border: none;
   color: var(--text-muted);
   cursor: pointer;
-  transition: color var(--dur-slow);
+  transition: color var(--dur-fast);
 }
-.seg-btn::after {
+.seg-btn:hover { color: var(--text-primary); }
+.seg-btn.active { color: var(--text-primary); font-weight: 700; }
+.seg-underline {
+  position: absolute;
+  left: 0;
+  bottom: 0;
+  width: 0;
+  height: 3px;
+  border-radius: 3px;
+  background: #8b7cff;
+  opacity: 0;
+  pointer-events: none;
+}
+.seg-underline.is-ready {
+  transition: left 0.35s ease, width 0.35s ease, opacity 0.2s ease;
+}
+.topbar-actions .seg-btn::after {
   content: "";
+  display: block;
   position: absolute;
   left: 0;
   bottom: 0;
   width: 100%;
-  height: 1px;
-  background-color: var(--focus-ring);
+  height: 3px;
+  border-radius: 3px;
+  background: #8b7cff;
   transform: scaleX(0);
   transform-origin: left;
+  transition: transform 0.35s ease;
 }
-.seg-btn.active { color: var(--focus-ring); }
-.seg-btn.active::after { animation: underline-draw 1s ease forwards; }
+.topbar-actions .seg-btn.active::after { transform: scaleX(1); }
+@media (prefers-reduced-motion: reduce) {
+  .seg-underline.is-ready,
+  .topbar-actions .seg-btn::after { transition: none; }
+}
+/* layout.css still carries the old pill nav (loaded before this
+   file); these equal-specificity rules remove it. */
+.desktop-study-nav .seg-toggle{background:transparent;border:none;border-radius:0;padding:0}
+.desktop-study-nav .seg-btn{border-radius:0;padding:6px 0}
+.desktop-study-nav .seg-btn.active{background:transparent;color:var(--text-primary)}
+.governance-nav-btn{background:transparent;border:none;border-radius:0;padding:6px 0}
+.governance-nav-btn.active{background:transparent;color:var(--text-primary)}
 
 /* ==========================================================================
    VIEW ROW + DROPDOWN
@@ -2543,3 +2579,45 @@ body.review-open #m-speed-popup{display:none!important}
 .deck-review-approve-blocked{color:#b45309;font-weight:600;margin:8px 0}
 [data-theme="dark"] .deck-review-approve-blocked{color:#fcd34d}
 #deck-review-modal .deck-review-section:has(> .deck-review-back){padding-top:0}
+
+/* Items 80-82 (2026-12-22).
+   Item 80: soft bottom shadow under the header/breadcrumb area on
+   AI Governance, same style as the Organize row shadow. */
+[data-view-mode="governance"] #app-breadcrumbs{position:relative;z-index:4;border-bottom:1px solid var(--border-color);box-shadow:0 6px 8px -6px rgba(90,61,240,.35)}
+[data-theme="dark"][data-view-mode="governance"] #app-breadcrumbs,[data-theme="dark"] [data-view-mode="governance"] #app-breadcrumbs{box-shadow:0 6px 8px -6px rgba(90,61,240,.55)}
+/* Item 81: settings, profile/account, help, and playback menu
+   cards sit one step lighter than the page (values in tokens.css).
+   Scoped by id, so other modals sharing .modal-card are unchanged.
+   Inputs and settings rows keep the darker field surface. */
+#settings-modal .modal-card,#role-modal .modal-card,
+#m-menu-popup,#m-speed-popup{background:var(--modal-raised-bg,var(--bg-surface));border-color:var(--modal-raised-border,var(--border-color))}
+#onboarding-hint.hint-card{background:var(--modal-raised-bg,var(--bg-surface))}
+#settings-modal .settings-row{background:var(--modal-raised-input-bg,var(--bg-surface-2));border-color:var(--modal-raised-border,var(--border-color))}
+#role-modal .ctrl-input{background-color:var(--modal-raised-input-bg,var(--control-bg));border-color:var(--modal-raised-border,var(--control-border))}
+/* Item 82: Back bar scoots up: slimmer padding and height, no gap
+   under it, and the heading/group below sits closer. Still sticky,
+   opaque, and pinned directly below the divider (item 77). */
+.deck-review-back{min-height:36px;margin-bottom:0;padding:4px 24px}
+#deck-review-admin-view > .deck-review-back{margin-bottom:0}
+.deck-review-back + .deck-review-subhead{margin-top:12px}
+.deck-review-back + .deck-review-group,
+.deck-review-back + .deck-review-summary{margin-top:12px}
+/* Item 85: Back still sat too low. The gap was the sticky head's
+   bottom padding above the divider, so trim that and the bar
+   itself; the bar stays flush under the divider (item 77). */
+.deck-review-sticky-head{padding-bottom:6px}
+.deck-review-back{min-height:32px;padding:2px 24px}
+.deck-review-back + .deck-review-subhead{margin-top:8px}
+.deck-review-back + .deck-review-group,
+.deck-review-back + .deck-review-summary{margin-top:8px}
+/* Item 86: AI Governance then Review showed both underlined.
+   Governance keeps .active under the Review sheet; while Review
+   is open (header class from main.js) its underline and active
+   weight stand down so only Review reads active. Closing Review
+   removes the class and the Governance underline returns. */
+.top-sticky-bar.review-nav-active .governance-nav-btn{color:var(--text-muted);font-weight:500}
+.top-sticky-bar.review-nav-active .governance-nav-btn.active::after{transform:scaleX(0)}
+/* Mobile Back click timeout: when the sheet scrolls the Back bar
+   into view programmatically, keep it clear of the sticky head
+   instead of aligning it underneath the head. */
+.deck-review-back{scroll-margin-top:calc(var(--deck-review-head-h,168px) + 40px)}
