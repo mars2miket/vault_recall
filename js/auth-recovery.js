@@ -50,11 +50,60 @@
     var label = document.createElement('label');
     label.className = 'ctrl-label';
     label.textContent = 'New password';
+    var field = document.createElement('div');
+    field.className = 'password-field';
     var input = document.createElement('input');
+    input.id = 'set-password-input';
     input.type = 'password';
     input.className = 'ctrl-input';
     input.autocomplete = 'new-password';
     input.placeholder = 'At least 8 characters';
+    label.htmlFor = 'set-password-input';
+    var eye = document.createElement('button');
+    eye.type = 'button';
+    eye.id = 'set-password-eye';
+    eye.className = 'password-eye-btn';
+    eye.setAttribute('aria-label', 'Show password');
+    eye.setAttribute('aria-pressed', 'false');
+    var svgNs = 'http://www.w3.org/2000/svg';
+    function makeEyeIcon(className, pathData, extra) {
+      var svg = document.createElementNS(svgNs, 'svg');
+      svg.setAttribute('class', className);
+      svg.setAttribute('viewBox', '0 0 24 24');
+      svg.setAttribute('width', '18');
+      svg.setAttribute('height', '18');
+      svg.setAttribute('fill', 'none');
+      svg.setAttribute('stroke', 'currentColor');
+      svg.setAttribute('stroke-width', '2');
+      svg.setAttribute('stroke-linecap', 'round');
+      svg.setAttribute('stroke-linejoin', 'round');
+      var path = document.createElementNS(svgNs, 'path');
+      path.setAttribute('d', pathData);
+      svg.appendChild(path);
+      if (extra) svg.appendChild(extra);
+      return svg;
+    }
+    var eyeCircle = document.createElementNS(svgNs, 'circle');
+    eyeCircle.setAttribute('cx', '12');
+    eyeCircle.setAttribute('cy', '12');
+    eyeCircle.setAttribute('r', '3');
+    var eyeLine = document.createElementNS(svgNs, 'line');
+    eyeLine.setAttribute('x1', '1');
+    eyeLine.setAttribute('y1', '1');
+    eyeLine.setAttribute('x2', '23');
+    eyeLine.setAttribute('y2', '23');
+    eye.append(
+      makeEyeIcon('icon-eye', 'M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z', eyeCircle),
+      makeEyeIcon('icon-eye-off', 'M17.94 17.94A10.07 10.07 0 0 1 12 20c-7 0-11-8-11-8a18.45 18.45 0 0 1 5.06-5.94M9.9 4.24A9.12 9.12 0 0 1 12 4c7 0 11 8 11 8a18.5 18.5 0 0 1-2.16 3.19M14.12 14.12A3 3 0 1 1 9.88 9.88', eyeLine)
+    );
+    eye.addEventListener('click', function () {
+      var visible = input.type === 'password';
+      input.type = visible ? 'text' : 'password';
+      eye.setAttribute('aria-pressed', String(visible));
+      eye.setAttribute('aria-label', visible ? 'Hide password' : 'Show password');
+      input.focus();
+    });
+    field.append(input, eye);
     var error = document.createElement('p');
     error.className = 'cloud-login-error';
     error.setAttribute('role', 'alert');
@@ -70,6 +119,8 @@
         error.textContent = 'Password must be at least 8 characters.';
         return;
       }
+      input.type = 'password';
+      eye.setAttribute('aria-pressed', 'false');
       save.disabled = true;
       try {
         await onSave(password);
@@ -82,7 +133,7 @@
       }
     });
     actions.appendChild(save);
-    card.append(title, desc, label, input, error, actions);
+    card.append(title, desc, label, field, error, actions);
     overlay.appendChild(card);
     document.body.appendChild(overlay);
     input.focus();

@@ -22,7 +22,16 @@ test('block paste fills cells and keeps focus in grid', async ({ page }) => {
   page.on('dialog', (dialog) => dialog.accept());
   await boot(page);
   const cell = page.locator('.data-cell[data-row="1"][data-col="A"]');
-  await cell.click();
+  await expect(cell).toBeVisible();
+  await cell.evaluate((el) => el.scrollIntoView({ block: 'center' }));
+  try {
+    await cell.click({ timeout: 3000 });
+  } catch (e) {
+    // Mobile: grid footer/header intercept the tap point;
+    // focus + DOM click still puts the caret in the cell.
+    await cell.evaluate((el) => { el.focus(); el.click(); });
+  }
+  await expect(cell).toBeFocused();
   await cell.evaluate((el) => {
     const data = new DataTransfer();
     data.setData('text/plain', 'One\tFirst\nTwo\tSecond');

@@ -646,6 +646,31 @@
         <h4 class="deck-review-subhead" data-i18n="drReviewAdmin">Admin actions</h4>
         <p class="deck-review-muted" data-i18n="drAdminIntro">Assign reviewers, invite reviewers, and track invites.</p>
       </section>
+      <section class="deck-review-section" id="deck-review-access-matrix-section">
+        <h4 data-i18n="drAccessMatrixTitle">Access matrix</h4>
+        <p class="deck-review-muted" data-i18n="drAccessMatrixIntro">Basic roles only: guest, signed-in user, reviewer, and admin. The server enforces each action; this table documents it.</p>
+        <p id="deck-review-access-matrix-you" class="deck-review-muted" role="status"></p>
+        <div class="access-matrix-wrap">
+          <table class="access-matrix" id="deck-review-access-matrix">
+            <thead><tr>
+              <th data-i18n="drAccessCapability">Capability</th>
+              <th data-i18n="drAccessGuest">Guest</th>
+              <th data-i18n="drAccessUser">User</th>
+              <th data-i18n="drAccessReviewer">Reviewer</th>
+              <th data-i18n="drAccessAdmin">Admin</th>
+            </tr></thead>
+            <tbody>
+              <tr><td data-i18n="drAccessLocal">Decks and notes on this device</td><td>✓</td><td>✓</td><td>✓</td><td>✓</td></tr>
+              <tr><td data-i18n="drAccessCloud">Cloud sync, own rows only</td><td>—</td><td>✓</td><td>✓</td><td>✓</td></tr>
+              <tr><td data-i18n="drAccessAi">AI feedback and AI panel</td><td>—</td><td>✓</td><td>✓</td><td>✓</td></tr>
+              <tr><td data-i18n="drAccessSubmit">Submit deck for review</td><td>—</td><td>✓</td><td>✓</td><td>✓</td></tr>
+              <tr><td data-i18n="drAccessAssigned">Review assigned decks</td><td>—</td><td>—</td><td data-i18n="drAccessAssignedOnly">Assigned only</td><td data-i18n="drAccessAssignedOnly">Assigned only</td></tr>
+              <tr><td data-i18n="drAccessAdminActions">Invite, assign, unassign reviewers</td><td>—</td><td>—</td><td>—</td><td>✓</td></tr>
+              <tr><td data-i18n="drAccessPrivacyEmail">Send privacy policy email</td><td>—</td><td>—</td><td>—</td><td>✓</td></tr>
+            </tbody>
+          </table>
+        </div>
+      </section>
       <section class="deck-review-section" id="deck-review-privacy-section">
         <h4 data-i18n="drPrivacyEmailTitle">Privacy policy email</h4>
         <p class="deck-review-muted" data-i18n="drPrivacyEmailIntro">Email every account when the Privacy Policy version changes. Each version is sent once.</p>
@@ -654,6 +679,7 @@
       </section>
       <section class="deck-review-section deck-review-invite-box" id="deck-review-invite-section">
         <h4 data-i18n="drInviteReviewer">Invite a reviewer</h4>
+        <p id="deck-review-invite-deck" class="deck-review-muted" role="status"></p>
         <label class="ctrl-label" for="deck-review-invite-email" data-i18n="drReviewerEmail">Reviewer email</label>
         <input id="deck-review-invite-email" class="ctrl-input deck-review-full" type="email" autocomplete="off" placeholder="expert@example.com" disabled />
         <p id="deck-review-invite-email-error" class="deck-review-field-error" role="alert" hidden></p>

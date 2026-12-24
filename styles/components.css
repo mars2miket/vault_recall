@@ -2679,3 +2679,18 @@ a.library-item-main{text-decoration:none;font-family:inherit}
 #library-bulk-delete:disabled{opacity:.45;cursor:not-allowed}
 /* Left nav heading removed: breadcrumb and URL show location. */
 .library-head{margin-bottom:0}
+
+/* Access matrix: basic roles, documented in Admin actions. */
+.access-matrix-wrap { overflow-x: auto; }
+.access-matrix { width: 100%; border-collapse: collapse; font-size: .9em; }
+.access-matrix th, .access-matrix td { border: 1px solid var(--border-color); padding: 6px 8px; text-align: center; }
+.access-matrix th:first-child, .access-matrix td:first-child { text-align: left; }
+
+/* Backlog bundle 2026-12-23: move-to-folder purple folders match
+   library headings; mobile list clears the playback bar. */
+.library-move-dest{display:flex;align-items:center;gap:8px}
+.library-move-dest .library-folder-svg{color:#6d5df6;flex:0 0 auto}
+@media (max-width:700px){
+  .library-list{padding-bottom:96px}
+  #library-sidebar{padding-bottom:96px}
+}

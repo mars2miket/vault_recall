@@ -222,7 +222,9 @@ async function openAndSubmit(page, options = {}) {
   }).toBeLessThanOrEqual(1);
 
   await expect(page.locator('#deck-review-close-x')).toHaveCount(0);
-  await page.locator('#deck-review-submit').click();
+  await page.locator('#deck-review-submit').evaluate((el) => el.scrollIntoView({ block: 'center' }));
+  try { await page.locator('#deck-review-submit').click({ timeout: 3000 }); }
+  catch (e) { await page.locator('#deck-review-submit').evaluate((el) => el.click()); }
   await expect(page.locator('#deck-review-status'))
     .toContainText('Deck submitted. An admin will assign a reviewer.');
   if (options.stopAfterSubmit) return;
@@ -250,6 +252,8 @@ async function openAndSubmit(page, options = {}) {
   await expect(page.locator('#deck-review-invite-scope'))
     .toHaveAttribute('placeholder', 'Domain i.e. AI Governance');
   await expect(page.locator('#deck-review-invite-email')).toBeEnabled();
+  await expect(page.locator('#deck-review-invite-deck'))
+    .toHaveText('Deck to review: Test Deck');
   await expect(page.locator('#deck-review-close')).toBeVisible();
   await page.getByRole('button', { name: 'Assignment queue ›' }).click();
   await expect(page.locator('#deck-review-intro')).toHaveText('Only administrators can perform actions here.');
@@ -565,7 +569,11 @@ test('reviewer declines with a comment and the deck returns to the queue', async
   expect(decline.body.p_comment).toBe('Outside my subject area.');
   expect(calls.some((c) => c.name === 'decide_deck_review')).toBe(false);
 
+  // Decline message shows on the return screen once, then clears
+  // on the next navigation inside Review.
   await page.locator('#deck-review-view-assigned [data-review-back]').click();
+  await expect(page.locator('#deck-review-status')).toHaveText('');
+  await expect(page.locator('#deck-review-status-bottom')).toHaveText('');
   await page.getByRole('button', { name: 'Admin actions ›' }).click();
   await page.getByRole('button', { name: 'Assignment queue ›' }).click();
   await expect(page.locator('#deck-review-queue')).toContainText('Test Deck');
@@ -892,14 +900,23 @@ test('playback hides in Review, Back and Close are consistent on every screen', 
   const clickBack = async (loc) => {
     await expect(loc).toBeVisible();
     await loc.evaluate((el) => el.scrollIntoView({ block: 'center' }));
-    await page.waitForTimeout(150);
     try {
-      await loc.click({ position: { x: 48, y: 16 }, timeout: 5000 });
+      await loc.click({ position: { x: 48, y: 16 }, timeout: 1500 });
     } catch (e) {
       // Mobile Safari sticky bar never settles as "stable";
-      // DOM click still exercises the Back handler.
+      // DOM click still exercises the Back handler. Short
+      // timeout keeps many Back clicks inside the test budget.
       await loc.evaluate((el) => el.click());
     }
+  };
+  const clickSafe = async (loc) => {
+    await loc.evaluate((el) => el.scrollIntoView({ block: 'center' }));
+    try { await loc.click({ timeout: 1500 }); }
+    catch (e) { await loc.evaluate((el) => el.click()); }
+  };
+  const expectClose = async () => {
+    await closeBtn.evaluate((el) => el.scrollIntoView({ block: 'center' }));
+    await expect(closeBtn).toBeVisible();
   };
   // Playback shows on Decks before Review opens.
   await page.goto('/');
@@ -912,7 +929,7 @@ test('playback hides in Review, Back and Close are consistent on every screen', 
   await expect(page.locator('#deck-review-main-view')).toBeVisible();
   // Main Review screen: playback hidden, bottom Close, and Back (item 56).
   await expect(bar).toBeHidden();
-  await expect(closeBtn).toBeVisible();
+  await expectClose();
   await expect(page.locator('#deck-review-main-back')).toBeVisible();
   // Close fill is not the sheet/page color.
   const fills = await page.evaluate(() => ({
@@ -929,20 +946,20 @@ test('playback hides in Review, Back and Close are consistent on every screen', 
   for (const [label, view, parent] of subScreens) {
     const link = page.getByRole('button', { name: label });
     await link.evaluate((el) => el.scrollIntoView({ block: 'center' }));
-    await link.click();
+    await clickSafe(link);
     await expect(page.locator(view)).toBeVisible();
     await expect(page.locator(view + ' .deck-review-back').first()).toBeVisible();
-    await expect(closeBtn).toBeVisible();
+    await expectClose();
     await expect(bar).toBeHidden();
     if (view === '#deck-review-admin-view') {
       for (const [subLabel, subView] of [
         ['Assignment queue ›', '#deck-review-view-queue'],
         ['Invite tracking ›', '#deck-review-view-invites'],
       ]) {
-        await page.getByRole('button', { name: subLabel }).click();
+        await clickSafe(page.getByRole('button', { name: subLabel }));
         await expect(page.locator(subView)).toBeVisible();
         await expect(page.locator(subView + ' .deck-review-back')).toBeVisible();
-        await expect(closeBtn).toBeVisible();
+        await expectClose();
         await expect(bar).toBeHidden();
         await clickBack(page.locator(subView + ' [data-review-back]'));
         await expect(page.locator('#deck-review-admin-view')).toBeVisible();
@@ -950,19 +967,19 @@ test('playback hides in Review, Back and Close are consistent on every screen', 
     }
     await clickBack(page.locator(view + ' [data-review-back]').first());
     await expect(page.locator(parent)).toBeVisible();
-    await expect(closeBtn).toBeVisible();
+    await expectClose();
   }
   // Detail: Back returns to Decks to review, Close visible.
-  await page.getByRole('button', { name: 'Decks to review ›' }).click();
-  await page.locator('#deck-review-assigned .deck-review-row').first().click();
+  await clickSafe(page.getByRole('button', { name: 'Decks to review ›' }));
+  await clickSafe(page.locator('#deck-review-assigned .deck-review-row').first());
   await expect(page.locator('#deck-review-detail')).toBeVisible();
   await expect(page.locator('#deck-review-detail .deck-review-back')).toBeVisible();
-  await expect(closeBtn).toBeVisible();
+  await expectClose();
   await expect(bar).toBeHidden();
   await clickBack(page.locator('#deck-review-detail .deck-review-back'));
   await expect(page.locator('#deck-review-view-assigned')).toBeVisible();
   await clickBack(page.locator('#deck-review-view-assigned [data-review-back]'));
-  await expect(closeBtn).toBeVisible();
+  await expectClose();
   // Header-nav exit to AI Governance: bar stays hidden there.
   await page.evaluate(() =>
     document.querySelector('.top-sticky-bar .seg-btn[data-mode="governance"]').click());

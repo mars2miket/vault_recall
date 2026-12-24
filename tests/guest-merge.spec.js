@@ -119,9 +119,11 @@ test('guest merge imports new items and copies on name clash', async ({ page }) 
 
   // Same Deck is identical in cloud, so only 2 decks + 2 notes offer.
   await expect(page.locator('#confirm-modal-title'))
-    .toHaveText('Guest changes aren’t in your account.');
+    .toHaveText('Decks and notes from before you signed in');
   await expect(page.locator('#confirm-modal-message'))
-    .toContainText('Add them? (2 deck(s), 2 note(s))');
+    .toContainText('You made 2 deck(s) and 2 note(s) on this device before signing in.');
+  await expect(page.locator('#confirm-modal-message'))
+    .toContainText("Don't add leaves them only on this device.");
   await expect(page.locator('#confirm-modal-ok')).toHaveText('Add');
   await expect(page.locator('#confirm-modal-cancel'))
     .toHaveText("Don't add");
@@ -163,7 +165,7 @@ test('guest merge decline keeps cloud only and does not re-prompt', async ({ pag
   await page.goto('/');
 
   await expect(page.locator('#confirm-modal-title'))
-    .toHaveText('Guest changes aren’t in your account.');
+    .toHaveText('Decks and notes from before you signed in');
   await page.locator('#confirm-modal-cancel').click();
 
   // Hydration completes with cloud data only.

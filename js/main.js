@@ -348,6 +348,7 @@ document.addEventListener('click', function (e) {
   var selectedAssigned = false;
   var lastMine = null, lastAssigned = null, lastNotes = null, lastReviewers = null, lastInvites = null, lastQueue = null, lastAssignedAdmin = null;
   var lastStatus = null; // {key, isError, vars} so language switch can rerender
+  var statusCarried = false; // success shown on its return screen once
   // Item 48: the current review view lives in the URL hash
   // (#/review, #/review/my-requests, #/review/decks-to-review, #/review/admin,
   // #/review/admin/assignment-queue, #/review/admin/invite-tracking,
@@ -484,10 +485,12 @@ document.addEventListener('click', function (e) {
       .forEach(function (el) { el.textContent = ''; el.hidden = true; });
   }
   function setStatus(msg, isError) {
+    statusCarried = false;
     lastStatus = msg ? { raw: msg, isError: !!isError } : null;
     paintStatus(msg || '', isError);
   }
   function setStatusKey(key, fb, isError, vars) {
+    statusCarried = false;
     lastStatus = { key: key, fb: fb, isError: !!isError, vars: vars };
     paintStatus(t(key, fb, vars), isError);
   }
@@ -569,6 +572,12 @@ document.addEventListener('click', function (e) {
     currentEl.appendChild(text('strong', deck.name));
     if (parts[1]) currentEl.appendChild(document.createTextNode(parts[1]));
   }
+  function renderInviteDeck() {
+    var el = document.getElementById('deck-review-invite-deck');
+    if (!el) return;
+    el.textContent = t('drInviteDeck', 'Deck to review: {name}',
+      { name: currentDeck().name });
+  }
   function empty(el, msg) { el.replaceChildren(text('p', msg, 'deck-review-muted')); }
   var ADMIN_VIEWS = { admin: 1, invites: 1, queue: 1 };
   // Clickable breadcrumb trail: Home > Review > ... > current
@@ -628,7 +637,16 @@ document.addEventListener('click', function (e) {
     // Item 77: every route/view change drops the previous screen's
     // errors. Same-view re-renders (language change, detail draft
     // restore) keep them, so an error being read is not wiped.
-    if (view !== currentView) clearReviewErrors();
+    if (view !== currentView) {
+      clearReviewErrors();
+      // Success (e.g. decline) shows on the return screen once;
+      // the next navigation inside Review clears it instead of
+      // letting it follow the user across screens.
+      if (lastStatus && !lastStatus.isError) {
+        if (statusCarried) { lastStatus = null; paintStatus('', false); }
+        else statusCarried = true;
+      }
+    }
     currentView = view;
     document.getElementById('deck-review-main-view').hidden = view !== 'main';
     var adminView = document.getElementById('deck-review-admin-view');
@@ -643,6 +661,7 @@ document.addEventListener('click', function (e) {
     var closeRow = document.getElementById('deck-review-close-row');
     if (closeRow) closeRow.hidden = false;
     renderIntro(view);
+    renderInviteDeck();
     renderReviewBreadcrumbs(view);
     syncStickyHeadHeight();
     syncReviewRoute();
@@ -1197,6 +1216,7 @@ document.addEventListener('click', function (e) {
     var inviteSec = document.getElementById('deck-review-invite-section');
     if (inviteSec) inviteSec.hidden = false;
     applyAdminReadOnly();
+    loadAccessMatrixYou();
     loadPrivacyEmailStatus();
     var results = await Promise.all([
       isAdmin ? window.deckReview.listAssignableReviewers(null) : Promise.resolve([]),
@@ -1377,6 +1397,27 @@ document.addEventListener('click', function (e) {
     if (e.key === 'Escape' && modal.classList.contains('visible')) close();
   });
 
+
+  // Access matrix: basic roles only. The server RPC reports the
+  // signed-in user's role from reviewer_invite_admins and
+  // deck_reviewers; the table above it is documentation, and every
+  // action is still enforced server-side.
+  async function loadAccessMatrixYou() {
+    var el = document.getElementById('deck-review-access-matrix-you');
+    if (!el) return;
+    var role = isAdmin ? 'admin' : 'user';
+    var c = window.supabaseClient;
+    if (c && typeof c.rpc === 'function') {
+      try {
+        var res = await c.rpc('get_my_access_capabilities');
+        if (!res.error && res.data && res.data.role) role = res.data.role;
+      } catch (e) { /* fall back to admin check above */ }
+    }
+    var label = role === 'admin' ? t('drAccessAdmin', 'Admin')
+      : role === 'reviewer' ? t('drAccessReviewer', 'Reviewer')
+      : t('drAccessUser', 'User');
+    el.textContent = t('drAccessYou', 'Your access: {role}', { role: label });
+  }
 
   // Privacy policy email: admin triggers one notification per policy
   // version. The Edge Function enforces admin, version match, and
@@ -1786,6 +1827,16 @@ document.addEventListener('click', function (e) {
     try { window.history.replaceState(null, '', '#/decks'); } catch (e) { /* hash stays */ }
     if (window.setState) window.setState({ viewMode: 'lists', noteActive: false });
     goMode('lists');
+    // Mobile: Decks list is the library sidebar; picking an item
+    // collapses it, so Home must reopen it instead of leaving the
+    // open deck/note workspace on screen.
+    var sb = document.getElementById('library-sidebar');
+    if (sb) {
+      sb.classList.remove('library-collapsed');
+      if (window.innerWidth <= 700 && sb.scrollIntoView) {
+        sb.scrollIntoView({ block: 'start' });
+      }
+    }
   }
   function goMode(mode) {
     var btn = document.querySelector('.seg-btn[data-mode="' + mode + '"]') ||

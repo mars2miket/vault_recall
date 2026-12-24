@@ -64,8 +64,8 @@
     cloudImportTitle: 'Import your local decks?',
     cloudImportBody: 'This account has no cloud decks yet. Import the decks and notes saved in this browser?',
     cloudImportBtn: 'Import',
-    cloudMergeTitle: 'Guest changes aren’t in your account.',
-    cloudMergeBody: 'Add them? ({decks} deck(s), {notes} note(s)) Nothing in your account will be overwritten.',
+    cloudMergeTitle: 'Decks and notes from before you signed in',
+    cloudMergeBody: 'You made {decks} deck(s) and {notes} note(s) on this device before signing in. Add copies them into your account and overwrites nothing. Don\'t add leaves them only on this device.',
     cloudMergeBtn: 'Add',
     cloudMergeDontAddBtn: "Don't add",
     cloudMergePartial: 'Some guest items were not added because your account is at its deck or note limit. They stay saved in this browser.',
@@ -921,6 +921,20 @@
   async function signOut() {
     if (!client) return;
     await flushPending();
+    // Preserve collapsed-folder state across sign-out: remember the
+    // account and mirror its collapsed set to the guest/legacy keys
+    // the signed-out render reads. Sign-out must not clear it.
+    try {
+      if (currentUser && currentUser.id) {
+        localStorage.setItem('vault-recall:lastAccountId', currentUser.id);
+        var rawCollapsed = localStorage.getItem(
+          'vault-recall:collapsedFolders:' + currentUser.id);
+        if (rawCollapsed != null) {
+          localStorage.setItem('vault-recall:collapsedFolders:guest', rawCollapsed);
+          localStorage.setItem('vault-recall:collapsedFolders', rawCollapsed);
+        }
+      }
+    } catch (e) { /* storage unavailable; account key still kept */ }
     await client.auth.signOut();
     currentUser = null;
     hydrationPromise = null;
