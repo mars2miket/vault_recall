@@ -556,7 +556,8 @@ document.addEventListener('click', function (e) {
   }
   function applyAdminReadOnly() {
     ['deck-review-invite-email', 'deck-review-invite-scope',
-     'deck-review-invite-basis', 'deck-review-invite-submit']
+     'deck-review-invite-basis', 'deck-review-invite-submit',
+     'deck-review-privacy-email-submit']
       .forEach(function (id) { adminGate(document.getElementById(id)); });
   }
   // Current-deck line with the deck name bold.
@@ -1196,6 +1197,7 @@ document.addEventListener('click', function (e) {
     var inviteSec = document.getElementById('deck-review-invite-section');
     if (inviteSec) inviteSec.hidden = false;
     applyAdminReadOnly();
+    loadPrivacyEmailStatus();
     var results = await Promise.all([
       isAdmin ? window.deckReview.listAssignableReviewers(null) : Promise.resolve([]),
       window.deckReview.listMyReviewRequests(),
@@ -1373,6 +1375,71 @@ document.addEventListener('click', function (e) {
   modal.addEventListener('click', function (e) { if (e.target === modal) close(); });
   document.addEventListener('keydown', function (e) {
     if (e.key === 'Escape' && modal.classList.contains('visible')) close();
+  });
+
+
+  // Privacy policy email: admin triggers one notification per policy
+  // version. The Edge Function enforces admin, version match, and
+  // duplicate prevention; this only calls it and shows status.
+  var PRIVACY_POLICY_VERSION = '2026-12.4';
+  var privacyEmailBtn = document.getElementById('deck-review-privacy-email-submit');
+  var privacyEmailStatus = document.getElementById('deck-review-privacy-email-status');
+  function setPrivacyEmailStatus(msg) {
+    if (privacyEmailStatus) privacyEmailStatus.textContent = msg || '';
+  }
+  async function loadPrivacyEmailStatus() {
+    if (!privacyEmailStatus || !isAdmin) return;
+    var c = window.supabaseClient;
+    if (!c || typeof c.rpc !== 'function') return;
+    try {
+      var res = await c.rpc('get_privacy_policy_notification_status');
+      if (res.error) throw res.error;
+      if (!res.data) {
+        setPrivacyEmailStatus(t('drPrivacyEmailNone', 'No privacy policy email has been sent yet.'));
+        return;
+      }
+      setPrivacyEmailStatus(t('drPrivacyEmailStatus',
+        'Last privacy email: version {version}, {status}, {sent} sent, {failed} failed.',
+        { version: res.data.policyVersion, status: res.data.status,
+          sent: res.data.sentCount, failed: res.data.failedCount }));
+    } catch (e) { /* status is best effort; sending still enforces server-side */ }
+  }
+  if (privacyEmailBtn) privacyEmailBtn.addEventListener('click', async function () {
+    privacyEmailBtn.disabled = true;
+    setPrivacyEmailStatus(t('drPrivacyEmailSending', 'Sending privacy policy email…'));
+    try {
+      var c = window.supabaseClient;
+      if (!c) throw new Error('Supabase client unavailable.');
+      var sessionRes = await c.auth.getSession();
+      var token = sessionRes && sessionRes.data && sessionRes.data.session &&
+        sessionRes.data.session.access_token;
+      if (!token) throw new Error(t('drSignInFirst', 'Sign in before submitting a deck for review.'));
+      var base = c.supabaseUrl || window.SUPABASE_URL;
+      if (!base) throw new Error('Supabase URL missing.');
+      var res = await fetch(base.replace(/\/$/, '') + '/functions/v1/notify-privacy-policy', {
+        method: 'POST',
+        headers: { 'content-type': 'application/json', authorization: 'Bearer ' + token },
+        body: JSON.stringify({ policy_version: PRIVACY_POLICY_VERSION })
+      });
+      var data = await res.json().catch(function () { return null; });
+      if (!res.ok) throw new Error((data && data.error) || 'Privacy email failed.');
+      if (data.alreadyNotified) {
+        setPrivacyEmailStatus(t('drPrivacyEmailAlready',
+          'Privacy policy {version} was already emailed ({sent} sent).',
+          { version: data.policyVersion, sent: data.sentCount }));
+      } else if (data.failedCount > 0) {
+        setPrivacyEmailStatus(t('drPrivacyEmailPartial',
+          'Privacy policy {version}: {sent} sent, {failed} failed. Click again to retry the failures.',
+          { version: data.policyVersion, sent: data.sentCount, failed: data.failedCount }));
+      } else {
+        setPrivacyEmailStatus(t('drPrivacyEmailDone',
+          'Privacy policy {version} emailed to {sent} of {total} accounts.',
+          { version: data.policyVersion, sent: data.sentCount, total: data.recipientCount }));
+      }
+    } catch (e) {
+      setPrivacyEmailStatus(e.message);
+    }
+    privacyEmailBtn.disabled = !isAdmin;
   });
 
   var inviteBtn = document.getElementById('deck-review-invite-submit');
