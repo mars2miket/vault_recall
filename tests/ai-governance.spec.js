@@ -289,4 +289,29 @@ test.describe('Menu exclusivity', () => {
     await context.close();
   });
 
+test('governance page scrolls on mobile', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await boot(page);
+  await openSection(page, 'governance');
+  const ws = page.locator('#governance-workspace');
+  await expect(ws).toBeVisible();
+  await expect(ws.locator('.gov-card')).toHaveCount(7);
+  const metrics = await ws.evaluate((el) => {
+    const before = el.scrollTop;
+    el.scrollTop = el.scrollHeight;
+    return {
+      scrollHeight: el.scrollHeight,
+      clientHeight: el.clientHeight,
+      before,
+      after: el.scrollTop,
+      overflowY: getComputedStyle(el).overflowY,
+      touchAction: getComputedStyle(el).touchAction,
+    };
+  });
+  expect(metrics.scrollHeight).toBeGreaterThan(metrics.clientHeight);
+  expect(metrics.after).toBeGreaterThan(metrics.before);
+  expect(metrics.overflowY).toBe('auto');
+  expect(metrics.touchAction).toBe('pan-y');
+});
+
 });
