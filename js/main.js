@@ -1709,6 +1709,17 @@ document.addEventListener('click', function (e) {
     var v = (window.__i18n__ && window.__i18n__.t) ? window.__i18n__.t(key) : null;
     return (v && v !== key) ? v : fb;
   }
+  function goHome() {
+    // Home always leaves the current deck/note tile route: clear
+    // pending item retries and the item hash first, otherwise a
+    // same-mode switch is a no-op and the item stays open.
+    if (typeof cancelItemRetries === 'function') cancelItemRetries();
+    pendingItem = null;
+    if (window.storage) window.storage.set('viewMode', 'lists');
+    try { window.history.replaceState(null, '', '#/decks'); } catch (e) { /* hash stays */ }
+    if (window.setState) window.setState({ viewMode: 'lists', noteActive: false });
+    goMode('lists');
+  }
   function goMode(mode) {
     var btn = document.querySelector('.seg-btn[data-mode="' + mode + '"]') ||
       document.querySelector('.mobile-nav-item[data-mode="' + mode + '"]');
@@ -1743,7 +1754,7 @@ document.addEventListener('click', function (e) {
     var mode = (window.getState && window.getState().viewMode) || 'lists';
     if (!MODES[mode]) mode = 'lists';
     render(document.getElementById('app-breadcrumbs'), [
-      { label: t('breadcrumbHome', 'Home'), mode: 'lists', onClick: function () { goMode('lists'); } },
+      { label: t('breadcrumbHome', 'Home'), mode: 'lists', onClick: function () { goHome(); } },
       { label: t(MODES[mode][0], MODES[mode][1]), mode: mode,
         onClick: function () { goMode(mode); } }
     ]);
@@ -1751,7 +1762,7 @@ document.addEventListener('click', function (e) {
       { label: t('breadcrumbHome', 'Home'), mode: 'lists', onClick: function () {
           var m = document.getElementById('settings-modal');
           if (m) { m.classList.remove('visible'); m.setAttribute('aria-hidden', 'true'); }
-          goMode('lists');
+          goHome();
         } },
       { label: t('settingsTitle', 'Settings'), mode: 'settings', onClick: function () {} }
     ]);

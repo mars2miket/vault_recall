@@ -2661,3 +2661,21 @@ a.library-item-main{text-decoration:none;font-family:inherit}
 /* FinOps status on the Usage tile face. */
 .gov-finops-alert{color:var(--state-warning,#b45309);font-weight:700}
 .gov-finops-blocked{color:var(--state-incorrect,#dc2626);font-weight:700}
+
+/* Bulk delete in Organize mode */
+#library-bulk-delete{width:100%;padding:10px;border-radius:10px;margin:8px 0}
+#library-bulk-delete:disabled{opacity:.45;cursor:not-allowed}
+
+/* Guest Add prompt: Add first, then Don't add. */
+#confirm-modal.guest-add-prompt .modal-actions{display:flex}
+#confirm-modal.guest-add-prompt #confirm-modal-ok{order:1}
+#confirm-modal.guest-add-prompt #confirm-modal-cancel{order:2}
+/* Bulk tools: Move selected and Delete selected on one level,
+   same font size. */
+.library-bulk-tools{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:0 0 6px}
+.library-bulk-tools[hidden]{display:none}
+.library-bulk-tools .library-move-choices{grid-column:1/-1}
+#library-bulk-move,#library-bulk-delete{width:100%;font-size:.9em;padding:6px 10px;margin:2px 0 6px;border-radius:10px;white-space:nowrap}
+#library-bulk-delete:disabled{opacity:.45;cursor:not-allowed}
+/* Left nav heading removed: breadcrumb and URL show location. */
+.library-head{margin-bottom:0}

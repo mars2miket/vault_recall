@@ -64,9 +64,10 @@
     cloudImportTitle: 'Import your local decks?',
     cloudImportBody: 'This account has no cloud decks yet. Import the decks and notes saved in this browser?',
     cloudImportBtn: 'Import',
-    cloudMergeTitle: 'Add your guest decks and notes?',
-    cloudMergeBody: 'This browser has {decks} guest deck(s) and {notes} guest note(s) that are not in your account. Add them? Nothing in your account will be overwritten; a guest item with the same name is added as a copy.',
-    cloudMergeBtn: 'Add to my account',
+    cloudMergeTitle: 'Guest changes aren’t in your account.',
+    cloudMergeBody: 'Add them? ({decks} deck(s), {notes} note(s)) Nothing in your account will be overwritten.',
+    cloudMergeBtn: 'Add',
+    cloudMergeDontAddBtn: "Don't add",
     cloudMergePartial: 'Some guest items were not added because your account is at its deck or note limit. They stay saved in this browser.',
     cloudMergeImportedSuffix: ' (imported)'
   };
@@ -457,9 +458,13 @@
     var suffix = t('cloudMergeImportedSuffix');
     if (suffix === 'cloudMergeImportedSuffix') suffix = ' (imported)';
     function uniqueName(base, taken) {
-      if (!(base in taken)) return base;
+      var lower = {};
+      Object.keys(taken).forEach(function (k) { lower[k.trim().toLowerCase()] = 1; });
+      if (!lower[base.trim().toLowerCase()]) return base;
       var candidate = base + suffix, n = 2;
-      while (candidate in taken) { candidate = base + suffix + ' ' + n; n++; }
+      while (lower[candidate.trim().toLowerCase()]) {
+        candidate = base + suffix + ' ' + n; n++;
+      }
       return candidate;
     }
     function collect(local, cloud, kind, skip) {
@@ -472,13 +477,26 @@
         // earlier "(imported)" copy with this content means merged.
         var norm = function (v) {
           return String(v || '').split('\n')
+            .map(function (line) { return line.replace(/[ \t]+$/, ''); })
             .filter(function (line) { return line.trim(); }).join('\n');
         };
-        if (norm(cloud[name]) === norm(content) ||
-            norm(cloud[name + suffix]) === norm(content)) return;
+        // Identical already in account under its own name or any
+        // earlier imported copy (including numbered copies from a
+        // previous Add) means merged: never copy it again.
+        var target0 = norm(content);
+        var already = Object.keys(cloud).some(function (cloudName) {
+          var cn = cloudName.trim().toLowerCase();
+          var bn = name.trim().toLowerCase();
+          var sn = suffix.trim().toLowerCase();
+          var isCopy = cn === bn || cn === bn + ' ' + sn ||
+            new RegExp('^' + bn.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') +
+              ' ' + sn.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + ' \\d+$').test(cn);
+          return isCopy && norm(cloud[cloudName]) === target0;
+        });
+        if (already) return;
         var target = uniqueName(name, taken);
         taken[target] = content;
-        out.push({ kind: kind, name: target, content: content });
+        out.push({ kind: kind, name: target, sourceName: name, content: content });
       });
       return out;
     }
@@ -488,11 +506,15 @@
       { '__TEST_RESULTS__': 1 });
     // The untouched default note is placeholder text, not guest work.
     notes = notes.filter(function (n) {
-      return !(n.name === displayGuestName('__DEFAULT_NOTE__', 'notes') &&
+      return !((n.sourceName || n.name) === displayGuestName('__DEFAULT_NOTE__', 'notes') &&
         n.content.trim() === 'Click Play to hear your notes read aloud.');
     });
     if (!decks.length && !notes.length) return null;
-    var fingerprint = guestFingerprint(decks.concat(notes));
+    // Fingerprint the guest source, not import targets, so Add and
+    // decline both record the same unchanged guest data.
+    var fingerprint = guestFingerprint(decks.concat(notes).map(function (e) {
+      return { kind: e.kind, name: e.sourceName || e.name, content: e.content };
+    }));
     if (guestMergeSeen(currentUser.id, fingerprint)) return null;
     // Respect the per-account caps (100 decks / 100 notes): import
     // what fits, report the rest instead of failing silently.
@@ -508,26 +530,40 @@
   }
 
   async function askMigrationPrompt(plan) {
+    // Prompt only after sign-in, never to a guest.
+    if (!currentUser) return false;
     // Never cover the invite/reset set-password modal; queue behind it.
     while (document.getElementById('set-password-modal')) {
       await new Promise(function (r) { setTimeout(r, 250); });
+      if (!currentUser) return false;
     }
     var body = t('cloudMergeBody')
       .replace('{decks}', String(plan.decks.length))
       .replace('{notes}', String(plan.notes.length));
     return new Promise(function (resolve) {
       if (typeof window.showConfirm === 'function') {
-        window.showConfirm(
-          t('cloudMergeTitle'), body, t('cloudMergeBtn'),
-          function () { resolve(true); }
-        );
+        var settled = false;
         var cancelBtn = document.getElementById('confirm-modal-cancel');
+        var oldCancelText = cancelBtn ? cancelBtn.textContent : '';
+        var modal = document.getElementById('confirm-modal');
+        if (modal) modal.classList.add('guest-add-prompt');
+        function done(v) {
+          if (settled) return; settled = true;
+          if (cancelBtn) cancelBtn.textContent = oldCancelText;
+          if (modal) modal.classList.remove('guest-add-prompt');
+          resolve(v);
+        }
         if (cancelBtn) {
           cancelBtn.addEventListener('click', function onCancel() {
             cancelBtn.removeEventListener('click', onCancel);
-            resolve(false);
+            done(false);
           });
         }
+        window.showConfirm(
+          t('cloudMergeTitle'), body, t('cloudMergeBtn'),
+          function () { done(true); }
+        );
+        if (cancelBtn) cancelBtn.textContent = t('cloudMergeDontAddBtn');
       } else {
         resolve(window.confirm(body));
       }

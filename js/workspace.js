@@ -187,17 +187,26 @@
     return 'vault-recall:collapsedFolders:' + (u && u.id ? u.id : 'guest');
   }
   function collapsedFolderKeys(){
+    // Union every key this browser may have written under: auth
+    // state at toggle time (guest vs account) must not lose the
+    // collapsed state after sign-in or reload.
+    var out = new Set();
     try{
-      var key = collapsedStorageKey();
-      var raw = localStorage.getItem(key);
-      if (raw === null) {
-        var legacy = localStorage.getItem('vault-recall:collapsedFolders');
-        if (legacy !== null) { localStorage.setItem(key, legacy); raw = legacy; }
-      }
-      return new Set(JSON.parse(raw || '[]'));
-    }catch(e){return new Set();}
+      [collapsedStorageKey(), 'vault-recall:collapsedFolders:guest',
+       'vault-recall:collapsedFolders'].forEach(function (key) {
+        try {
+          (JSON.parse(localStorage.getItem(key) || '[]') || [])
+            .forEach(function (k) { out.add(k); });
+        } catch (e) { /* ignore one bad key */ }
+      });
+    }catch(e){}
+    return out;
   }
-  function saveCollapsedFolderKeys(s){try{localStorage.setItem(collapsedStorageKey(),JSON.stringify(Array.from(s)));}catch(e){}}
+  function saveCollapsedFolderKeys(s){
+    var raw = JSON.stringify(Array.from(s));
+    try{localStorage.setItem(collapsedStorageKey(),raw);}catch(e){}
+    try{localStorage.setItem('vault-recall:collapsedFolders',raw);}catch(e){}
+  }
   function folderKey(kind,f){return kind+':'+String(f.name||'').toLowerCase();}
   function folderSvg(){var s=document.createElementNS('http://www.w3.org/2000/svg','svg');s.setAttribute('viewBox','0 0 24 24');s.setAttribute('class','library-folder-svg');s.setAttribute('aria-hidden','true');var path=document.createElementNS('http://www.w3.org/2000/svg','path');path.setAttribute('d','M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z');path.setAttribute('fill','none');path.setAttribute('stroke','currentColor');path.setAttribute('stroke-width','1.8');s.appendChild(path);return s;}
 
@@ -293,8 +302,8 @@
     return null; // blocked_deterministic / superseded: no badge
   }
   function renderLibrary() {
+    installNameGuard();
     var list = document.getElementById('library-list');
-    var title = document.getElementById('library-title');
     var sort = document.getElementById('library-sort');
     if (!list || !window.getState) return;
     var state = window.getState();
@@ -304,7 +313,6 @@
     var query = libraryQuery.trim().toLowerCase();
     var opened = lastOpenedMap();
 
-    if (title) title.textContent = libraryText(mode === 'notes' ? 'notes' : 'decks', mode === 'notes' ? 'Notes' : 'Decks');
     var activeTitle = document.getElementById('active-item-title');
     if (activeTitle) {
       var orgForTitle = window.libraryOrg ? window.libraryOrg.load() : { folders: [] };
@@ -419,11 +427,11 @@
         e.preventDefault();
         pickLibraryItem(mode, item.name);
       });
-      if (librarySelectMode) {
+      if (librarySelectMode && LOCKED.indexOf(item.name) === -1) {
         var check = document.createElement('input');
         check.type = 'checkbox'; check.className = 'library-select-check'; check.checked = librarySelected.has(item.name);
         check.setAttribute('aria-label', 'Select ' + item.display);
-        check.addEventListener('change', function () { check.checked ? librarySelected.add(item.name) : librarySelected.delete(item.name); if (window.__syncBulkMove) window.__syncBulkMove(); });
+        check.addEventListener('change', function () { check.checked ? librarySelected.add(item.name) : librarySelected.delete(item.name); if (window.__syncBulkMove) window.__syncBulkMove(); if (window.__syncBulkDelete) window.__syncBulkDelete(); });
         row.appendChild(check);
       }
       row.appendChild(main);
@@ -464,7 +472,248 @@
     renderLibrary();
   }
 
+  // Duplicate names: block create/rename to a name another deck or
+  // note already shows (trimmed, case-insensitive), including the
+  // Sample Deck / Sample Notes display names of the default items.
+  var nameGuard = null;
+  function displayNameTaken(mode, name, excludeKey) {
+    var state = window.getState();
+    var source = mode === 'notes' ? (state.notes || {}) : (state.lists || {});
+    var wanted = String(name || '').trim().toLowerCase();
+    return Object.keys(source).some(function (key) {
+      if (key === excludeKey) return false;
+      var shown = window.getDisplayName ? window.getDisplayName(key, mode) : key;
+      return String(shown).trim().toLowerCase() === wanted;
+    });
+  }
+  function showDuplicateAlert(mode) {
+    var key = mode === 'notes' ? 'errNoteExists' : 'errListExists';
+    var text = libraryText(key, mode === 'notes'
+      ? 'A note with that name already exists.'
+      : 'A deck with that name already exists.');
+    nameGuard = null;
+    // Notice on the shared confirm modal so the text is in the DOM.
+    // showAlert may not exist in modal.js; a native alert fallback
+    // would leave no visible message (and tests cannot see it).
+    if (typeof window.showConfirm === 'function' &&
+        document.getElementById('confirm-modal')) {
+      var cancel = document.getElementById('confirm-modal-cancel');
+      var input = document.getElementById('confirm-modal-input');
+      window.showConfirm('', text, libraryText('ok', 'OK'), function () {
+        if (cancel) cancel.hidden = false;
+      });
+      if (input) { input.value = ''; input.hidden = true; }
+      if (cancel) cancel.hidden = true;
+      var msg = document.getElementById('confirm-modal-message');
+      if (msg && msg.textContent !== text) msg.textContent = text;
+      return;
+    }
+    if (typeof window.showAlert === 'function') window.showAlert('', text);
+    else window.alert(text);
+  }
+  // Snapshot of keys, shown names, values, and active item, copied
+  // by value. State updates may mutate the previous lists/notes
+  // object in place, so prev.* cannot be trusted to lack new keys.
+  function snapshotLibrary() {
+    var state = window.getState ? window.getState() : {};
+    function snap(mode, source, active) {
+      var keys = Object.keys(source || {});
+      var shown = {};
+      var values = {};
+      keys.forEach(function (k) {
+        shown[k] = String(window.getDisplayName
+          ? window.getDisplayName(k, mode) : k).trim().toLowerCase();
+        values[k] = source[k];
+      });
+      return { keys: keys, shown: shown, values: values, active: active };
+    }
+    return {
+      lists: snap('lists', state.lists, state.activeList),
+      notes: snap('notes', state.notes, state.activeNote)
+    };
+  }
+  var librarySnapshot = null;
+  function guardBlocks(mode, raw, exclude) {
+    return !!(raw && String(raw).trim() &&
+      displayNameTaken(mode, raw, exclude));
+  }
+  // Layered guard. The create/rename prompt does not always go
+  // through window.showPrompt (it may use the confirm modal with
+  // an input, or its own modal), and the action/prompt functions
+  // can be replaced after init, so: re-wrap whatever is present
+  // on every render, wrap both prompt and confirm callbacks, and
+  // keep a state-subscription backstop that reverts a duplicate
+  // create/rename and shows the alert if every wrapper is bypassed.
+  function installNameGuard() {
+    if (typeof window.showPrompt === 'function' &&
+        !window.showPrompt._nameGuard) {
+      var origPrompt = window.showPrompt;
+      var promptWrapper = function (title, msg, def, cb) {
+        origPrompt(title, msg, def, function (raw) {
+          var guard = nameGuard; nameGuard = null;
+          if (guard && guardBlocks(guard.mode, raw, guard.exclude)) {
+            showDuplicateAlert(guard.mode);
+            return;
+          }
+          cb(raw);
+        });
+      };
+      promptWrapper._nameGuard = true;
+      window.showPrompt = promptWrapper;
+    }
+    if (typeof window.showConfirm === 'function' &&
+        !window.showConfirm._nameGuard) {
+      var origConfirm = window.showConfirm;
+      var confirmWrapper = function (title, msg, okLabel, cb) {
+        var rest = Array.prototype.slice.call(arguments, 4);
+        origConfirm.apply(null, [title, msg, okLabel, function (raw) {
+          var guard = nameGuard;
+          if (guard) {
+            var value = typeof raw === 'string' ? raw : null;
+            if (value === null) {
+              var input = document.getElementById('confirm-modal-input');
+              if (input && !input.hidden) value = input.value;
+            }
+            if (value !== null) {
+              nameGuard = null;
+              if (guardBlocks(guard.mode, value, guard.exclude)) {
+                showDuplicateAlert(guard.mode);
+                return;
+              }
+            }
+          }
+          if (typeof cb === 'function') cb(raw);
+        }].concat(rest));
+      };
+      confirmWrapper._nameGuard = true;
+      window.showConfirm = confirmWrapper;
+    }
+    [['lists', 'listActions', 'activeList'], ['notes', 'noteActions', 'activeNote']]
+      .forEach(function (cfg) {
+        var actions = window[cfg[1]];
+        if (!actions) return;
+        ['create', 'rename'].forEach(function (fn) {
+          if (typeof actions[fn] !== 'function' || actions[fn]._nameGuard) return;
+          var orig = actions[fn];
+          var wrapped = function () {
+            var state = window.getState();
+            librarySnapshot = snapshotLibrary();
+            nameGuard = { mode: cfg[0], at: Date.now(),
+              exclude: fn === 'rename' ? state[cfg[2]] : null,
+              snapshot: librarySnapshot };
+            return orig.apply(this, arguments);
+          };
+          wrapped._nameGuard = true;
+          actions[fn] = wrapped;
+        });
+      });
+    if (!installNameGuard._cancelWired) {
+      installNameGuard._cancelWired = true;
+      document.addEventListener('click', function (e) {
+        if (e.target && e.target.id === 'confirm-modal-cancel') {
+          nameGuard = null;
+        }
+      }, true);
+      document.addEventListener('keydown', function (e) {
+        if (e.key === 'Escape') nameGuard = null;
+      }, true);
+    }
+    if (window.subscribe && !installNameGuard._subscribed) {
+      installNameGuard._subscribed = true;
+      if (!librarySnapshot) librarySnapshot = snapshotLibrary();
+      window.subscribe(function (state, prev) {
+        if (installNameGuard._reverting) return;
+        if (document.documentElement.classList.contains('cloud-loading')) {
+          librarySnapshot = snapshotLibrary();
+          return;
+        }
+        var before = (nameGuard && nameGuard.snapshot) || librarySnapshot ||
+          snapshotLibrary();
+        var handled = false;
+        [['lists', state.lists, 'activeList'],
+         ['notes', state.notes, 'activeNote']]
+          .forEach(function (cfg) {
+            var mode = cfg[0], cur = cfg[1] || {};
+            var snap = before[mode];
+            var newKeys = Object.keys(cur).filter(function (k) {
+              return snap.keys.indexOf(k) === -1;
+            });
+            newKeys.forEach(function (key) {
+              var shown = String(window.getDisplayName
+                ? window.getDisplayName(key, mode) : key)
+                .trim().toLowerCase();
+              var dupOfSnap = snap.keys.some(function (k) {
+                return !(nameGuard && k === nameGuard.exclude) &&
+                  snap.shown[k] === shown;
+              });
+              var dupOfCur = Object.keys(cur).some(function (k) {
+                if (k === key) return false;
+                var other = window.getDisplayName
+                  ? window.getDisplayName(k, mode) : k;
+                return String(other).trim().toLowerCase() === shown;
+              });
+              if (!dupOfSnap && !dupOfCur) return;
+              var guard = nameGuard;
+              var guardLive = guard && guard.mode === mode &&
+                Date.now() - guard.at < 5 * 60 * 1000;
+              handled = true;
+              installNameGuard._reverting = true;
+              if (guardLive) {
+                // Create/rename bypassed the prompt wrappers, or
+                // state was mutated in place: remove the new key,
+                // restore a renamed-away key, and alert in the DOM.
+                var next = {};
+                Object.keys(cur).forEach(function (k) {
+                  if (k !== key) next[k] = cur[k];
+                });
+                var active = state[cfg[2]];
+                if (guard.exclude && !(guard.exclude in next) &&
+                    snap.keys.indexOf(guard.exclude) !== -1) {
+                  next[guard.exclude] = cur[key] !== undefined
+                    ? cur[key] : snap.values[guard.exclude];
+                  if (active === key) active = guard.exclude;
+                } else if (active === key) {
+                  active = snap.active in next ? snap.active
+                    : Object.keys(next)[0];
+                }
+                var patch = mode === 'notes'
+                  ? { notes: next, activeNote: active }
+                  : { lists: next, activeList: active,
+                      rows: window.parseList && next[active] !== undefined
+                        ? window.parseList(next[active]) : state.rows };
+                nameGuard = null;
+                window.setState(patch);
+                installNameGuard._reverting = false;
+                librarySnapshot = snapshotLibrary();
+                showDuplicateAlert(mode);
+                return;
+              }
+              // Import naming: an imported file whose name collides
+              // with a shown name (e.g. Sample Notes.txt) is renamed
+              // with a number instead of a second same-name file.
+              var n = 2, candidate = key + ' (' + n + ')';
+              while (candidate in cur || displayNameTaken(mode, candidate, key)) {
+                n++; candidate = key + ' (' + n + ')';
+              }
+              var renamed = {};
+              Object.keys(cur).forEach(function (k) {
+                renamed[k === key ? candidate : k] = cur[k];
+              });
+              var patch2 = mode === 'notes'
+                ? { notes: renamed, activeNote: state.activeNote === key ? candidate : state.activeNote }
+                : { lists: renamed, activeList: state.activeList === key ? candidate : state.activeList };
+              window.setState(patch2);
+              installNameGuard._reverting = false;
+              librarySnapshot = snapshotLibrary();
+            });
+          });
+        if (!handled) librarySnapshot = snapshotLibrary();
+      });
+    }
+  }
+
   function initLibrary() {
+    installNameGuard();
     var head=document.querySelector('.library-head'); var mobileNav=document.getElementById('mobile-nav'); if(head&&mobileNav&&window.innerWidth<=700){head.appendChild(mobileNav);var sb0=document.getElementById('library-sidebar');if(sb0)sb0.classList.remove('library-collapsed');document.querySelectorAll('.mobile-nav-item').forEach(function(item){item.addEventListener('click',function(){var sb=document.getElementById('library-sidebar');if(sb)sb.classList.remove('library-collapsed');});});}
     {var vr=document.querySelector('.view-row');var at=document.getElementById('active-item-title');var mg=document.getElementById('mgmt-menu-btn');if(vr&&at&&mg)vr.insertBefore(at,mg);}
     var navBtn2=document.getElementById('mobile-nav-btn'); var mgmtBtn=document.getElementById('mgmt-menu-btn');
@@ -472,7 +721,6 @@
     if(mgmtBtn)mgmtBtn.addEventListener('click',function(){var m=document.getElementById('mobile-nav-menu');if(m){m.classList.remove('open');m.style.display='';}});
     var mgmtGroup=document.getElementById('mgmt-group'); if(mgmtGroup&&!document.getElementById('mgmt-rename-btn')){var rb=document.createElement('button');rb.id='mgmt-rename-btn';rb.className='mgmt-btn';rb.type='button';rb.textContent='Rename';rb.addEventListener('click',function(){var pen=document.querySelector('.library-item.active .library-rename')||document.querySelector('.library-rename');if(pen)pen.click();});mgmtGroup.insertBefore(rb,mgmtGroup.firstChild);}
     setInterval(function(){var mode=window.getState().viewMode;var libraryMode=mode==='lists'||mode==='notes';var sb=document.getElementById('library-sidebar');if(sb)sb.classList.toggle('library-hidden-view',!libraryMode);var vr=document.querySelector('.view-row');if(vr)vr.style.display=libraryMode?'flex':'none';},250);
-    var libTitle=document.getElementById('library-title'); if(libTitle)libTitle.addEventListener('click',function(){if(window.innerWidth<=700){var sb=document.getElementById('library-sidebar');if(sb)sb.classList.toggle('library-collapsed');}});
     var search = document.getElementById('library-search');
     var sort = document.getElementById('library-sort');
     if (search) search.addEventListener('input', function () {
@@ -511,6 +759,7 @@
       librarySelectMode = !librarySelectMode;
       if (!librarySelectMode) librarySelected.clear();
       if (window.__syncBulkMove) window.__syncBulkMove();
+      if (window.__syncBulkDelete) window.__syncBulkDelete();
       selectModeBtn.textContent = librarySelectMode ? 'Organize Off' : 'Organize';
       var tools = document.getElementById('library-bulk-tools'); if (tools) tools.hidden = !librarySelectMode;
       renderLibrary();
@@ -544,6 +793,55 @@
       if(choices){choices.hidden=!choices.hidden; renderLibrary();}
     });
     syncBulkMove();
+    var bulkDelete = document.getElementById('library-bulk-delete');
+    function syncBulkDelete() {
+      if (!bulkDelete) return;
+      bulkDelete.disabled = librarySelected.size === 0;
+      bulkDelete.setAttribute('aria-disabled', String(librarySelected.size === 0));
+    }
+    window.__syncBulkDelete = syncBulkDelete;
+    if (bulkDelete) bulkDelete.addEventListener('click', function () {
+      var names = Array.from(librarySelected)
+        .filter(function (n) { return LOCKED.indexOf(n) === -1; });
+      if (!names.length) { syncBulkDelete(); return; }
+      var mode = window.getState().viewMode === 'notes' ? 'notes' : 'lists';
+      var doDelete = function () {
+        var state = window.getState();
+        var source = Object.assign({}, mode === 'notes' ? state.notes : state.lists);
+        names.forEach(function (n) { delete source[n]; });
+        if (window.libraryOrg) {
+          var org = window.libraryOrg.load();
+          var bucket = mode === 'notes' ? org.notes : org.decks;
+          names.forEach(function (n) { delete bucket[n]; });
+          window.libraryOrg.save(org);
+        }
+        librarySelected.clear();
+        if (mode === 'notes') {
+          if (!Object.keys(source).length) source['__DEFAULT_NOTE__'] = '';
+          var nextNote = state.activeNote in source
+            ? state.activeNote : Object.keys(source)[0];
+          window.setState({ notes: source, activeNote: nextNote, noteActive: true });
+        } else {
+          if (!Object.keys(source).length) source['__DEFAULT_LIST__'] = '';
+          var nextList = state.activeList in source
+            ? state.activeList : Object.keys(source)[0];
+          window.setState({ lists: source, activeList: nextList,
+            rows: window.parseList ? window.parseList(source[nextList]) : [{ a: '', b: '' }] });
+          if (typeof window.__gridRerender__ === 'function') window.__gridRerender__();
+        }
+        if (window.__syncBulkMove) window.__syncBulkMove();
+        syncBulkDelete();
+        renderLibrary();
+      };
+      var title = libraryText('libBulkDeleteTitle', 'Delete selected?');
+      var body = libraryText('libBulkDeleteBody',
+        'Delete {n} selected item(s)? This cannot be undone.')
+        .replace('{n}', String(names.length));
+      if (typeof window.showConfirm === 'function') {
+        window.showConfirm(title, body, libraryText('delete', 'Delete'), doDelete);
+      } else if (window.confirm(body)) doDelete();
+    });
+    syncBulkDelete();
     var bulkFav = document.getElementById('library-bulk-favorite');
     if (bulkFav) bulkFav.addEventListener('click', function () { bulkPatch({ is_favorite: true }); });
     var bulkArchive = document.getElementById('library-bulk-archive');

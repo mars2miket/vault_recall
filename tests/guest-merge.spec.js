@@ -119,9 +119,16 @@ test('guest merge imports new items and copies on name clash', async ({ page }) 
 
   // Same Deck is identical in cloud, so only 2 decks + 2 notes offer.
   await expect(page.locator('#confirm-modal-title'))
-    .toHaveText('Add your guest decks and notes?');
+    .toHaveText('Guest changes aren’t in your account.');
   await expect(page.locator('#confirm-modal-message'))
-    .toContainText('2 guest deck(s) and 2 guest note(s)');
+    .toContainText('Add them? (2 deck(s), 2 note(s))');
+  await expect(page.locator('#confirm-modal-ok')).toHaveText('Add');
+  await expect(page.locator('#confirm-modal-cancel'))
+    .toHaveText("Don't add");
+  // Add first, then Don't add.
+  const okBox = await page.locator('#confirm-modal-ok').boundingBox();
+  const cancelBox = await page.locator('#confirm-modal-cancel').boundingBox();
+  expect(okBox.x).toBeLessThan(cancelBox.x);
   await page.locator('#confirm-modal-ok').click();
 
   await expect.poll(() => cloud.decks.map((d) => d.name).sort()).toEqual([
@@ -156,7 +163,7 @@ test('guest merge decline keeps cloud only and does not re-prompt', async ({ pag
   await page.goto('/');
 
   await expect(page.locator('#confirm-modal-title'))
-    .toHaveText('Add your guest decks and notes?');
+    .toHaveText('Guest changes aren’t in your account.');
   await page.locator('#confirm-modal-cancel').click();
 
   // Hydration completes with cloud data only.
@@ -169,4 +176,29 @@ test('guest merge decline keeps cloud only and does not re-prompt', async ({ pag
   await expect.poll(() => page.evaluate(() =>
     Object.keys(window.getState().lists).length)).toBe(2);
   await expect(page.locator('#confirm-modal-title')).toBeHidden();
+});
+
+test('repeated Add creates no duplicates, even with numbered imported copies', async ({ page }) => {
+  const cloud = freshCloud();
+  // Earlier Add already copied the guest items; guest deck rows carry
+  // trailing tabs the cloud copy does not.
+  cloud.decks.push({ id: 'deck-3', name: 'Guest Deck' });
+  cloud.decks.push({ id: 'deck-4', name: 'Test Deck (imported) 2' });
+  cloud.rows.push({ id: 'r3', list_id: 'deck-3', a: 'Hola', b: 'Hello', row_order: 0 });
+  cloud.rows.push({ id: 'r4', list_id: 'deck-4', a: 'Guest front', b: 'Guest back', row_order: 0 });
+  cloud.notes.push({ id: 'note-2', title: 'Guest Note', content: 'guest note body' });
+  cloud.notes.push({ id: 'note-3', title: 'Cloud Note (imported)', content: 'guest version' });
+  await seedGuest(page);
+  await mockSupabase(page, cloud);
+  await page.goto('/');
+  await expect.poll(() => page.evaluate(() =>
+    Object.keys(window.getState().lists).length)).toBe(4);
+  await expect(page.locator('#confirm-modal-title')).toBeHidden();
+  expect(cloud.decks).toHaveLength(4);
+  expect(cloud.notes).toHaveLength(3);
+  await page.reload();
+  await expect.poll(() => page.evaluate(() =>
+    Object.keys(window.getState().lists).length)).toBe(4);
+  await expect(page.locator('#confirm-modal-title')).toBeHidden();
+  expect(cloud.decks).toHaveLength(4);
 });

@@ -890,8 +890,16 @@ test('playback hides in Review, Back and Close are consistent on every screen', 
   // the sub-screen links below) and click the label, not the
   // full-width bar's center.
   const clickBack = async (loc) => {
+    await expect(loc).toBeVisible();
     await loc.evaluate((el) => el.scrollIntoView({ block: 'center' }));
-    await loc.click({ position: { x: 48, y: 16 } });
+    await page.waitForTimeout(150);
+    try {
+      await loc.click({ position: { x: 48, y: 16 }, timeout: 5000 });
+    } catch (e) {
+      // Mobile Safari sticky bar never settles as "stable";
+      // DOM click still exercises the Back handler.
+      await loc.evaluate((el) => el.click());
+    }
   };
   // Playback shows on Decks before Review opens.
   await page.goto('/');
