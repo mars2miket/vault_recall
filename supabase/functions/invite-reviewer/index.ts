@@ -7,6 +7,13 @@
 // Resend. Existing accounts get a password-reset link instead, so the
 // same flow works for re-invites and testing.
 //
+// Record type: the admin picks Test (default) or Production in the
+// invite form. It is validated here, stamped on the invite row, and
+// inherited by the assignment and final decision. Production
+// requires an explicit subject area and qualification basis; the
+// client toggle alone is never trusted. Every invite also writes an
+// append-only decision-log row (invite_created / invite_resent).
+//
 // Secrets (Supabase dashboard -> Edge Functions -> Secrets):
 //   EMAIL_API_KEY   (required)
 //   EMAIL_FROM_ADDRESS (optional; default onboarding@resend.dev, which
@@ -103,6 +110,27 @@ Deno.serve(async (req) => {
   const qualificationBasis = clean(body.qualification_basis, 500);
   const deckName = clean(body.deck_name, 200);
   const redirectTo = clean(body.redirect_to, 500);
+  const recordType = clean(body.record_type, 20).toLowerCase() || "test";
+  if (recordType !== "test" && recordType !== "production") {
+    return json({ error: "Record type must be test or production." }, 400);
+  }
+  if (recordType === "production") {
+    // A production record counts publicly, so it needs a real
+    // subject area (not the testing default) and a qualification
+    // basis, checked server-side regardless of the client.
+    if (!subjectScope || subjectScope.toLowerCase() === "testing") {
+      return json(
+        { error: "Production invites need a subject area." },
+        400,
+      );
+    }
+    if (!qualificationBasis) {
+      return json(
+        { error: "Production invites need a qualification basis." },
+        400,
+      );
+    }
+  }
   if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
     return json({ error: "Enter a valid reviewer email." }, 400);
   }
@@ -200,21 +228,56 @@ Deno.serve(async (req) => {
   });
   if (upsertError) return json({ error: upsertError.message }, 500);
 
-  // 4b. Record the invite for admin tracking (best effort: a tracking
-  // failure must not block the invite itself).
-  async function recordInvite(status: string) {
-    const { error } = await admin.from("reviewer_invites").insert({
+  // 4b. Record the invite for admin tracking, stamped with the
+  // record type, and append the decision-log row. A tracking failure
+  // must not block the invite itself, but it is logged loudly; a
+  // decision-log failure is returned so the admin knows the trusted
+  // record has a gap.
+  async function recordInvite(
+    inviteStatus: string,
+  ): Promise<string | null> {
+    const { data: prior } = await admin
+      .from("reviewer_invites")
+      .select("id")
+      .eq("reviewer_id", reviewerId)
+      .limit(1);
+    const isResend = !!(prior && prior.length);
+    const { data, error } = await admin.from("reviewer_invites").insert({
       email,
       deck_name: deckName || null,
       subject_scope: subjectScope,
       qualification_basis: qualificationBasis,
       reviewer_id: reviewerId,
       invited_by: caller.id,
-      status,
+      status: inviteStatus,
+      record_type: recordType,
       sent_at: new Date().toISOString(),
       updated_at: new Date().toISOString(),
+    }).select("id").single();
+    if (error) {
+      console.error("Invite tracking insert failed:", error.message);
+      return error.message;
+    }
+    const { error: logError } = await admin.rpc("log_decision", {
+      p_actor_id: caller.id,
+      p_actor_role: "admin",
+      p_action: isResend ? "invite_resent" : "invite_created",
+      p_record_type: recordType,
+      p_deck_name: deckName || null,
+      p_invite_id: data?.id ?? null,
+      p_reviewer_id: reviewerId,
+      p_comment: inviteStatus === "failed"
+        ? "Invite email failed to send"
+        : null,
+      p_subject_scope: subjectScope,
+      p_qualification_basis: qualificationBasis,
+      p_evidence: { email, invite_status: inviteStatus },
     });
-    if (error) console.error("Invite tracking insert failed:", error.message);
+    if (logError) {
+      console.error("Decision log insert failed:", logError.message);
+      return logError.message;
+    }
+    return null;
   }
 
   // 5. Send the custom invite email through Resend.
@@ -265,6 +328,18 @@ Deno.serve(async (req) => {
     );
   }
 
-  await recordInvite("sent");
-  return json({ reviewer_id: reviewerId, status, email });
+  const recordError = await recordInvite("sent");
+  if (recordError) {
+    return json(
+      {
+        error:
+          "Invite email sent, but recording it failed: " + recordError,
+        reviewer_id: reviewerId,
+        status,
+        record_type: recordType,
+      },
+      500,
+    );
+  }
+  return json({ reviewer_id: reviewerId, status, email, record_type: recordType });
 });

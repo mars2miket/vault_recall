@@ -560,6 +560,8 @@ document.addEventListener('click', function (e) {
   function applyAdminReadOnly() {
     ['deck-review-invite-email', 'deck-review-invite-scope',
      'deck-review-invite-basis', 'deck-review-invite-submit',
+     'deck-review-invite-record-test',
+     'deck-review-invite-record-production',
      'deck-review-privacy-email-submit']
       .forEach(function (id) { adminGate(document.getElementById(id)); });
   }
@@ -579,6 +581,79 @@ document.addEventListener('click', function (e) {
       { name: currentDeck().name });
   }
   function empty(el, msg) { el.replaceChildren(text('p', msg, 'deck-review-muted')); }
+  // Decision log (append-only): one read-only row per recorded
+  // action. There are deliberately no edit or delete controls.
+  var DECISION_ACTIONS = {
+    invite_created: ['drActionInviteCreated', 'Invite created'],
+    invite_resent: ['drActionInviteResent', 'Invite resent'],
+    assigned: ['drActionAssigned', 'Assigned'],
+    unassigned: ['drActionUnassigned', 'Unassigned'],
+    declined: ['drActionDeclined', 'Declined'],
+    withdrawn: ['drActionWithdrawn', 'Withdrawn'],
+    approved: ['drActionApproved', 'Approved'],
+    rejected: ['drActionRejected', 'Rejected'],
+    question_flagged: ['drActionQuestionFlagged', 'Question flagged'],
+    reviewer_comment: ['drActionReviewerComment', 'Reviewer comment']
+  };
+  function recordTypeLabel(type) {
+    return type === 'production'
+      ? t('drRecordProduction', 'Production')
+      : t('drRecordTest', 'Test (UAT)');
+  }
+  function decisionRow(d, showDeck) {
+    var row = text('div', '', 'deck-review-row deck-review-decision-row');
+    var main = text('span', '', 'deck-review-row-main');
+    var entry = DECISION_ACTIONS[d.action] || [null, String(d.action || '').replace(/_/g, ' ')];
+    var actor = d.actor_name || d.actor_role || '';
+    main.appendChild(text('strong',
+      (showDeck && d.deck_name ? d.deck_name + ' — ' : '') +
+      t('drDecisionLine', '{action} · {actor} · {date} · {type}', {
+        action: entry[0] ? t(entry[0], entry[1]) : entry[1],
+        actor: actor,
+        date: fmtDate(d.created_at),
+        type: recordTypeLabel(d.record_type)
+      })));
+    if (d.action === 'question_flagged') {
+      main.appendChild(text('span',
+        t('drDecisionFlagLine', 'Flagged: {front} — {note}',
+          { front: d.question_front || '', note: d.comment || '' }),
+        'deck-review-decision-comment'));
+    } else if (d.comment) {
+      main.appendChild(text('span', d.comment, 'deck-review-decision-comment'));
+    }
+    row.appendChild(main);
+    return row;
+  }
+  function renderDecisionRows(el, rows, showDeck) {
+    if (!el) return;
+    el.replaceChildren();
+    if (!rows || !rows.length) {
+      empty(el, t('drDecisionLogEmpty', 'No decisions recorded yet.'));
+      return;
+    }
+    rows.forEach(function (d) { el.appendChild(decisionRow(d, showDeck)); });
+  }
+  // Decision history on the detail screen, loaded after render so a
+  // slow or unavailable log never blocks the review itself. The
+  // server limits rows to admins and people part of this request.
+  function loadDecisionHistory(requestId, host) {
+    if (!window.deckReview ||
+        typeof window.deckReview.listDecisionLogForRequest !== 'function') {
+      empty(host, t('drDecisionHistoryUnavailable',
+        'Decision history is unavailable right now.'));
+      return;
+    }
+    window.deckReview.listDecisionLogForRequest(requestId)
+      .then(function (rows) {
+        if (!selected || selected.id !== requestId) return;
+        renderDecisionRows(host, rows || [], false);
+      })
+      .catch(function () {
+        if (!selected || selected.id !== requestId) return;
+        empty(host, t('drDecisionHistoryUnavailable',
+          'Decision history is unavailable right now.'));
+      });
+  }
   var ADMIN_VIEWS = { admin: 1, invites: 1, queue: 1 };
   // Clickable breadcrumb trail: Home > Review > ... > current
   // screen. The Home crumb exits Review to Decks, same as Close.
@@ -785,6 +860,8 @@ document.addEventListener('click', function (e) {
     summary.appendChild(text('p', t('drStatusOnlyLine', 'Status: {status}', { status: statusLabel(r.status) }),
       'deck-review-muted deck-review-detail-status' + (statusClass ? ' ' + statusClass : '')));
     summary.appendChild(text('p', t('drReferenceId', 'Reference ID: …{ref}', { ref: String(r.content_hash || '').slice(-8) }), 'deck-review-muted deck-review-ref'));
+    summary.appendChild(text('p', t('drRecordTypeLine', 'Record type: {type}',
+      { type: recordTypeLabel(r.record_type) }), 'deck-review-muted deck-review-record-type'));
     if (r.decision_reason) {
       summary.appendChild(text('p', t('drDecisionReason', 'Decision reason: {reason}', { reason: r.decision_reason }), 'deck-review-summary-reason'));
     }
@@ -793,6 +870,13 @@ document.addEventListener('click', function (e) {
         { action: String(r.last_workflow_action || '').replace(/_/g, ' '), comment: r.last_workflow_comment }), 'deck-review-muted'));
     }
     detailEl.appendChild(summary);
+    var historyBox = text('div', '', 'deck-review-history');
+    historyBox.appendChild(text('h5', t('drDecisionHistory', 'Decision history'),
+      'deck-review-group-head'));
+    var historyList = text('div', '', 'deck-review-list deck-review-history-list');
+    historyBox.appendChild(historyList);
+    detailEl.appendChild(historyBox);
+    loadDecisionHistory(r.id, historyList);
     var cards = text('div', '', 'deck-review-cards');
     var flagged = {};
     // Item 78: any flagged question blocks Approve deck content
@@ -984,7 +1068,14 @@ document.addEventListener('click', function (e) {
           await window.deckReview.decideReview({
             requestId: r.id, decision: decision,
             reasonCode: reasonCode.value || null,
-            reason: finalReason, attestationAccepted: attest.checked
+            reason: finalReason, attestationAccepted: attest.checked,
+            flags: flagKeys.map(function (key) {
+              return {
+                index: Number(key),
+                front: flagged[key].front,
+                note: flagged[key].noteEl.value.trim()
+              };
+            })
           });
           detailDraft = null;
           setStatusKey(decision === 'approved' ? 'drApprovedMsg' : 'drRejectedMsg', 'Review ' + decision + '.');
@@ -1016,7 +1107,7 @@ document.addEventListener('click', function (e) {
     rows.forEach(function (inv) {
       var row = text('div', '', 'deck-review-row');
       row.appendChild(text('strong', inv.email));
-      row.appendChild(text('span', (inv.deck_name || t('drNoDeck', 'No deck')) + ' · ' + fmtDate(inv.sent_at) + ' · ' + inv.status));
+      row.appendChild(text('span', (inv.deck_name || t('drNoDeck', 'No deck')) + ' · ' + fmtDate(inv.sent_at) + ' · ' + inv.status + ' · ' + recordTypeLabel(inv.record_type)));
       var btn = text('button', t('drResend', 'Resend'), 'mgmt-btn'); btn.type = 'button';
       adminGate(btn);
       btn.addEventListener('click', async function () {
@@ -1024,7 +1115,8 @@ document.addEventListener('click', function (e) {
         try {
           await window.deckReview.inviteReviewer({
             email: inv.email, subjectScope: inv.subject_scope,
-            qualificationBasis: inv.qualification_basis, deckName: null
+            qualificationBasis: inv.qualification_basis, deckName: null,
+            recordType: inv.record_type || 'test'
           });
           setStatusKey('drInviteResent', 'Invite resent to {email}.', false, { email: inv.email });
           await load();
@@ -1226,7 +1318,10 @@ document.addEventListener('click', function (e) {
       isAdmin ? window.deckReview.listReviewerInvites() : Promise.resolve([]),
       isAdmin ? window.deckReview.listUnassignedReviewRequests() : Promise.resolve([]),
       isAdmin && window.deckReview.listAssignedReviewsAdmin
-        ? window.deckReview.listAssignedReviewsAdmin() : Promise.resolve([])
+        ? window.deckReview.listAssignedReviewsAdmin() : Promise.resolve([]),
+      isAdmin && window.deckReview.listDecisionLogAdmin
+        ? window.deckReview.listDecisionLogAdmin(100).catch(function () { return []; })
+        : Promise.resolve(null)
     ]);
     lastReviewers = results[0]; lastMine = results[1]; lastAssigned = results[2]; lastNotes = results[3]; lastInvites = results[4]; lastQueue = results[5]; lastAssignedAdmin = results[6];
     renderRequests(mineEl, results[1], false, t('drNoMine', 'No requests submitted yet.'));
@@ -1235,6 +1330,12 @@ document.addEventListener('click', function (e) {
     renderInvites(results[4]);
     renderQueue(results[5], results[0]);
     renderAssignedAdmin(results[6], results[0]);
+    var decisionLogEl = document.getElementById('deck-review-decision-log');
+    if (decisionLogEl) {
+      if (isAdmin) renderDecisionRows(decisionLogEl, results[7] || [], true);
+      else empty(decisionLogEl, t('drDecisionLogAdminOnly',
+        'Only administrators can see the full decision log.'));
+    }
     refreshPendingBadge();
     if (pendingDetailId) {
       var wanted = pendingDetailId;
@@ -1484,6 +1585,41 @@ document.addEventListener('click', function (e) {
   });
 
   var inviteBtn = document.getElementById('deck-review-invite-submit');
+  function inviteRecordType() {
+    var prod = document.getElementById('deck-review-invite-record-production');
+    return prod && prod.checked ? 'production' : 'test';
+  }
+  function resetInviteRecordType() {
+    var test = document.getElementById('deck-review-invite-record-test');
+    var prod = document.getElementById('deck-review-invite-record-production');
+    if (test) test.checked = true;
+    if (prod) prod.checked = false;
+  }
+  // Production confirmation on the shared confirm modal. Cancelling
+  // returns the toggle to Test, so a production record is always a
+  // deliberate, confirmed choice.
+  function confirmProduction() {
+    return new Promise(function (resolve) {
+      var message = t('drProductionConfirmBody',
+        'This invite, assignment, and final decision will be stamped Production and will count in public totals. Continue?');
+      if (typeof window.showConfirm !== 'function') {
+        resolve(window.confirm(message));
+        return;
+      }
+      var settled = false;
+      var cancel = document.getElementById('confirm-modal-cancel');
+      function done(v) {
+        if (!settled) { settled = true; resolve(v); }
+      }
+      if (cancel) cancel.addEventListener('click', function onCancel() {
+        cancel.removeEventListener('click', onCancel); done(false);
+      });
+      window.showConfirm(
+        t('drProductionConfirmTitle', 'Production record?'), message,
+        t('drProductionConfirmBtn', 'Use Production'),
+        function () { done(true); });
+    });
+  }
   function fieldError(id, msg) {
     var el = document.getElementById(id);
     if (el) { el.textContent = msg || ''; el.hidden = !msg; }
@@ -1501,8 +1637,17 @@ document.addEventListener('click', function (e) {
       document.getElementById('deck-review-invite-email').focus();
       return;
     }
+    var recordType = inviteRecordType();
+    var scopeValue = (document.getElementById('deck-review-invite-scope').value || '').trim();
+    if (recordType === 'production' &&
+        (!scopeValue || scopeValue.toLowerCase() === 'testing')) {
+      fieldError('deck-review-invite-scope-error',
+        t('drProductionScopeRequired', 'Production invites need a subject area.'));
+      document.getElementById('deck-review-invite-scope').focus();
+      return;
+    }
     try {
-      window.deckReview.validateReviewField(document.getElementById('deck-review-invite-scope').value || 'testing', 'Subject area');
+      window.deckReview.validateReviewField(scopeValue || 'testing', 'Subject area');
     } catch (e) {
       fieldError('deck-review-invite-scope-error', e.message);
       document.getElementById('deck-review-invite-scope').focus();
@@ -1513,6 +1658,10 @@ document.addEventListener('click', function (e) {
     } catch (e) {
       fieldError('deck-review-invite-basis-error', e.message);
       document.getElementById('deck-review-invite-basis').focus();
+      return;
+    }
+    if (recordType === 'production' && !await confirmProduction()) {
+      resetInviteRecordType();
       return;
     }
     inviteBtn.disabled = true;
@@ -1527,12 +1676,14 @@ document.addEventListener('click', function (e) {
         email: document.getElementById('deck-review-invite-email').value,
         subjectScope: document.getElementById('deck-review-invite-scope').value,
         qualificationBasis: document.getElementById('deck-review-invite-basis').value,
-        deckName: deck.name
+        deckName: deck.name,
+        recordType: recordType
       });
       try {
         await window.deckReview.submitDeckForReview({
           deckId: deckId, reviewerId: invited.reviewer_id,
-          deckName: deck.name, cards: deck.cards
+          deckName: deck.name, cards: deck.cards,
+          recordType: recordType
         });
         setStatusKey('drInviteSentAssigned', 'Invite sent and deck assigned for review.');
       } catch (assignErr) {

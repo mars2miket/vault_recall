@@ -2687,12 +2687,18 @@ a.library-item-main{text-decoration:none;font-family:inherit}
 .access-matrix th:first-child, .access-matrix td:first-child { text-align: left; }
 
 /* Backlog bundle 2026-12-23: move-to-folder purple folders match
-   library headings; mobile list clears the playback bar. */
+   library headings; mobile list clears the playback bar.
+   Gap fix 2026-12-24: the 96px bottom padding belongs on the
+   scrolling list only. It was also on #library-sidebar, so when
+   the library is collapsed to just the Decks/Notes bar on mobile,
+   96px of empty sidebar sat above the workspace and pushed the
+   title and content down. The list padding still lets the bottom
+   deck or note scroll clear of the playback bar when open. */
 .library-move-dest{display:flex;align-items:center;gap:8px}
 .library-move-dest .library-folder-svg{color:#6d5df6;flex:0 0 auto}
 @media (max-width:700px){
   .library-list{padding-bottom:96px}
-  #library-sidebar{padding-bottom:96px}
+  #library-sidebar.library-collapsed{padding-bottom:0}
 }
 
 /* Guest cleanup/layout bundle: workspace starts at top (no huge
@@ -2718,3 +2724,13 @@ a.library-item-main{text-decoration:none;font-family:inherit}
   .active-item-title{font-size:17px}
   .spreadsheet-grid .cell{font-size:15px}
 }
+
+/* Decision log + Test/Production record type */
+.deck-review-record-type{border:1px solid var(--border-color);border-radius:10px;padding:10px 12px;margin:6px 0 12px;display:grid;gap:6px}
+.deck-review-record-type legend{padding:0 6px;color:var(--text-primary);font-weight:600}
+.deck-review-record-type label{display:flex;gap:8px;align-items:center;color:var(--text-primary);cursor:pointer}
+.deck-review-record-type p{margin:0;font-size:.9em}
+.deck-review-history{margin:12px 0}
+.deck-review-decision-row{align-items:flex-start}
+.deck-review-decision-row .deck-review-row-main{display:grid;gap:2px}
+.deck-review-decision-comment{color:var(--text-muted);overflow-wrap:anywhere}

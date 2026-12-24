@@ -59,6 +59,30 @@
     catch (e) { return null; }
   }
 
+  // Public decision totals: Production approvals/rejections only.
+  // The RPC returns counts only — no deck names, people, comments,
+  // or flags — and test/UAT records never count.
+  var DECISION_KEY = 'vault-recall:decisionTotals';
+  function cachedDecisionTotals() {
+    try { return JSON.parse(localStorage.getItem(DECISION_KEY) || 'null'); }
+    catch (e) { return null; }
+  }
+  function fetchDecisionTotals(force) {
+    if (!window.supabaseClient ||
+        typeof window.supabaseClient.rpc !== 'function') return;
+    if (fetchDecisionTotals._done && !force) return;
+    fetchDecisionTotals._done = true;
+    window.supabaseClient.rpc('get_public_decision_totals').then(function (res) {
+      if (res && !res.error && res.data) {
+        try { localStorage.setItem(DECISION_KEY, JSON.stringify(res.data)); }
+        catch (e) { /* ignore */ }
+        if (window.getState && window.getState().viewMode === 'governance') {
+          renderGovernance();
+        }
+      }
+    }).catch(function () { /* cached copy still shown */ });
+  }
+
   function expandableCard(label, value, detail, detailLines, bgClass) {
     var card = el('section', 'gov-card' + (bgClass ? ' ' + bgClass : ''));
     var head = el('button', 'gov-card-head');
@@ -127,7 +151,9 @@
     var s = stats();
     if (!container || !s) return;
     var agg = cachedAggregates();
+    var decisionTotals = cachedDecisionTotals();
     fetchCiMetrics();
+    fetchDecisionTotals(false);
     if (!renderGovernance._cacheFetched && window.supabaseClient &&
         typeof window.supabaseClient.rpc === 'function') {
       renderGovernance._cacheFetched = true;
@@ -152,6 +178,7 @@
     refreshBtn.addEventListener('click', function () {
       if (!window.supabaseClient || typeof window.supabaseClient.rpc !== 'function') return;
       refreshBtn.disabled = true;
+      fetchDecisionTotals(true);
       window.supabaseClient.rpc('get_governance_aggregates').then(function (res) {
         refreshBtn.disabled = false;
         if (res && !res.error && res.data) {
@@ -220,6 +247,14 @@
         t('govPanelLine2', 'The other two AIs independently score that review'),
         t('govPanelLine3', 'The shadow gap is their disagreement: a small gap means agreement, a wide gap goes to a human first'),
         t('govPanelLine4', 'A human makes the final decision — the panel never approves or rejects a deck'),
+        decisionTotals
+          ? t('govDecisionTotalsLine',
+              'Production human decisions: {total} total · {approved} approved · {rejected} rejected (test records excluded)',
+              { total: Number(decisionTotals.total || 0).toLocaleString(),
+                approved: Number(decisionTotals.approved || 0).toLocaleString(),
+                rejected: Number(decisionTotals.rejected || 0).toLocaleString() })
+          : t('govDecisionTotalsRefresh',
+              'Refresh for production decision totals (test records excluded)'),
         panel && panel.repeatability
           ? t('govPanelRepeat', 'Repeat reviews of the same deck: {same} of {n} reached the same call',
               { same: panel.repeatability.sameCall, n: panel.repeatability.repeats })

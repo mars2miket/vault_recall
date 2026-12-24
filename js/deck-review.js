@@ -236,6 +236,13 @@
     var hashed = await hashDeck(input.deckName, input.cards);
 
     phase('preparing');
+    // Record type inherits from the admin invite. Production is
+    // re-validated server-side (admin plus a production invite with
+    // subject area and qualification basis); default is test.
+    var recordType = cleanText(input.recordType).toLowerCase() || 'test';
+    if (recordType !== 'test' && recordType !== 'production') {
+      throw new Error('Record type must be test or production.');
+    }
     var result = await callRpc('submit_deck_review', {
       p_deck_id: deckId,
       p_reviewer_id: reviewerId,
@@ -244,6 +251,7 @@
       p_content_hash: hashed.contentHash,
       p_review_standard_version: REVIEW_STANDARD_VERSION,
       p_previous_request_id: cleanText(input.previousRequestId) || null,
+      p_record_type: recordType,
     });
 
     // One-button flow: the AI panel runs right after human-review
@@ -285,6 +293,18 @@
     if (!isValidEmail(email)) {
       throw new Error('Enter a valid reviewer email.');
     }
+    // Test is the default. Production needs an explicit subject
+    // area (never the testing default) and a qualification basis;
+    // the Edge Function checks both again server-side.
+    var recordType = cleanText(input.recordType).toLowerCase() || 'test';
+    if (recordType !== 'test' && recordType !== 'production') {
+      throw new Error('Record type must be test or production.');
+    }
+    var subjectScope = cleanText(input.subjectScope);
+    if (recordType === 'production' &&
+        (!subjectScope || subjectScope.toLowerCase() === 'testing')) {
+      throw new Error('Production invites need a subject area.');
+    }
     var c = requireClient();
     var sessionRes = await c.auth.getSession();
     var token = sessionRes && sessionRes.data && sessionRes.data.session &&
@@ -297,9 +317,10 @@
       headers: { 'content-type': 'application/json', authorization: 'Bearer ' + token },
       body: JSON.stringify({
         email: email,
-        subject_scope: validateReviewField(cleanText(input.subjectScope) || 'testing', 'Subject scope'),
+        subject_scope: validateReviewField(subjectScope || 'testing', 'Subject scope'),
         qualification_basis: validateReviewField(input.qualificationBasis, 'Qualification basis'),
         deck_name: cleanText(input.deckName) || null,
+        record_type: recordType,
         redirect_to: window.location.origin + window.location.pathname,
       }),
     });
@@ -401,6 +422,18 @@
       reasonCode = null;
     }
 
+    // Structured per-question flags: each becomes its own immutable
+    // decision-log row server-side. Flagged questions block approval.
+    var flags = Array.isArray(input.flags) ? input.flags.map(function (f) {
+      return {
+        index: Number.isInteger(f && f.index) ? f.index : null,
+        front: cleanText(f && f.front),
+        note: validateReviewField(f && f.note, 'Flagged-question note'),
+      };
+    }) : [];
+    if (decision === 'approved' && flags.length) {
+      throw new Error('Resolve flagged questions before approving. You can still reject.');
+    }
     return callRpc('decide_deck_review', {
       p_request_id: requireText(input.requestId, 'Review request ID'),
       p_decision: decision,
@@ -408,6 +441,7 @@
       p_reason: reason,
       p_attestation_text: ATTESTATION_TEXT,
       p_review_standard_version: REVIEW_STANDARD_VERSION,
+      p_flags: flags,
     });
   }
 
@@ -455,6 +489,29 @@
     });
   }
 
+  // Decision history for one request. The server returns rows only
+  // to an admin or to someone part of that request.
+  async function listDecisionLogForRequest(requestId) {
+    await requireConsentedUser();
+    return callRpc('list_decision_log_for_request', {
+      p_request_id: requireText(requestId, 'Review request ID'),
+    });
+  }
+
+  // Full decision log, admin-only server-side.
+  async function listDecisionLogAdmin(limit) {
+    await requireConsentedUser();
+    return callRpc('list_decision_log_admin', {
+      p_limit: Number.isInteger(limit) ? limit : 100,
+    });
+  }
+
+  // Public aggregate totals, Production approvals/rejections only.
+  // No consent or sign-in needed; the RPC returns counts only.
+  async function getPublicDecisionTotals() {
+    return callRpc('get_public_decision_totals', {});
+  }
+
   async function listNotifications() {
     await requireConsentedUser();
     return callRpc('list_my_deck_review_notifications', {});
@@ -497,6 +554,9 @@
     unassignReview: unassignReview,
     revokeApprovedSnapshot: revokeApprovedSnapshot,
     getApprovedSnapshot: getApprovedSnapshot,
+    listDecisionLogForRequest: listDecisionLogForRequest,
+    listDecisionLogAdmin: listDecisionLogAdmin,
+    getPublicDecisionTotals: getPublicDecisionTotals,
     listNotifications: listNotifications,
     markNotificationRead: markNotificationRead,
   };

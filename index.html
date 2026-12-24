@@ -107,7 +107,7 @@
           <div class="onboarding-backdrop" id="onboarding-backdrop" aria-hidden="true" hidden></div>
           <div class="hint-card" id="onboarding-hint" hidden>
             <h4 data-i18n="onboardingTitle">Welcome to Vault Recall</h4>
-            <p data-i18n="onboardingBody">Build decks, get them expert-reviewed, and study with confidence. Turn any two-column list into a study deck.</p>
+            <p data-i18n="onboardingBody">Vault Recall helps you capture knowledge, verify it with experts and governed AI, and keep a trusted record of decisions. Build decks, get them expert-reviewed, and study with confidence. Turn any two-column list into a study deck.</p>
             <ul class="hint-list">
               <li data-i18n="onboardingBullet0">Add a term and definition to each row in Decks.</li>
               <li data-i18n="onboardingBullet1">Use Cards to flip through the deck and practice. Use Start Quiz when you are ready to test yourself and track what you missed.</li>
@@ -689,7 +689,18 @@
         <label class="ctrl-label" for="deck-review-invite-basis" data-i18n="drQualificationBasis">Qualification basis</label>
         <input id="deck-review-invite-basis" class="ctrl-input deck-review-full" type="text" autocomplete="off" data-i18n-placeholder="drQualificationPlaceholder" placeholder="Why they are qualified to review this deck" disabled />
         <p id="deck-review-invite-basis-error" class="deck-review-field-error" role="alert" hidden></p>
+        <fieldset class="deck-review-record-type">
+          <legend data-i18n="drRecordType">Record type</legend>
+          <label><input id="deck-review-invite-record-test" type="radio" name="deck-review-invite-record-type" value="test" checked disabled /> <span data-i18n="drRecordTest">Test (UAT)</span></label>
+          <label><input id="deck-review-invite-record-production" type="radio" name="deck-review-invite-record-type" value="production" disabled /> <span data-i18n="drRecordProduction">Production</span></label>
+          <p class="deck-review-muted" data-i18n="drRecordTypeIntro">Test records never count in public totals. Production needs a subject area and qualification basis, and the decision inherits this choice.</p>
+        </fieldset>
         <button id="deck-review-invite-submit" class="modal-btn confirm" type="button" data-i18n="drInviteAssign" disabled>Invite formal review</button>
+      </section>
+      <section class="deck-review-section" id="deck-review-decision-log-section">
+        <h4 data-i18n="drDecisionLogTitle">Decision log</h4>
+        <p class="deck-review-muted" data-i18n="drDecisionLogIntro">Append-only record of review decisions. Records cannot be edited or deleted here.</p>
+        <div id="deck-review-decision-log" class="deck-review-list"></div>
       </section>
       <nav class="deck-review-links" aria-label="Admin actions">
         <button class="mgmt-btn" type="button" data-review-view="queue" data-i18n="drAssignmentQueue">Assignment queue ›</button>

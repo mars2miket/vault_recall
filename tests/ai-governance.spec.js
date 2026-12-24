@@ -170,8 +170,11 @@ test('Usage provider names are bold and expanded dropdown stands out from page',
     await openSection(page, 'governance');
     await expect(page.locator('#governance-workspace')).toBeVisible();
     await page.waitForTimeout(1000);
-    // Only the read-only cached-aggregates RPC may fire on open.
-    expect(supabaseHits.every((u) => u.includes('get_cached_governance_aggregates'))).toBe(true);
+    // Only read-only public aggregate RPCs may fire on open:
+    // cached governance aggregates and Production decision totals.
+    expect(supabaseHits.every((u) =>
+      u.includes('get_cached_governance_aggregates') ||
+      u.includes('get_public_decision_totals'))).toBe(true);
     const text = await page.locator('#governance-workspace').innerText();
     expect(text).not.toMatch(/[^\s@]+@[^\s@]+\.[^\s@]+/);
   });
