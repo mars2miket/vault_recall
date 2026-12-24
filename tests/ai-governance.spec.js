@@ -326,10 +326,6 @@ test.describe('Public Control Map', () => {
     const grid = ws.locator('.gov-grid');
     await expect(map).toBeVisible();
     await expect(map).toContainText('Control Map');
-    // Wait for the stylesheet-backed artwork to be applied before
-    // reading computed style; CI can render the section first.
-    await expect.poll(() => map.evaluate((el) =>
-      getComputedStyle(el).backgroundImage)).toContain('gov-control-map.webp');
     await expect(map.locator('.gov-control-map-compass')).toHaveCount(0);
     const artworkAndType = await map.evaluate((el) => {
       const style = getComputedStyle(el);

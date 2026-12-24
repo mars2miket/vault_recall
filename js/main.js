@@ -347,7 +347,8 @@ document.addEventListener('click', function (e) {
   var detailReturnView = 'main';
   var selected = null;
   var selectedAssigned = false;
-  var lastMine = null, lastAssigned = null, lastNotes = null, lastReviewers = null, lastInvites = null, lastQueue = null, lastAssignedAdmin = null, lastClosedAdmin = null;
+  var lastMine = null, lastAssigned = null, lastNotes = null, lastReviewers = null, lastInvites = null, lastQueue = null, lastAssignedAdmin = null, lastClosedAdmin = null, lastDecisionLog = null;
+  var decisionVisibleCount = 20;
   var lastStatus = null; // {key, isError, vars} so language switch can rerender
   var statusCarried = false; // success shown on its return screen once
   // Item 48: the current review view lives in the URL hash
@@ -359,8 +360,8 @@ document.addEventListener('click', function (e) {
   // alias; new hashes always write my-requests. Internal view names
   // stay 'mine' etc. so markup, breadcrumbs, and data attributes are
   // untouched. replaceState keeps view changes out of browser history.
-  var REVIEW_SLUG = { mine: 'my-requests', assigned: 'decks-to-review', queue: 'admin/assignment-queue', invites: 'admin/invite-tracking' };
-  var REVIEW_VIEW = { 'my-requests': 'mine', mine: 'mine', 'decks-to-review': 'assigned', assigned: 'assigned', 'admin/assignment-queue': 'queue', queue: 'queue', 'admin/invite-tracking': 'invites', invites: 'invites' };
+  var REVIEW_SLUG = { mine: 'my-requests', assigned: 'decks-to-review', queue: 'admin/assignment-queue', invites: 'admin/invite-tracking', decisions: 'admin/decision-log' };
+  var REVIEW_VIEW = { 'my-requests': 'mine', mine: 'mine', 'decks-to-review': 'assigned', assigned: 'assigned', 'admin/assignment-queue': 'queue', queue: 'queue', 'admin/invite-tracking': 'invites', invites: 'invites', 'admin/decision-log': 'decisions', decisions: 'decisions' };
   function reviewSlug(view) { return REVIEW_SLUG[view] || view; }
   // Item 65: breadcrumb order, e.g. #/review/my-requests/detail/<id>.
   function detailHash(id, from) {
@@ -374,7 +375,7 @@ document.addEventListener('click', function (e) {
   var suppressRouteSync = false;
   function parseReviewRoute(hash) {
     if (hash === '#/review-queue') return { view: 'queue' }; // admin email deep link
-    var m = (hash || '').match(/^#\/review(?:\/(my-requests|mine|decks-to-review|assigned|admin\/assignment-queue|admin\/invite-tracking|admin|queue|invites))?$/);
+    var m = (hash || '').match(/^#\/review(?:\/(my-requests|mine|decks-to-review|assigned|admin\/assignment-queue|admin\/invite-tracking|admin\/decision-log|admin|queue|invites|decisions))?$/);
     if (m) return { view: REVIEW_VIEW[m[1]] || m[1] || 'main' };
     m = (hash || '').match(/^#\/review\/(my-requests|mine|decks-to-review|assigned)\/detail\/([^/]+)$/);
     if (m) return { view: 'detail', id: decodeURIComponent(m[2]),
@@ -638,6 +639,101 @@ document.addEventListener('click', function (e) {
     }
     rows.forEach(function (d) { el.appendChild(decisionRow(d, showDeck)); });
   }
+  function decisionActionLabel(action) {
+    var entry = DECISION_ACTIONS[action] ||
+      [null, String(action || '').replace(/_/g, ' ')];
+    return entry[0] ? t(entry[0], entry[1]) : entry[1];
+  }
+  function filteredDecisionRows() {
+    var rows = (lastDecisionLog || []).slice().sort(function (a, b) {
+      return String(b.created_at || '').localeCompare(String(a.created_at || ''));
+    });
+    var searchEl = document.getElementById('deck-review-decision-search');
+    var actionEl = document.getElementById('deck-review-decision-action');
+    var recordEl = document.getElementById('deck-review-decision-record');
+    var dateEl = document.getElementById('deck-review-decision-date');
+    var query = searchEl ? searchEl.value.trim().toLowerCase() : '';
+    var cutoff = null;
+    if (dateEl && dateEl.value === 'today') {
+      cutoff = new Date(); cutoff.setHours(0, 0, 0, 0);
+    } else if (dateEl && dateEl.value) {
+      cutoff = new Date(Date.now() - Number(dateEl.value) * 86400000);
+    }
+    return rows.filter(function (d) {
+      if (actionEl && actionEl.value && d.action !== actionEl.value) return false;
+      if (recordEl && recordEl.value && d.record_type !== recordEl.value) return false;
+      if (cutoff && new Date(d.created_at) < cutoff) return false;
+      if (!query) return true;
+      return [d.deck_name, d.actor_name, d.actor_role, d.action,
+        decisionActionLabel(d.action), d.comment, d.question_front,
+        recordTypeLabel(d.record_type)].join(' ').toLowerCase().indexOf(query) !== -1;
+    });
+  }
+  function renderDecisionLogPage() {
+    var recent = document.getElementById('deck-review-decision-log-recent');
+    var summary = document.getElementById('deck-review-decision-summary');
+    var list = document.getElementById('deck-review-decision-log');
+    var showing = document.getElementById('deck-review-decision-showing');
+    var more = document.getElementById('deck-review-decision-load-more');
+    var actionEl = document.getElementById('deck-review-decision-action');
+    if (!list) return;
+    if (!isAdmin) {
+      if (recent) recent.textContent = t('drDecisionLogAdminOnly',
+        'Only administrators can see the full decision log.');
+      empty(list, t('drDecisionLogAdminOnly',
+        'Only administrators can see the full decision log.'));
+      if (summary) summary.replaceChildren();
+      if (showing) showing.textContent = '';
+      if (more) more.hidden = true;
+      return;
+    }
+    var rows = lastDecisionLog || [];
+    if (recent) recent.textContent = t('drDecisionRecentCount',
+      '{n} recent records', { n: rows.length });
+    if (actionEl) {
+      var selectedAction = actionEl.value;
+      actionEl.replaceChildren();
+      var all = document.createElement('option');
+      all.value = ''; all.textContent = t('drDecisionAllActions', 'All actions');
+      actionEl.appendChild(all);
+      Object.keys(DECISION_ACTIONS).forEach(function (action) {
+        var option = document.createElement('option');
+        option.value = action;
+        option.textContent = decisionActionLabel(action);
+        actionEl.appendChild(option);
+      });
+      actionEl.value = selectedAction;
+    }
+    if (summary) {
+      var counts = [
+        ['drDecisionSummaryTotal', 'Total', rows.length],
+        ['drRecordProduction', 'Production',
+          rows.filter(function (d) { return d.record_type === 'production'; }).length],
+        ['drRecordTest', 'Test (UAT)',
+          rows.filter(function (d) { return d.record_type !== 'production'; }).length],
+        ['drActionHumanOverride', 'Override',
+          rows.filter(function (d) { return d.action === 'human_override'; }).length]
+      ];
+      summary.replaceChildren();
+      counts.forEach(function (item) {
+        var card = text('div', '', 'decision-log-summary-card');
+        card.appendChild(text('strong', String(item[2])));
+        card.appendChild(text('span', t(item[0], item[1])));
+        summary.appendChild(card);
+      });
+    }
+    var filtered = filteredDecisionRows();
+    var visible = filtered.slice(0, decisionVisibleCount);
+    if (!visible.length) {
+      empty(list, t('drDecisionNoMatches', 'No decision records match these filters.'));
+    } else {
+      list.replaceChildren();
+      visible.forEach(function (d) { list.appendChild(decisionRow(d, true)); });
+    }
+    if (showing) showing.textContent = t('drDecisionShowing',
+      'Showing {shown} of {total}', { shown: visible.length, total: filtered.length });
+    if (more) more.hidden = visible.length >= filtered.length;
+  }
   // Decision history on the detail screen, loaded after render so a
   // slow or unavailable log never blocks the review itself. The
   // server limits rows to admins and people part of this request.
@@ -659,7 +755,7 @@ document.addEventListener('click', function (e) {
           'Decision history is unavailable right now.'));
       });
   }
-  var ADMIN_VIEWS = { admin: 1, invites: 1, queue: 1 };
+  var ADMIN_VIEWS = { admin: 1, invites: 1, queue: 1, decisions: 1 };
   // Clickable breadcrumb trail: Home > Review > ... > current
   // screen. The Home crumb exits Review to Decks, same as Close.
   // Admin actions ends at Admin actions; the invite form lives on
@@ -682,7 +778,9 @@ document.addEventListener('click', function (e) {
       queue: [home, review, admin,
               ['queue', 'drAssignmentQueue', 'Assignment queue']],
       invites: [home, review, admin,
-              ['invites', 'drInviteTracking', 'Invite tracking']]
+              ['invites', 'drInviteTracking', 'Invite tracking']],
+      decisions: [home, review, admin,
+              ['decisions', 'drDecisionLogTitle', 'Decision log']]
     };
     var trail = trails[view];
     if (view === 'detail') {
@@ -701,6 +799,7 @@ document.addEventListener('click', function (e) {
         : crumb[0] === 'admin' ? '#/review/admin/assignment-queue'
         : crumb[0] === 'queue' ? '#/review/admin/assignment-queue'
         : crumb[0] === 'invites' ? '#/review/admin/invite-tracking'
+        : crumb[0] === 'decisions' ? '#/review/admin/decision-log'
         : window.location.hash;
       btn.setAttribute('data-breadcrumb-view', crumb[0]);
       if (i === trail.length - 1) btn.setAttribute('aria-current', 'page');
@@ -731,7 +830,7 @@ document.addEventListener('click', function (e) {
     document.getElementById('deck-review-main-view').hidden = view !== 'main';
     var adminView = document.getElementById('deck-review-admin-view');
     if (adminView) adminView.hidden = view !== 'admin';
-    ['mine', 'assigned', 'invites', 'queue'].forEach(function (name) {
+    ['mine', 'assigned', 'invites', 'queue', 'decisions'].forEach(function (name) {
       var el = document.getElementById('deck-review-view-' + name);
       if (el) el.hidden = view !== name;
     });
@@ -1419,7 +1518,7 @@ document.addEventListener('click', function (e) {
       isAdmin && window.deckReview.listAssignedReviewsAdmin
         ? window.deckReview.listAssignedReviewsAdmin() : Promise.resolve([]),
       isAdmin && window.deckReview.listDecisionLogAdmin
-        ? window.deckReview.listDecisionLogAdmin(100).catch(function () { return []; })
+        ? window.deckReview.listDecisionLogAdmin(500).catch(function () { return []; })
         : Promise.resolve(null),
       isAdmin && window.deckReview.listClosedReviewsAdmin
         ? window.deckReview.listClosedReviewsAdmin().catch(function () { return []; })
@@ -1433,12 +1532,8 @@ document.addEventListener('click', function (e) {
     renderQueue(results[5], results[0]);
     renderAssignedAdmin(results[6], results[0]);
     renderClosedAdmin(results[8]);
-    var decisionLogEl = document.getElementById('deck-review-decision-log');
-    if (decisionLogEl) {
-      if (isAdmin) renderDecisionRows(decisionLogEl, results[7] || [], true);
-      else empty(decisionLogEl, t('drDecisionLogAdminOnly',
-        'Only administrators can see the full decision log.'));
-    }
+    lastDecisionLog = isAdmin ? (results[7] || []) : null;
+    renderDecisionLogPage();
     refreshPendingBadge();
     if (pendingDetailId) {
       var wanted = pendingDetailId;
@@ -1590,7 +1685,22 @@ document.addEventListener('click', function (e) {
     if (lastQueue) renderQueue(lastQueue, lastReviewers);
     if (lastAssignedAdmin) renderAssignedAdmin(lastAssignedAdmin, lastReviewers);
     if (lastClosedAdmin) renderClosedAdmin(lastClosedAdmin);
+    renderDecisionLogPage();
     if (selected && !detailEl.hidden) showDetail(selected, selectedAssigned);
+  });
+  ['deck-review-decision-search', 'deck-review-decision-action',
+   'deck-review-decision-record', 'deck-review-decision-date'].forEach(function (id) {
+    var control = document.getElementById(id);
+    if (!control) return;
+    control.addEventListener(control.tagName === 'INPUT' ? 'input' : 'change', function () {
+      decisionVisibleCount = 20;
+      renderDecisionLogPage();
+    });
+  });
+  var decisionMore = document.getElementById('deck-review-decision-load-more');
+  if (decisionMore) decisionMore.addEventListener('click', function () {
+    decisionVisibleCount += 20;
+    renderDecisionLogPage();
   });
   modal.querySelectorAll('[data-review-view]').forEach(function (btn) {
     btn.addEventListener('click', function () { showView(btn.getAttribute('data-review-view')); });

@@ -200,7 +200,7 @@
       },
       {
         id: 'human', statusClass: 'live',
-        risk: ['govControlMapHumanRisk', 'AI makes the final decision'],
+        risk: ['govControlMapHumanRisk', 'AI decision without human accountability'],
         control: ['govControlMapHumanControl', 'Accountable human approval; wide AI panel gaps are flagged for review'],
         evidence: ['govControlMapHumanEvidence', 'Review workflow keeps approval and rejection with a human'],
         owner: ['govControlMapOwnerReviewer', 'Human reviewer'],

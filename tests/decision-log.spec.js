@@ -171,7 +171,7 @@ async function mockSupabase(page, calls, isAdmin, overrides = {}) {
     if (name === 'override_deck_review') result = { ...REQUEST, status: body.p_decision };
     if (name === 'remove_deck_review_from_queue') result = { ...REQUEST, status: 'removed_from_queue' };
     if (name === 'list_decision_log_for_request') result = overrides.history || HISTORY;
-    if (name === 'list_decision_log_admin') result = ADMIN_LOG;
+    if (name === 'list_decision_log_admin') result = overrides.adminLog || ADMIN_LOG;
     if (name === 'get_public_decision_totals') {
       result = { total: 3, approved: 2, rejected: 1 };
     }
@@ -271,12 +271,25 @@ test('detail shows decision history read-only with record type', async ({ page }
   expect(calls.some((c) => c.name === 'list_decision_log_for_request')).toBe(true);
 });
 
-test('admin sees the full decision log in Admin actions', async ({ page }) => {
+test('admin opens the full decision log from Admin actions', async ({ page }) => {
   const calls = [];
   await seed(page);
   await mockSupabase(page, calls, true);
   await openAdmin(page);
 
+  await expect(page.locator('#deck-review-decision-log-recent'))
+    .toHaveText('7 recent records');
+  await expect(page.locator('#deck-review-admin-view #deck-review-decision-log'))
+    .toHaveCount(0);
+  const matrixColors = await page.locator('#deck-review-access-matrix').evaluate((el) => ({
+    header: getComputedStyle(el.querySelector('th')).backgroundColor,
+    body: getComputedStyle(el.querySelector('td')).backgroundColor,
+  }));
+  expect(matrixColors.header).toBe('rgb(51, 42, 94)');
+  expect(matrixColors.body).toBe('rgb(68, 58, 120)');
+  await page.getByRole('button', { name: 'Decision log ›' }).click();
+  await expect(page.locator('#deck-review-view-decisions')).toBeVisible();
+  await expect(page).toHaveURL(/#\/review\/admin\/decision-log$/);
   const log = page.locator('#deck-review-decision-log');
   await expect(log).toContainText('Test Deck — Approved');
   await expect(log).toContainText('Other Deck — Rejected');
@@ -288,13 +301,56 @@ test('admin sees the full decision log in Admin actions', async ({ page }) => {
   expect(calls.some((c) => c.name === 'list_decision_log_admin')).toBe(true);
 });
 
+test('decision log pages 20 at a time and filters search, action, type, and date', async ({ page }) => {
+  const calls = [];
+  const rows = Array.from({ length: 25 }, (_, i) => ({
+    id: `page-${i}`,
+    action: i === 24 ? 'human_override' : 'approved',
+    actor_name: i === 24 ? 'Override Admin' : 'Expert Reviewer',
+    actor_role: i === 24 ? 'admin' : 'reviewer',
+    record_type: i % 2 ? 'test' : 'production',
+    created_at: new Date(Date.now() - i * 60000).toISOString(),
+    comment: i === 24 ? 'Needle comment' : `Record ${i}`,
+    deck_name: `Deck ${i}`,
+  }));
+  await seed(page);
+  await mockSupabase(page, calls, true, { adminLog: rows });
+  await openAdmin(page);
+  await page.getByRole('button', { name: 'Decision log ›' }).click();
+
+  await expect(page.locator('#deck-review-decision-summary')).toContainText('25');
+  await expect(page.locator('#deck-review-decision-log .deck-review-decision-row'))
+    .toHaveCount(20);
+  await expect(page.locator('#deck-review-decision-showing'))
+    .toHaveText('Showing 20 of 25');
+  await page.locator('#deck-review-decision-load-more').click();
+  await expect(page.locator('#deck-review-decision-log .deck-review-decision-row'))
+    .toHaveCount(25);
+  await expect(page.locator('#deck-review-decision-load-more')).toBeHidden();
+
+  await page.locator('#deck-review-decision-search').fill('Needle');
+  await expect(page.locator('#deck-review-decision-log .deck-review-decision-row'))
+    .toHaveCount(1);
+  await page.locator('#deck-review-decision-search').fill('');
+  await page.locator('#deck-review-decision-action').selectOption('human_override');
+  await expect(page.locator('#deck-review-decision-log')).toContainText('Override Admin');
+  await page.locator('#deck-review-decision-action').selectOption('');
+  await page.locator('#deck-review-decision-record').selectOption('test');
+  await expect(page.locator('#deck-review-decision-showing'))
+    .toHaveText('Showing 12 of 12');
+  await page.locator('#deck-review-decision-record').selectOption('');
+  await page.locator('#deck-review-decision-date').selectOption('7');
+  await expect(page.locator('#deck-review-decision-log .deck-review-decision-row'))
+    .toHaveCount(20);
+});
+
 test('non-admin never fetches the full decision log', async ({ page }) => {
   const calls = [];
   await seed(page);
   await mockSupabase(page, calls, false);
   await openAdmin(page);
 
-  await expect(page.locator('#deck-review-decision-log'))
+  await expect(page.locator('#deck-review-decision-log-recent'))
     .toContainText('Only administrators can see the full decision log.');
   await expect(page.locator('#deck-review-invite-record-production'))
     .toBeDisabled();
