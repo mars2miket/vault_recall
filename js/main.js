@@ -340,13 +340,14 @@ document.addEventListener('click', function (e) {
   var invitesEl = document.getElementById('deck-review-invites');
   var queueEl = document.getElementById('deck-review-queue');
   var assignedAdminEl = document.getElementById('deck-review-assigned-admin');
+  var closedAdminEl = document.getElementById('deck-review-closed-admin');
   var isAdmin = false;
   var pendingAdminView = null; // admin view requested before admin status known
   var currentView = 'main';
   var detailReturnView = 'main';
   var selected = null;
   var selectedAssigned = false;
-  var lastMine = null, lastAssigned = null, lastNotes = null, lastReviewers = null, lastInvites = null, lastQueue = null, lastAssignedAdmin = null;
+  var lastMine = null, lastAssigned = null, lastNotes = null, lastReviewers = null, lastInvites = null, lastQueue = null, lastAssignedAdmin = null, lastClosedAdmin = null;
   var lastStatus = null; // {key, isError, vars} so language switch can rerender
   var statusCarried = false; // success shown on its return screen once
   // Item 48: the current review view lives in the URL hash
@@ -439,9 +440,9 @@ document.addEventListener('click', function (e) {
     // Item 78: pending_review displays as "Submitted for review"
     // (group heads uppercase it); the internal status is unchanged.
     var map = { pending_assignment: 'drGroupWaiting', pending_review: 'drGroupInReview', approved: 'drStatusApproved',
-      rejected: 'drStatusRejected', revoked: 'drStatusRevoked', superseded: 'drStatusSuperseded', withdrawn: 'drStatusWithdrawn' };
+      rejected: 'drStatusRejected', changes_requested: 'drStatusChangesRequested', removed_from_queue: 'drStatusRemovedFromQueue', revoked: 'drStatusRevoked', superseded: 'drStatusSuperseded', withdrawn: 'drStatusWithdrawn' };
     var fb = { pending_assignment: 'Waiting for reviewer', pending_review: 'Submitted for review',
-      approved: 'Approved', rejected: 'Rejected', revoked: 'Revoked',
+      approved: 'Approved', rejected: 'Rejected', changes_requested: 'Changes requested', removed_from_queue: 'Removed from queue', revoked: 'Revoked',
       superseded: 'Superseded', withdrawn: 'Withdrawn' };
     return map[status] ? t(map[status], fb[status]) : String(status || '').replace(/_/g, ' ');
   }
@@ -460,11 +461,12 @@ document.addEventListener('click', function (e) {
   }
   // Status shows at the top AND at the bottom by the action buttons, so
   // an error is visible wherever the user is on a long review sheet.
-  function paintStatus(msg, isError) {
-    [statusEl, statusBottomEl].forEach(function (el) {
+  function paintStatus(msg, isError, topOnly) {
+    [statusEl, statusBottomEl].forEach(function (el, idx) {
       if (!el) return;
-      el.textContent = msg || '';
-      el.classList.toggle('is-error', !!isError);
+      var show = !(topOnly && idx === 1);
+      el.textContent = show ? (msg || '') : '';
+      el.classList.toggle('is-error', show && !!isError);
     });
     // A long status can wrap and grow the sticky head; republish its
     // height so the sticky Back bar stays below the divider line.
@@ -484,10 +486,10 @@ document.addEventListener('click', function (e) {
     modal.querySelectorAll('.deck-review-flag-error, .deck-review-field-error')
       .forEach(function (el) { el.textContent = ''; el.hidden = true; });
   }
-  function setStatus(msg, isError) {
+  function setStatus(msg, isError, topOnly) {
     statusCarried = false;
-    lastStatus = msg ? { raw: msg, isError: !!isError } : null;
-    paintStatus(msg || '', isError);
+    lastStatus = msg ? { raw: msg, isError: !!isError, topOnly: !!topOnly } : null;
+    paintStatus(msg || '', isError, topOnly);
   }
   function setStatusKey(key, fb, isError, vars) {
     statusCarried = false;
@@ -592,6 +594,9 @@ document.addEventListener('click', function (e) {
     withdrawn: ['drActionWithdrawn', 'Withdrawn'],
     approved: ['drActionApproved', 'Approved'],
     rejected: ['drActionRejected', 'Rejected'],
+    changes_requested: ['drActionChangesRequested', 'Sent back for changes'],
+    human_override: ['drActionHumanOverride', 'Override'],
+    removed_from_queue: ['drActionRemovedFromQueue', 'Removed from queue'],
     question_flagged: ['drActionQuestionFlagged', 'Question flagged'],
     reviewer_comment: ['drActionReviewerComment', 'Reviewer comment']
   };
@@ -767,6 +772,8 @@ document.addEventListener('click', function (e) {
     ['pending_review', 'drGroupInReview', 'Submitted for review'],
     ['approved', 'drStatusApproved', 'Approved'],
     ['rejected', 'drStatusRejected', 'Rejected'],
+    ['changes_requested', 'drStatusChangesRequested', 'Changes requested'],
+    ['removed_from_queue', 'drStatusRemovedFromQueue', 'Removed from queue'],
     ['withdrawn', 'drStatusWithdrawn', 'Withdrawn'],
     ['revoked', 'drStatusRevoked', 'Revoked'],
     ['superseded', 'drStatusSuperseded', 'Superseded']
@@ -854,7 +861,7 @@ document.addEventListener('click', function (e) {
     var summary = text('div', '', 'deck-review-summary');
     summary.appendChild(text('p', t('drDeckNameLine', 'Deck name: {name}', { name: r.deck_name }), 'deck-review-summary-name'));
     summary.appendChild(text('p', t('drSubmittedLine', 'Submitted: {date}', { date: fmtDate(r.submitted_at) }), 'deck-review-muted'));
-    var statusClass = { rejected: 'deck-review-status-rejected', withdrawn: 'deck-review-status-withdrawn',
+    var statusClass = { rejected: 'deck-review-status-rejected', changes_requested: 'deck-review-status-changes-requested', removed_from_queue: 'deck-review-status-removed-from-queue', withdrawn: 'deck-review-status-withdrawn',
       approved: 'deck-review-status-approved',
       pending_review: 'deck-review-status-in-review', pending_assignment: 'deck-review-status-in-review' }[r.status] || '';
     summary.appendChild(text('p', t('drStatusOnlyLine', 'Status: {status}', { status: statusLabel(r.status) }),
@@ -943,6 +950,89 @@ document.addEventListener('click', function (e) {
     });
     detailEl.appendChild(cards);
 
+
+    function overridePanel() {
+      var wrap = text('div', '', 'deck-review-workflow deck-review-override');
+      wrap.appendChild(text('h5', t('drOverrideTitle', 'Override'),
+        'deck-review-group-head'));
+      wrap.appendChild(text('p', t('drOverrideDetailIntro',
+        'Change this final outcome with a reason. The original decision remains in the append-only decision log.'),
+        'deck-review-muted'));
+      var outcome = document.createElement('select');
+      outcome.className = 'ctrl-select deck-review-full deck-review-override-outcome';
+      outcome.setAttribute('aria-label', t('drOverrideOutcome', 'Override outcome'));
+      [['approved', t('drStatusApproved', 'Approved')],
+       ['rejected', t('drStatusRejected', 'Rejected')],
+       ['changes_requested', t('drStatusChangesRequested', 'Changes requested')]]
+        .filter(function (o) { return o[0] !== r.status; })
+        .forEach(function (o) {
+          var op = text('option', o[1]); op.value = o[0]; outcome.appendChild(op);
+        });
+      var code = document.createElement('select');
+      code.className = 'ctrl-select deck-review-full deck-review-override-code';
+      [['', t('drOverrideReasonCode', 'Reason category (required unless approving)')],
+       ['inaccurate_content', t('drReasonInaccurate', 'Inaccurate content')],
+       ['junk_or_duplicate_data', t('drReasonJunk', 'Junk or duplicate data')],
+       ['unclear_source', t('drReasonSource', 'Unclear source')],
+       ['privacy_or_sensitive_content', t('drReasonPrivacy', 'Privacy or sensitive content')],
+       ['incomplete', t('drReasonIncomplete', 'Incomplete')],
+       ['not_ready', t('drReasonNotReady', 'Not ready')]].forEach(function (o) {
+        var op = text('option', o[1]); op.value = o[0]; code.appendChild(op);
+      });
+      var reason = document.createElement('textarea');
+      reason.className = 'ctrl-input deck-review-full deck-review-override-reason';
+      reason.placeholder = t('drOverrideReason', 'Why is this override needed?');
+      reason.rows = 3;
+      var attestLabel = text('label', '', 'deck-review-attest');
+      var attest = document.createElement('input');
+      attest.type = 'checkbox';
+      attest.className = 'deck-review-override-attest';
+      attestLabel.appendChild(attest);
+      attestLabel.appendChild(text('span', t('drAttestation',
+        window.deckReview.ATTESTATION_TEXT)));
+      var btn = text('button', t('drOverrideSubmit', 'Override'),
+        'modal-btn confirm deck-review-override-submit');
+      btn.type = 'button';
+      btn.addEventListener('click', async function () {
+        try {
+          if (outcome.value !== 'approved' && !code.value) {
+            throw new Error(t('drOverrideCodeRequired', 'Choose a reason category.'));
+          }
+          if (!reason.value.trim()) {
+            throw new Error(t('drOverrideReasonRequired', 'Add the override reason.'));
+          }
+          if (!attest.checked) {
+            throw new Error(t('drOverrideAttestRequired', 'Attestation is required.'));
+          }
+          var confirmed = await confirmAction(
+            t('drOverrideConfirmTitle', 'Override?'),
+            t('drOverrideConfirmBody',
+              'This changes the current outcome to {outcome}. The original decision will remain in the append-only log.',
+              { outcome: statusLabel(outcome.value) }),
+            t('drOverrideSubmit', 'Override'));
+          if (!confirmed) return;
+          btn.disabled = true;
+          await window.deckReview.overrideReview({
+            requestId: r.id,
+            decision: outcome.value,
+            reasonCode: code.value || null,
+            reason: reason.value.trim(),
+            attestationAccepted: attest.checked
+          });
+          detailDraft = null;
+          setStatusKey('drOverrideDone', 'Override recorded.');
+          showView('admin');
+          await load();
+        } catch (e) {
+          // One copy only: the sticky-head status. No inline duplicate
+          // above the button and no bottom-status duplicate.
+          setStatus(e.message, true, true); btn.disabled = false;
+        }
+      });
+      wrap.append(outcome, code, reason, attestLabel, btn);
+      return wrap;
+    }
+
     // Decline / withdraw / unassign: comment required, validated inline,
     // deck returns to the queue (decline, unassign) or closes (withdraw).
     function workflowControl(labelKey, labelFb, phKey, phFb, run, okKey, okFb, returnView) {
@@ -994,12 +1084,15 @@ document.addEventListener('click', function (e) {
     }
     if (!assigned || r.status !== 'pending_review') {
       workflow.forEach(function (el) { detailEl.appendChild(el); });
+      if (isAdmin && ['approved', 'rejected', 'changes_requested'].indexOf(r.status) !== -1) {
+        detailEl.appendChild(overridePanel());
+      }
       return;
     }
 
     var reasonCode = document.createElement('select');
     reasonCode.className = 'ctrl-select deck-review-full';
-    [['', t('drReasonRequired', 'Rejection reason (required only if rejecting)')],
+    [['', t('drReasonRequired', 'Reason category (required if rejecting or sending back)')],
      ['inaccurate_content', t('drReasonInaccurate', 'Inaccurate content')],
      ['junk_or_duplicate_data', t('drReasonJunk', 'Junk or duplicate data')],
      ['unclear_source', t('drReasonSource', 'Unclear source')],
@@ -1023,8 +1116,8 @@ document.addEventListener('click', function (e) {
     approveBlockedNote.setAttribute('role', 'status');
     approveBlockedNote.hidden = true;
     var actions = text('div', '', 'modal-actions');
-    ['approved', 'rejected'].forEach(function (decision) {
-      var btn = text('button', decision === 'approved' ? t('drApprove', 'Approve deck content') : t('drReject', 'Reject'), 'modal-btn' + (decision === 'approved' ? ' confirm' : ''));
+    ['approved', 'changes_requested', 'rejected'].forEach(function (decision) {
+      var btn = text('button', decision === 'approved' ? t('drApprove', 'Approve deck content') : decision === 'changes_requested' ? t('drSendBack', 'Send back for changes') : t('drReject', 'Reject'), 'modal-btn' + (decision === 'approved' ? ' confirm' : ''));
       btn.type = 'button';
       if (decision === 'approved') approveBtn = btn;
       btn.addEventListener('click', async function () {
@@ -1056,11 +1149,11 @@ document.addEventListener('click', function (e) {
               throw new Error(item.errorEl.textContent);
             }
           });
-          if (decision === 'rejected' && flagKeys.length) {
+          if ((decision === 'rejected' || decision === 'changes_requested') && flagKeys.length) {
             var flagLines = flagKeys.map(function (key) {
               var item = flagged[key];
               var note = item.noteEl.value.trim();
-              if (!note) throw new Error(t('drFlagNoteRequired', 'Add a short note for each flagged question before rejecting.'));
+              if (!note) throw new Error(t('drFlagNoteRequired', 'Add a short note for each flagged question before rejecting or sending back.'));
               return '- ' + item.front + ': ' + note;
             });
             finalReason += (finalReason ? '\n\n' : '') + 'Flagged questions:\n' + flagLines.join('\n');
@@ -1078,7 +1171,7 @@ document.addEventListener('click', function (e) {
             })
           });
           detailDraft = null;
-          setStatusKey(decision === 'approved' ? 'drApprovedMsg' : 'drRejectedMsg', 'Review ' + decision + '.');
+          setStatusKey(decision === 'approved' ? 'drApprovedMsg' : decision === 'changes_requested' ? 'drChangesRequestedMsg' : 'drRejectedMsg', decision === 'changes_requested' ? 'Deck sent back for changes.' : 'Review ' + decision + '.');
           showView('assigned');
           await load();
         } catch (e) {
@@ -1155,19 +1248,8 @@ document.addEventListener('click', function (e) {
         } catch (e) { setStatus(e.message, true); btn.disabled = !isAdmin; }
       });
       row.append(select, btn);
-      // Item 78: admin can remove a deck from the assignment queue.
-      // Comment required, same validation and inline error as the
-      // unassign control. BACKEND DEPENDENCY: no remove API exists
-      // in these files yet. This calls
-      // window.deckReview.removeReviewFromQueue(requestId, comment),
-      // which js/deck-review.js must add, backed by an admin-only
-      // RPC (suggested: remove_deck_review_from_queue with
-      // p_request_id and p_comment) that closes the pending
-      // assignment request and records the comment. Until that
-      // lands, the guard below shows a clear unavailable message
-      // instead of failing silently. The requester-only
-      // withdrawReview is deliberately not reused: an admin is
-      // not the requester, so the server would reject it.
+      // Admin remove-from-queue: comment required; the server
+      // closes the pending assignment and logs the removal.
       var removeComment = document.createElement('input');
       removeComment.className = 'ctrl-input deck-review-full deck-review-workflow-comment deck-review-remove-comment';
       removeComment.placeholder = t('drRemoveFromQueueComment', 'Why are you removing this deck from the queue?');
@@ -1270,6 +1352,23 @@ document.addEventListener('click', function (e) {
       assignedAdminEl.appendChild(row);
     });
   }
+
+  function renderClosedAdmin(rows) {
+    if (!closedAdminEl) return;
+    closedAdminEl.replaceChildren();
+    if (!isAdmin) {
+      empty(closedAdminEl, t('drOverrideAdminOnly',
+        'Only administrators can override a decision.'));
+      return;
+    }
+    if (!rows || !rows.length) {
+      empty(closedAdminEl, t('drNoClosedReviews', 'No closed reviews to override.'));
+      return;
+    }
+    rows.forEach(function (r) {
+      closedAdminEl.appendChild(requestRow(r, false, true));
+    });
+  }
   async function load() {
     if (!window.deckReview) throw new Error(t('drUnavailable', 'Deck review module did not load.'));
     var deck = currentDeck();
@@ -1321,15 +1420,19 @@ document.addEventListener('click', function (e) {
         ? window.deckReview.listAssignedReviewsAdmin() : Promise.resolve([]),
       isAdmin && window.deckReview.listDecisionLogAdmin
         ? window.deckReview.listDecisionLogAdmin(100).catch(function () { return []; })
-        : Promise.resolve(null)
+        : Promise.resolve(null),
+      isAdmin && window.deckReview.listClosedReviewsAdmin
+        ? window.deckReview.listClosedReviewsAdmin().catch(function () { return []; })
+        : Promise.resolve([])
     ]);
-    lastReviewers = results[0]; lastMine = results[1]; lastAssigned = results[2]; lastNotes = results[3]; lastInvites = results[4]; lastQueue = results[5]; lastAssignedAdmin = results[6];
+    lastReviewers = results[0]; lastMine = results[1]; lastAssigned = results[2]; lastNotes = results[3]; lastInvites = results[4]; lastQueue = results[5]; lastAssignedAdmin = results[6]; lastClosedAdmin = results[8];
     renderRequests(mineEl, results[1], false, t('drNoMine', 'No requests submitted yet.'));
     renderRequests(assignedEl, results[2], true, t('drNoAssigned', 'No decks to review right now.'));
     renderNotifications(results[3]);
     renderInvites(results[4]);
     renderQueue(results[5], results[0]);
     renderAssignedAdmin(results[6], results[0]);
+    renderClosedAdmin(results[8]);
     var decisionLogEl = document.getElementById('deck-review-decision-log');
     if (decisionLogEl) {
       if (isAdmin) renderDecisionRows(decisionLogEl, results[7] || [], true);
@@ -1449,6 +1552,13 @@ document.addEventListener('click', function (e) {
     });
   });
   window.addEventListener('resize', syncStickyHeadHeight);
+  window.addEventListener('cloud-signed-out', function () {
+    restoreRoute = null;
+    pendingDetailId = null;
+    pendingAdminView = null;
+    hideModal();
+    refreshPendingBadge();
+  });
   window.addEventListener('cloud-hydrated', refreshPendingBadge);
   window.addEventListener('cloud-hydrated', function () {
     if (pendingAdminView && modal.classList.contains('visible')) {
@@ -1471,7 +1581,7 @@ document.addEventListener('click', function (e) {
     applyAdminReadOnly();
     syncStickyHeadHeight();
     if (lastStatus && lastStatus.key) {
-      paintStatus(t(lastStatus.key, lastStatus.fb, lastStatus.vars), lastStatus.isError);
+      paintStatus(t(lastStatus.key, lastStatus.fb, lastStatus.vars), lastStatus.isError, lastStatus.topOnly);
     }
     if (lastMine) renderRequests(mineEl, lastMine, false, t('drNoMine', 'No requests submitted yet.'));
     if (lastAssigned) renderRequests(assignedEl, lastAssigned, true, t('drNoAssigned', 'No decks to review right now.'));
@@ -1479,6 +1589,7 @@ document.addEventListener('click', function (e) {
     if (lastInvites) renderInvites(lastInvites);
     if (lastQueue) renderQueue(lastQueue, lastReviewers);
     if (lastAssignedAdmin) renderAssignedAdmin(lastAssignedAdmin, lastReviewers);
+    if (lastClosedAdmin) renderClosedAdmin(lastClosedAdmin);
     if (selected && !detailEl.hidden) showDetail(selected, selectedAssigned);
   });
   modal.querySelectorAll('[data-review-view]').forEach(function (btn) {
@@ -1617,6 +1728,25 @@ document.addEventListener('click', function (e) {
       window.showConfirm(
         t('drProductionConfirmTitle', 'Production record?'), message,
         t('drProductionConfirmBtn', 'Use Production'),
+        function () { done(true); });
+    });
+  }
+
+  function confirmAction(title, message, buttonLabel) {
+    return new Promise(function (resolve) {
+      if (typeof window.showConfirm !== 'function') {
+        resolve(window.confirm(message));
+        return;
+      }
+      var settled = false;
+      var cancel = document.getElementById('confirm-modal-cancel');
+      function done(v) {
+        if (!settled) { settled = true; resolve(v); }
+      }
+      if (cancel) cancel.addEventListener('click', function onCancel() {
+        cancel.removeEventListener('click', onCancel); done(false);
+      });
+      window.showConfirm(title, message, buttonLabel,
         function () { done(true); });
     });
   }
@@ -2084,6 +2214,10 @@ document.addEventListener('click', function (e) {
     applyPendingItem();
   });
   window.addEventListener('language-changed', renderApp);
+  window.addEventListener('cloud-signed-out', function () {
+    // Sign-out from anywhere lands on Home in guest mode.
+    goHome();
+  });
   window.addEventListener('cloud-hydrated', function () {
     renderApp();
     // Hydration restores the saved active deck/note; if the hash

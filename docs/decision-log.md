@@ -14,10 +14,21 @@ One row per action in `public.decision_log`:
 - Assigned (admin queue assignment, and the invite-and-assign path).
 - Unassigned, declined, withdrawn (including auto-withdraw when the
   deck is deleted).
-- Approved and rejected (the reviewer's final decision; rejection
-  is the request-changes path — the submitter is told the deck
-  "needs changes" — and is labeled accurately as rejected. There is
-  no separate send-back or human-override workflow today.)
+- Approved, rejected, and sent back for changes
+  (`changes_requested`). Send-back is distinct from rejection: it
+  requires a reason category, comment, attestation, and any flagged
+  questions, creates no approved snapshot, and lets the submitter
+  edit and resubmit as a new linked request.
+- Override (`human_override`): an admin who is not the
+  submitter changes a final outcome to a
+  different approved, rejected, or changes-requested outcome with a
+  reason and attestation. The original rows stay untouched.
+  Override to approved requires an active reviewer account and
+  creates a new snapshot version; override away from approved
+  revokes the current snapshot.
+- Removed from queue (`removed_from_queue`): an admin closes a
+  deck waiting for assignment with a required comment. The request
+  and log evidence are retained; nothing is deleted.
 - One row per flagged question, with the question text and the
   reviewer's note. Flagged questions block approval in the client
   and on the server.
@@ -45,8 +56,9 @@ the record type.
 - Everything that existed before this feature — invites, requests,
   decisions — is backfilled as Test. Nothing historical counts as
   Production.
-- Public totals count Production approvals and rejections only.
-  Test/UAT records never count publicly.
+- Public totals count each Production request's current approved
+  or rejected outcome once, so an override does not double-count
+  the original decision. Test/UAT records never count publicly.
 
 ## Who sees what
 
@@ -86,14 +98,20 @@ transaction, matching the existing audit and snapshot handling.
 
 ## Install order
 
-1. Run `sql/decision-log.sql` in the Supabase SQL Editor.
-2. Deploy the Edge Function:
-   `npx supabase functions deploy invite-reviewer --project-ref zzwyjyshhdvlrrqthdyp`
-3. Copy the bundle files into the repo.
-4. Run `npx playwright test tests/decision-log.spec.js --workers=1`,
+1. Run `sql/decision-log.sql` in the Supabase SQL Editor if it has
+   not already run.
+2. Run `sql/decision-log-completion.sql` in the Supabase SQL Editor.
+3. Run `sql/override-reviewer-allowed.sql` in the Supabase SQL
+   Editor. It allows the original reviewer, when an admin, to
+   override their own closed decision; the submitter stays blocked.
+4. No Edge Function deploy is needed for this completion slice.
+5. Copy the bundle files into the repo.
+6. Run `npx playwright test tests/decision-log.spec.js --workers=1`,
    then the full suite with `--workers=6`.
-5. Manual checks: invite as Test and confirm the decision stays out
-   of public totals; invite as Production and confirm subject area,
-   qualification basis, and confirmation are required; approve and
-   reject with a flagged question; check detail history, the Admin
-   actions log, and the governance totals line.
+7. Manual checks with test accounts: send a deck back for changes;
+   remove a waiting deck from the assignment queue; override a
+   closed decision as the original reviewer admin; confirm the
+   submitter is still blocked; confirm each action appears
+   in detail history and the Admin actions log with the inherited
+   Test or Production record type; confirm public totals count the
+   current Production outcome once.

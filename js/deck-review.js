@@ -402,8 +402,8 @@
     await requireConsentedUser();
 
     var decision = cleanText(input.decision).toLowerCase();
-    if (decision !== 'approved' && decision !== 'rejected') {
-      throw new Error('Decision must be approved or rejected.');
+    if (decision !== 'approved' && decision !== 'rejected' && decision !== 'changes_requested') {
+      throw new Error('Decision must be approved, rejected, or changes requested.');
     }
     if (input.attestationAccepted !== true) {
       throw new Error('Reviewer attestation is required.');
@@ -414,9 +414,9 @@
     if (/<\s*\/?\s*script/i.test(reason)) {
       throw new Error('Decision reason contains illegal characters. Use letters, numbers, spaces, and basic punctuation only.');
     }
-    if (decision === 'rejected') {
+    if (decision === 'rejected' || decision === 'changes_requested') {
       if (!reasonCode || REJECTION_REASONS.indexOf(reasonCode) === -1) {
-        throw new Error('Choose a valid rejection reason.');
+        throw new Error('Choose a valid reason.');
       }
     } else {
       reasonCode = null;
@@ -432,7 +432,7 @@
       };
     }) : [];
     if (decision === 'approved' && flags.length) {
-      throw new Error('Resolve flagged questions before approving. You can still reject.');
+      throw new Error('Resolve flagged questions before approving. You can still reject or send back for changes.');
     }
     return callRpc('decide_deck_review', {
       p_request_id: requireText(input.requestId, 'Review request ID'),
@@ -442,6 +442,49 @@
       p_attestation_text: ATTESTATION_TEXT,
       p_review_standard_version: REVIEW_STANDARD_VERSION,
       p_flags: flags,
+    });
+  }
+
+  // Admin override: server enforces admin, non-submitter, final
+  // status, reason, attestation, snapshot handling, and logging.
+  // The original reviewer may override their own decision.
+  async function overrideReview(input) {
+    input = input || {};
+    await requireConsentedUser();
+    var decision = cleanText(input.decision).toLowerCase();
+    if (decision !== 'approved' && decision !== 'rejected' &&
+        decision !== 'changes_requested') {
+      throw new Error('Override decision must be approved, rejected, or changes requested.');
+    }
+    if (input.attestationAccepted !== true) {
+      throw new Error('Override attestation is required.');
+    }
+    var reasonCode = cleanText(input.reasonCode) || null;
+    if (decision !== 'approved' &&
+        (!reasonCode || REJECTION_REASONS.indexOf(reasonCode) === -1)) {
+      throw new Error('Choose a valid reason.');
+    }
+    return callRpc('override_deck_review', {
+      p_request_id: requireText(input.requestId, 'Review request ID'),
+      p_decision: decision,
+      p_reason_code: decision === 'approved' ? null : reasonCode,
+      p_reason: requireText(input.reason, 'Override reason'),
+      p_attestation_text: ATTESTATION_TEXT,
+    });
+  }
+
+  async function listClosedReviewsAdmin() {
+    await requireConsentedUser();
+    return callRpc('list_closed_deck_reviews_admin', {});
+  }
+
+  // Admin removes a deck waiting for assignment. The server closes
+  // the request and writes the decision-log row; nothing is deleted.
+  async function removeReviewFromQueue(requestId, comment) {
+    await requireConsentedUser();
+    return callRpc('remove_deck_review_from_queue', {
+      p_request_id: requireText(requestId, 'Review request ID'),
+      p_comment: validateReviewField(comment, 'Remove from queue comment'),
     });
   }
 
@@ -549,6 +592,9 @@
     validateReviewField: validateReviewField,
     getReviewRequest: getReviewRequest,
     decideReview: decideReview,
+    overrideReview: overrideReview,
+    listClosedReviewsAdmin: listClosedReviewsAdmin,
+    removeReviewFromQueue: removeReviewFromQueue,
     declineReview: declineReview,
     withdrawReview: withdrawReview,
     unassignReview: unassignReview,

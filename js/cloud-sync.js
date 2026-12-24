@@ -279,7 +279,13 @@
       if (mergePlan && (mergePlan.decks.length || mergePlan.notes.length)) {
         hideSyncBanner();
         var shouldMerge = await askMigrationPrompt(mergePlan);
-        rememberGuestMerge(user.id, mergePlan.fingerprint, !mergePlan.skipped);
+        // Declining is a final answer for this unchanged guest data,
+        // including any items over the import cap that were not in
+        // the prompt count. Remember them per item so a hard refresh
+        // cannot ask again; changed or new guest items still can.
+        if (!shouldMerge) rememberGuestHandled(user.id, mergePlan.candidates || []);
+        rememberGuestMerge(user.id, mergePlan.fingerprint,
+          !shouldMerge || !mergePlan.skipped);
         if (shouldMerge) {
           var skipped = await migrateLocalToCloud(mergePlan);
           if (skipped > 0) showSyncBanner(t('cloudMergePartial'), true);
@@ -409,8 +415,18 @@
   // guest snapshot is still here at sign-in. Plan what is missing
   // from the account; identical name+content is already merged.
   var mergePromptedKey = null;
+  function normalizeGuestContent(value) {
+    return String(value || '').split('\n')
+      .map(function (line) { return line.replace(/[ \t]+$/, ''); })
+      .filter(function (line) { return line.trim(); }).join('\n');
+  }
   function guestFingerprint(entries) {
-    var text = entries.map(function (e) { return e.kind + '\u0000' + e.name + '\u0000' + e.content; }).join('\u0001');
+    // Order and blank-row/trailing-space differences are not new
+    // guest data. The old raw, insertion-ordered fingerprint could
+    // change across a hard refresh and re-ask the same question.
+    var text = entries.map(function (e) {
+      return e.kind + '\u0000' + e.name + '\u0000' + normalizeGuestContent(e.content);
+    }).sort().join('\u0001');
     var hash = 5381;
     for (var i = 0; i < text.length; i++) hash = ((hash << 5) + hash + text.charCodeAt(i)) >>> 0;
     return entries.length + ':' + hash.toString(36);
@@ -466,12 +482,6 @@
   function planGuestMerge(remoteLists, remoteRows, remoteNotes) {
     var localLists = Object.assign({}, window.storage.get('lists', {}));
     var localNotes = window.storage.get('notes', {});
-    // Unsaved active-deck grid edits are guest work too.
-    var st = (typeof window.getState === 'function') ? window.getState() : {};
-    if (st.activeList && st.activeList in localLists &&
-        typeof window.serializeGrid === 'function') {
-      try { localLists[st.activeList] = window.serializeGrid(); } catch (e) { /* saved copy */ }
-    }
     var rowsByListId = {};
     (remoteRows || []).forEach(function (r) {
       if (!rowsByListId[r.list_id]) rowsByListId[r.list_id] = [];
@@ -482,6 +492,22 @@
       cloudDecks[l.name] = (rowsByListId[l.id] || []).join('\n');
     });
     (remoteNotes || []).forEach(function (n) { cloudNotes[n.title] = n.content || ''; });
+    // Unsaved active-deck grid edits are guest work too, but after
+    // a signed-in hard refresh the grid holds the cloud deck. Only
+    // use it when it differs from the cloud copy; otherwise it
+    // would replace the guest snapshot and change the fingerprint.
+    var st = (typeof window.getState === 'function') ? window.getState() : {};
+    if (st.activeList && st.activeList in localLists &&
+        typeof window.serializeGrid === 'function') {
+      try {
+        var gridText = window.serializeGrid();
+        var cloudText = cloudDecks[st.activeList];
+        if (cloudText == null ||
+            normalizeGuestContent(gridText) !== normalizeGuestContent(cloudText)) {
+          localLists[st.activeList] = gridText;
+        }
+      } catch (e) { /* saved copy */ }
+    }
 
     var suffix = t('cloudMergeImportedSuffix');
     if (suffix === 'cloudMergeImportedSuffix') suffix = ' (imported)';
@@ -503,11 +529,7 @@
         var name = displayGuestName(key, kind === 'deck' ? 'lists' : 'notes');
         // Trailing blank rows/newlines are not a difference, and an
         // earlier "(imported)" copy with this content means merged.
-        var norm = function (v) {
-          return String(v || '').split('\n')
-            .map(function (line) { return line.replace(/[ \t]+$/, ''); })
-            .filter(function (line) { return line.trim(); }).join('\n');
-        };
+        var norm = normalizeGuestContent;
         // Identical already in account under its own name or any
         // earlier imported copy (including numbered copies from a
         // previous Add) means merged: never copy it again.
@@ -557,6 +579,7 @@
     var deckSlots = Math.max(0, 100 - Object.keys(cloudDecks).length);
     var noteSlots = Math.max(0, 100 - Object.keys(cloudNotes).length);
     return {
+      candidates: decks.concat(notes),
       decks: decks.slice(0, deckSlots),
       notes: notes.slice(0, noteSlots),
       skipped: Math.max(0, decks.length - deckSlots) +
@@ -1002,6 +1025,7 @@
     if (typeof window.__gridRerender__ === 'function') window.__gridRerender__();
     if (typeof window.updateCharCount === 'function') window.updateCharCount();
     if (typeof window.syncStartTestButton === 'function') window.syncStartTestButton();
+    window.dispatchEvent(new Event('cloud-signed-out'));
     window.dispatchEvent(new Event('cloud-hydrated'));
   }
 
@@ -1024,6 +1048,7 @@
         hydrationPromise = null;
         hydrationUserId = null;
         updateStorageBadges();
+        window.dispatchEvent(new Event('cloud-signed-out'));
         window.dispatchEvent(new Event('cloud-hydrated'));
       }
     });

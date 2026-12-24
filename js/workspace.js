@@ -178,15 +178,19 @@
   var librarySort = 'recent';
   var librarySortDir = -1;
   try { librarySort = localStorage.getItem('vault-recall:librarySort') || 'recent'; } catch (e) {}
-  // Collapsed-folder state belongs to one identity. The previous
-  // implementation unioned account, guest, last-account, v2, and
-  // legacy keys on every read and rewrote all of them on every
-  // toggle, so a guest or stale render could overwrite the signed-in
-  // account's set and every folder came back open after sign-in.
-  // Now each identity reads and writes only its own key. Shared
-  // legacy keys are used once, only to seed an identity that has no
-  // saved set yet; an explicitly saved empty set stays empty.
-  function collapsedIdentityKey(){
+  // Folder open/closed state belongs to one identity and is stored
+  // explicitly per folder. Absence means closed: after browser
+  // storage is cleared and the account signs in, every folder starts
+  // closed, then each user toggle persists. The old model stored
+  // only a collapsed set, so absence meant open and an empty set was
+  // written on first read, erasing "no saved choice yet".
+  // Existing collapsed sets are migrated once, after hydration for
+  // signed-in accounts, so folders that were open stay open.
+  var folderStateHydrated = false;
+  window.addEventListener('cloud-hydrated', function () {
+    folderStateHydrated = true;
+  });
+  function folderIdentitySuffix(){
     var u = window.cloudSync && window.cloudSync.getUser && window.cloudSync.getUser();
     if (!u || !u.id) {
       // Before cloud-sync finishes booting, the saved session still
@@ -200,9 +204,9 @@
     }
     if (u && u.id) {
       try { localStorage.setItem('vault-recall:lastAccountId', u.id); } catch (e) {}
-      return 'vault-recall:collapsedFolders:' + u.id;
+      return String(u.id);
     }
-    return 'vault-recall:collapsedFolders:guest';
+    return 'guest';
   }
   function normalizeCollapsedKeys(values){
     var out = new Set();
@@ -219,25 +223,111 @@
       return raw == null ? null : normalizeCollapsedKeys(JSON.parse(raw || '[]'));
     } catch (e) { return null; }
   }
-  function collapsedFolderKeys(){
-    var key = collapsedIdentityKey();
-    var own = readCollapsedKey(key);
+  // Returns null when no saved choice exists at all. A saved empty
+  // set is a real choice (everything open) and must be respected.
+  function legacyCollapsedKeys(){
+    var suffix = folderIdentitySuffix();
+    var own = readCollapsedKey('vault-recall:collapsedFolders:' + suffix);
     if (own) return own;
-    // One-time migration from the shared keys older builds wrote.
-    var seeded = new Set();
+    var seeded = null;
     ['vault-recall:collapsedFolders:v2', 'vault-recall:collapsedFolders',
      'vault-recall:collapsedFolders:guest'].forEach(function (legacyKey) {
       var values = readCollapsedKey(legacyKey);
-      if (values) values.forEach(function (v) { seeded.add(v); });
+      if (values) {
+        seeded = seeded || new Set();
+        values.forEach(function (v) { seeded.add(v); });
+      }
     });
-    try { localStorage.setItem(key, JSON.stringify(Array.from(seeded))); } catch (e) {}
     return seeded;
   }
-  function saveCollapsedFolderKeys(s){
+  function folderStateKey(){
+    return 'vault-recall:folderState:' + folderIdentitySuffix();
+  }
+  function readFolderState(){
     try {
-      localStorage.setItem(collapsedIdentityKey(),
-        JSON.stringify(Array.from(normalizeCollapsedKeys(Array.from(s)))));
-    } catch (e) {}
+      var raw = localStorage.getItem(folderStateKey());
+      if (raw == null) return null;
+      var value = JSON.parse(raw || 'null');
+      if (!value || typeof value !== 'object') return null;
+      var states = {};
+      Object.keys(value.states || {}).forEach(function (k) {
+        var normalized = Array.from(normalizeCollapsedKeys([k]))[0];
+        if (normalized && (value.states[k] === 'open' || value.states[k] === 'closed')) {
+          states[normalized] = value.states[k];
+        }
+      });
+      return { migrated: !!value.migrated, states: states };
+    } catch (e) { return null; }
+  }
+  function writeFolderState(state){
+    try { localStorage.setItem(folderStateKey(), JSON.stringify(state)); } catch (e) {}
+    return state;
+  }
+  function syncExpandedFolders(org, kind){
+    var folders = (org.folders || []).filter(function (f) { return f.kind === kind; });
+    var state = readFolderState();
+    var legacy = legacyCollapsedKeys();
+    var signedIn = folderIdentitySuffix() !== 'guest';
+    if (legacy && (!state || !state.migrated)) {
+      if (signedIn && !folderStateHydrated) {
+        // Cloud folders have not loaded yet; honor the old set for
+        // this render without finalizing migration against a
+        // partial local folder list.
+        folders.forEach(function (f) {
+          var key = folderKey(kind, f);
+          if (state && state.states[key]) {
+            if (state.states[key] === 'open') libraryExpandedFolders.add(key);
+            else libraryExpandedFolders.delete(key);
+          } else if (!legacy.has(key)) libraryExpandedFolders.add(key);
+          else libraryExpandedFolders.delete(key);
+        });
+        return;
+      }
+      state = state || { migrated: false, states: {} };
+      folders.forEach(function (f) {
+        var key = folderKey(kind, f);
+        if (!state.states[key]) state.states[key] = legacy.has(key) ? 'closed' : 'open';
+      });
+      state.migrated = true;
+      writeFolderState(state);
+    }
+    folders.forEach(function (f) {
+      var key = folderKey(kind, f);
+      if (state && state.states[key] === 'open') libraryExpandedFolders.add(key);
+      else libraryExpandedFolders.delete(key);
+    });
+  }
+  function setFolderOpen(kind, folder, open){
+    var key = folderKey(kind, folder);
+    var state = readFolderState() || { migrated: !legacyCollapsedKeys(), states: {} };
+    state.states[key] = open ? 'open' : 'closed';
+    writeFolderState(state);
+    if (open) libraryExpandedFolders.add(key);
+    else libraryExpandedFolders.delete(key);
+  }
+  function renameFolderState(kind, oldFolder, newName){
+    var oldKey = folderKey(kind, oldFolder);
+    var newKey = folderKey(kind, { name: newName });
+    var state = readFolderState();
+    var wasOpen = libraryExpandedFolders.has(oldKey);
+    if (state && state.states[oldKey]) {
+      state.states[newKey] = state.states[oldKey];
+      delete state.states[oldKey];
+      writeFolderState(state);
+    } else if (wasOpen) {
+      setFolderOpen(kind, { name: newName }, true);
+    }
+    libraryExpandedFolders.delete(oldKey);
+    if (wasOpen) libraryExpandedFolders.add(newKey);
+  }
+  function forgetFolderState(kind, folder){
+    var key = folderKey(kind, folder);
+    var state = readFolderState();
+    if (state && state.states[key]) {
+      delete state.states[key];
+      writeFolderState(state);
+    }
+    libraryExpandedFolders.delete(key);
   }
   function folderKind(f){
     var kind = String((f && f.kind) || '').trim().toLowerCase();
@@ -445,7 +535,7 @@
     var org = window.libraryOrg ? window.libraryOrg.load() : { folders: [], decks: {}, notes: {} };
     var kind = mode === 'notes' ? 'note' : 'deck';
     org.folders.forEach(function(f){f.kind=folderKind(f);});
-    {var collapsed=collapsedFolderKeys();org.folders.filter(function(f){return f.kind===kind;}).forEach(function(f){if(!collapsed.has(folderKey(kind,f)))libraryExpandedFolders.add(folderKey(kind,f));else libraryExpandedFolders.delete(folderKey(kind,f));});}
+    syncExpandedFolders(org,kind);
     syncLibraryNewAction(mode);
     var moveChoices=document.getElementById('library-move-choices');
     if(moveChoices && !moveChoices.hidden && librarySelected.size > 0){
@@ -505,7 +595,7 @@
     var lastFolder='';
     items.forEach(function (item) {
       var itemOrg2=window.libraryOrg?window.libraryOrg.getItem(kind,item.name):{};var _rawFolder=item.folderOnly||org.folders.find(function(f){return f.id===itemOrg2.folder_id;});var itemFolder=_rawFolder?(org.folders.find(function(f){return f.kind===kind&&f.name.toLowerCase()===String(_rawFolder.name||'').toLowerCase();})||_rawFolder):null;
-      var parentFolder=itemFolder&&itemFolder.parent_id?org.folders.find(function(x){return x.id===itemFolder.parent_id&&x.kind===kind;}):null;var parentCollapsed=parentFolder&&!libraryExpandedFolders.has(folderKey(kind,parentFolder));if(itemFolder&&!parentCollapsed&&itemFolder.id!==lastFolder){lastFolder=itemFolder.id;var gh=document.createElement('button');gh.type='button';gh.className='library-folder-heading'+(itemFolder.parent_id?' library-folder-nested':'');var tri=document.createElement('span');tri.className='library-folder-triangle';tri.textContent=libraryExpandedFolders.has(folderKey(kind,itemFolder))?'▾':'▸';gh.appendChild(tri);gh.appendChild(folderSvg());var fname=document.createElement('span');fname.className='library-folder-name';fname.textContent=itemFolder.name;gh.appendChild(fname);gh.addEventListener('click',function(){var key=folderKey(kind,itemFolder);var collapsed=collapsedFolderKeys();if(collapsed.has(key)){collapsed.delete(key);libraryExpandedFolders.add(key);}else{collapsed.add(key);libraryExpandedFolders.delete(key);}saveCollapsedFolderKeys(collapsed);renderLibrary();});var wrap=document.createElement('div');wrap.className='library-folder-heading-row';wrap.appendChild(gh);var menu=document.createElement('button');menu.type='button';menu.className='library-folder-menu';menu.textContent='⋯';menu.setAttribute('aria-label','Folder options');menu.addEventListener('click',function(){folderModal(itemFolder.name,'',null,'Rename',async function(){return false;});var box=document.querySelector('#folder-modal .folder-modal');var actions=box.querySelector('.folder-modal-actions');var del=document.createElement('button');del.type='button';del.textContent='Delete';del.addEventListener('click',function(){document.getElementById('folder-modal').remove();var count=items.filter(function(it){var o=window.libraryOrg?window.libraryOrg.getItem(kind,it.name):{};var f=org.folders.find(function(x){return x.id===o.folder_id;});return f&&f.name.toLowerCase()===itemFolder.name.toLowerCase();}).length;folderModal('Delete folder?','Delete '+itemFolder.name+'? Its files will become unfiled, not deleted.',null,'Delete folder',async function(_v,deleteFiles){var org2=window.libraryOrg.load();var ids=org2.folders.filter(function(f){return f.kind===kind&&f.name.toLowerCase()===itemFolder.name.toLowerCase();}).map(function(f){return f.id;});for(var id of ids){if(window.cloudSync&&window.cloudSync.deleteFolder)await window.cloudSync.deleteFolder(kind,id,deleteFiles);}var bucket=kind==='deck'?org2.decks:org2.notes;Object.keys(bucket).forEach(function(name){if(ids.indexOf(bucket[name].folder_id)!==-1){if(deleteFiles){var st=window.getState();var src=kind==='deck'?Object.assign({},st.lists):Object.assign({},st.notes);delete src[name];window.setState(kind==='deck'?{lists:src}:{notes:src});delete bucket[name];}else bucket[name].folder_id=null;}});org2.folders=org2.folders.filter(function(f){return ids.indexOf(f.id)===-1;});window.libraryOrg.save(org2);renderLibrary();},'Also delete '+count+' files inside');});actions.insertBefore(del,actions.firstChild);var moveBtn=document.createElement('button');moveBtn.type='button';moveBtn.textContent='Move folder';moveBtn.addEventListener('click',function(){document.getElementById('folder-modal').remove();folderModal('Move folder','Move '+itemFolder.name+' into:',null,'Top level',async function(){var org2=window.libraryOrg.load();org2.folders.filter(function(f){return f.kind===kind&&f.name.toLowerCase()===itemFolder.name.toLowerCase();}).forEach(async function(f){f.parent_id=null;if(window.cloudSync&&window.cloudSync.moveFolder)await window.cloudSync.moveFolder(f.id,null);});window.libraryOrg.save(org2);renderLibrary();});var box2=document.querySelector('#folder-modal .folder-modal');var acts=box2.querySelector('.folder-modal-actions');org.folders.filter(function(f){return f.kind===kind&&f.name.toLowerCase()!==itemFolder.name.toLowerCase()&&!f.parent_id;}).sort(function(a,b){return b.name.localeCompare(a.name,undefined,{sensitivity:'base'});}).forEach(function(dest){var b=document.createElement('button');b.type='button';b.className='library-move-dest';b.appendChild(folderSvg());var destLabel2=document.createElement('span');destLabel2.textContent=dest.name;b.appendChild(destLabel2);b.addEventListener('click',async function(){var org2=window.libraryOrg.load();var targets=org2.folders.filter(function(f){return f.kind===kind&&f.name.toLowerCase()===itemFolder.name.toLowerCase();});await Promise.all(targets.map(async function(f){f.parent_id=dest.id;if(window.cloudSync&&window.cloudSync.moveFolder)await window.cloudSync.moveFolder(f.id,dest.id);}));window.libraryOrg.save(org2);document.getElementById('folder-modal').remove();renderLibrary();});acts.insertBefore(b,acts.firstChild);});});actions.insertBefore(moveBtn,actions.firstChild);var renameBtn=actions.lastChild;renameBtn.addEventListener('click',function(){document.getElementById('folder-modal').remove();folderModal('Rename folder','',itemFolder.name,'Rename',async function(value){var name=value.trim();if(!name)return false;var org2=window.libraryOrg.load();if(org2.folders.some(function(f){return f.kind===kind&&f.id!==itemFolder.id&&f.name.toLowerCase()===name.toLowerCase();})){window.alert('Folder already exists');return false;}var ids=org2.folders.filter(function(f){return f.kind===kind&&f.name.toLowerCase()===itemFolder.name.toLowerCase();});for(var f of ids){if(window.cloudSync&&window.cloudSync.renameFolder)await window.cloudSync.renameFolder(f.id,name);f.name=name;}window.libraryOrg.save(org2);libraryExpandedFolders.add(folderKey(kind,{name:name}));var _c=collapsedFolderKeys();_c.delete(folderKey(kind,itemFolder));_c.delete(folderKey(kind,{name:name}));saveCollapsedFolderKeys(_c);renderLibrary();});});});wrap.appendChild(menu);list.appendChild(wrap);} if(item.folderOnly) return; if(parentCollapsed) return; if(itemFolder&&!libraryExpandedFolders.has(folderKey(kind,itemFolder))) return;
+      var parentFolder=itemFolder&&itemFolder.parent_id?org.folders.find(function(x){return x.id===itemFolder.parent_id&&x.kind===kind;}):null;var parentCollapsed=parentFolder&&!libraryExpandedFolders.has(folderKey(kind,parentFolder));if(itemFolder&&!parentCollapsed&&itemFolder.id!==lastFolder){lastFolder=itemFolder.id;var gh=document.createElement('button');gh.type='button';gh.className='library-folder-heading'+(itemFolder.parent_id?' library-folder-nested':'');var tri=document.createElement('span');tri.className='library-folder-triangle';tri.textContent=libraryExpandedFolders.has(folderKey(kind,itemFolder))?'▾':'▸';gh.appendChild(tri);gh.appendChild(folderSvg());var fname=document.createElement('span');fname.className='library-folder-name';fname.textContent=itemFolder.name;gh.appendChild(fname);gh.addEventListener('click',function(){setFolderOpen(kind,itemFolder,!libraryExpandedFolders.has(folderKey(kind,itemFolder)));renderLibrary();});var wrap=document.createElement('div');wrap.className='library-folder-heading-row';wrap.appendChild(gh);var menu=document.createElement('button');menu.type='button';menu.className='library-folder-menu';menu.textContent='⋯';menu.setAttribute('aria-label','Folder options');menu.addEventListener('click',function(){folderModal(itemFolder.name,'',null,'Rename',async function(){return false;});var box=document.querySelector('#folder-modal .folder-modal');var actions=box.querySelector('.folder-modal-actions');var del=document.createElement('button');del.type='button';del.textContent='Delete';del.addEventListener('click',function(){document.getElementById('folder-modal').remove();var count=items.filter(function(it){var o=window.libraryOrg?window.libraryOrg.getItem(kind,it.name):{};var f=org.folders.find(function(x){return x.id===o.folder_id;});return f&&f.name.toLowerCase()===itemFolder.name.toLowerCase();}).length;folderModal('Delete folder?','Delete '+itemFolder.name+'? Its files will become unfiled, not deleted.',null,'Delete folder',async function(_v,deleteFiles){var org2=window.libraryOrg.load();var ids=org2.folders.filter(function(f){return f.kind===kind&&f.name.toLowerCase()===itemFolder.name.toLowerCase();}).map(function(f){return f.id;});for(var id of ids){if(window.cloudSync&&window.cloudSync.deleteFolder)await window.cloudSync.deleteFolder(kind,id,deleteFiles);}var bucket=kind==='deck'?org2.decks:org2.notes;Object.keys(bucket).forEach(function(name){if(ids.indexOf(bucket[name].folder_id)!==-1){if(deleteFiles){var st=window.getState();var src=kind==='deck'?Object.assign({},st.lists):Object.assign({},st.notes);delete src[name];window.setState(kind==='deck'?{lists:src}:{notes:src});delete bucket[name];}else bucket[name].folder_id=null;}});org2.folders=org2.folders.filter(function(f){return ids.indexOf(f.id)===-1;});window.libraryOrg.save(org2);forgetFolderState(kind,itemFolder);renderLibrary();},'Also delete '+count+' files inside');});actions.insertBefore(del,actions.firstChild);var moveBtn=document.createElement('button');moveBtn.type='button';moveBtn.textContent='Move folder';moveBtn.addEventListener('click',function(){document.getElementById('folder-modal').remove();folderModal('Move folder','Move '+itemFolder.name+' into:',null,'Top level',async function(){var org2=window.libraryOrg.load();org2.folders.filter(function(f){return f.kind===kind&&f.name.toLowerCase()===itemFolder.name.toLowerCase();}).forEach(async function(f){f.parent_id=null;if(window.cloudSync&&window.cloudSync.moveFolder)await window.cloudSync.moveFolder(f.id,null);});window.libraryOrg.save(org2);renderLibrary();});var box2=document.querySelector('#folder-modal .folder-modal');var acts=box2.querySelector('.folder-modal-actions');org.folders.filter(function(f){return f.kind===kind&&f.name.toLowerCase()!==itemFolder.name.toLowerCase()&&!f.parent_id;}).sort(function(a,b){return b.name.localeCompare(a.name,undefined,{sensitivity:'base'});}).forEach(function(dest){var b=document.createElement('button');b.type='button';b.className='library-move-dest';b.appendChild(folderSvg());var destLabel2=document.createElement('span');destLabel2.textContent=dest.name;b.appendChild(destLabel2);b.addEventListener('click',async function(){var org2=window.libraryOrg.load();var targets=org2.folders.filter(function(f){return f.kind===kind&&f.name.toLowerCase()===itemFolder.name.toLowerCase();});await Promise.all(targets.map(async function(f){f.parent_id=dest.id;if(window.cloudSync&&window.cloudSync.moveFolder)await window.cloudSync.moveFolder(f.id,dest.id);}));window.libraryOrg.save(org2);document.getElementById('folder-modal').remove();renderLibrary();});acts.insertBefore(b,acts.firstChild);});});actions.insertBefore(moveBtn,actions.firstChild);var renameBtn=actions.lastChild;renameBtn.addEventListener('click',function(){document.getElementById('folder-modal').remove();folderModal('Rename folder','',itemFolder.name,'Rename',async function(value){var name=value.trim();if(!name)return false;var org2=window.libraryOrg.load();if(org2.folders.some(function(f){return f.kind===kind&&f.id!==itemFolder.id&&f.name.toLowerCase()===name.toLowerCase();})){window.alert('Folder already exists');return false;}var ids=org2.folders.filter(function(f){return f.kind===kind&&f.name.toLowerCase()===itemFolder.name.toLowerCase();});for(var f of ids){if(window.cloudSync&&window.cloudSync.renameFolder)await window.cloudSync.renameFolder(f.id,name);f.name=name;}window.libraryOrg.save(org2);renameFolderState(kind,itemFolder,name);renderLibrary();});});});wrap.appendChild(menu);list.appendChild(wrap);} if(item.folderOnly) return; if(parentCollapsed) return; if(itemFolder&&!libraryExpandedFolders.has(folderKey(kind,itemFolder))) return;
       var row = document.createElement('div');
       row.className = 'library-item' + (item.name === active ? ' active' : '') + (itemFolder ? ' library-item-indented' : '') + (parentFolder ? ' library-item-nested' : '');
 
@@ -867,7 +957,7 @@
       if (folder && window.libraryOrg) {
         var org = window.libraryOrg.load();
         if (!org.folders.some(function (f) { return f.id === folder.id; })) { org.folders.push(folder); window.libraryOrg.save(org); }
-        libraryExpandedFolders.add(folderKey(kind,folder));var _c2=collapsedFolderKeys();_c2.delete(folderKey(kind,folder));saveCollapsedFolderKeys(_c2);
+        setFolderOpen(kind,folder,true);
       }
       renderLibrary();
     });

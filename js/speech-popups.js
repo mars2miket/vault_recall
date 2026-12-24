@@ -37,6 +37,19 @@
       }
     }
 
+    // The library +New menu and playback popups never stay open
+    // together: opening either side closes the other.
+    function closeLibraryNewMenu() {
+      var newMenu = document.getElementById('library-new-menu');
+      var newBtn = document.getElementById('library-new-action');
+      if (newMenu) newMenu.hidden = true;
+      if (newBtn) newBtn.setAttribute('aria-expanded', 'false');
+    }
+    document.addEventListener('click', function (e) {
+      if (e.target && e.target.closest &&
+          e.target.closest('#library-new-action')) closeAll();
+    }, true);
+
     // Mobile browsers fire resize when the URL bar shows/hides during a tap
     // or scroll; reposition an open popup instead of closing it.
     window.addEventListener('resize', function () {
@@ -50,6 +63,7 @@
       var wasOpen = menuPopup.classList.contains('visible');
       closeAll();
       if (!wasOpen) {
+        closeLibraryNewMenu();
         menuPopup.classList.add('visible');
         menuPopup.hidden = false;
         positionPopup(menuPopup);
@@ -60,6 +74,7 @@
     if (speedOpenBtn && speedPopup) {
       speedOpenBtn.addEventListener('click', function (e) {
         e.stopPropagation();
+        closeLibraryNewMenu();
         menuPopup.classList.remove('visible');
         menuPopup.hidden = true;
         speedPopup.classList.add('visible');
@@ -83,7 +98,9 @@
     var vOpen = document.getElementById('m-voices-open-btn');
     if (vOpen && vModal && vSearch && vSelect && vClose) {
       function syncVoices() {
-        vSelect.innerHTML = voiceSelect.innerHTML;
+        vSelect.replaceChildren(...Array.from(voiceSelect.options, function (option) {
+          return option.cloneNode(true);
+        }));
         vSelect.selectedIndex = voiceSelect.selectedIndex;
       }
 
@@ -92,6 +109,7 @@
       vOpen.addEventListener('click', function (e) {
         e.stopPropagation();
         closeAll();
+        closeLibraryNewMenu();
         if (typeof S.populateVoices === 'function') S.populateVoices();
         syncVoices();
         [250, 750, 1500].forEach(function (delay) {

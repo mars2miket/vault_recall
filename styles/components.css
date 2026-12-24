@@ -2768,3 +2768,59 @@ a.library-item-main{text-decoration:none;font-family:inherit}
 @media (min-width:701px){
   [data-view-mode="governance"] #governance-workspace{width:min(100%,1240px);max-width:1240px;margin-left:auto;margin-right:auto}
 }
+
+/* Decision-log completion: send-back, override, queue removal */
+.deck-review-status-changes_requested .deck-review-group-head,
+#deck-review-detail .deck-review-status-changes-requested,
+.deck-review-status-text-changes_requested{color:#b45309}
+.deck-review-status-removed_from_queue .deck-review-group-head,
+#deck-review-detail .deck-review-status-removed-from-queue,
+.deck-review-status-text-removed_from_queue{color:#6d28d9}
+[data-theme="dark"] .deck-review-status-changes_requested .deck-review-group-head,
+[data-theme="dark"] #deck-review-detail .deck-review-status-changes-requested,
+[data-theme="dark"] .deck-review-status-text-changes_requested{color:#fcd34d}
+[data-theme="dark"] .deck-review-status-removed_from_queue .deck-review-group-head,
+[data-theme="dark"] #deck-review-detail .deck-review-status-removed-from-queue,
+[data-theme="dark"] .deck-review-status-text-removed_from_queue{color:#c4b5fd}
+.deck-review-override .deck-review-group-head{margin:0}
+
+/* Override/sign-out/popup bundle (2026-12-24).
+   Review Back blends into the sticky head on every Review screen:
+   no space or border above it, and hover changes text color only
+   (no background change). */
+#deck-review-modal .deck-review-sticky-head{border-bottom:none;padding-bottom:0}
+#deck-review-modal .deck-review-section:has(> .deck-review-back){border-top:none;padding-top:0}
+#deck-review-modal .deck-review-back{margin-top:0;border-top:none}
+#deck-review-modal .deck-review-back:hover{background:var(--bg-surface)}
+/* +New menu matches the playback popup surface. */
+.library-new-menu{background:var(--modal-raised-bg,var(--bg-surface));border-color:var(--modal-raised-border,var(--border-color))}
+
+/* Folder/governance/guest/Back bundle (2026-12-24).
+   Governance is a flex-column child; without align-self:center the
+   earlier width cap could stretch back to the column width. Cap
+   and center the workspace itself, mobile unchanged. */
+@media (min-width:701px){
+  [data-view-mode="governance"] #governance-workspace{
+    align-self:center;
+    width:min(1240px,100%);
+    max-width:1240px;
+    margin-left:auto;
+    margin-right:auto;
+    box-sizing:border-box;
+  }
+}
+/* Review Back: no bottom border or shadow line in any state or
+   Review screen. Hover keeps the text-color change only. */
+#deck-review-modal .deck-review-back,
+#deck-review-modal .deck-review-back:hover{
+  border-bottom:none;
+  box-shadow:none;
+}
+#deck-review-modal .deck-review-back:hover{
+  background:var(--bg-surface);
+  border-color:transparent;
+}
+
+/* Review success status uses the approved green. */
+.deck-review-status:not(.is-error){color:#15803d}
+[data-theme="dark"] .deck-review-status:not(.is-error){color:#86efac}
