@@ -178,6 +178,7 @@
         t('govControlsLine2', 'Each signed-in user sees only their own rows (PostgreSQL row-level security)'),
         t('govControlsLine3', 'Guests: 100% browser storage, AI endpoint never called'),
         t('govControlsLine4', 'Gemini feedback capped at 10 per rolling 24 hours'),
+        t('govAccessLine', 'Basic roles only: guest (device only, no AI), user (own rows), reviewer (assigned decks), admin (invite, assign, privacy email)'),
         t('govControlsLine5', 'Three providers disclosed: Google Gemini, Groq, and Cloudflare')
       ], 'gov-bg-controls'));
 

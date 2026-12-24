@@ -150,6 +150,16 @@ test('guest merge imports new items and copies on name clash', async ({ page }) 
     'Guest Deck', 'Same Deck', 'Test Deck', 'Test Deck (imported)',
   ]);
 
+  // Guest copies removed after successful Add; identical Same Deck too.
+  const guestLeft = await page.evaluate(() => ({
+    lists: JSON.parse(localStorage.getItem('vault-recall:lists') || '{}'),
+    notes: JSON.parse(localStorage.getItem('vault-recall:notes') || '{}'),
+  }));
+  expect(Object.keys(guestLeft.lists)).not.toContain('Guest Deck');
+  expect(Object.keys(guestLeft.lists)).not.toContain('Test Deck');
+  expect(Object.keys(guestLeft.lists)).not.toContain('Same Deck');
+  expect(Object.keys(guestLeft.notes)).not.toContain('Guest Note');
+  expect(Object.keys(guestLeft.notes)).not.toContain('Cloud Note');
   // Reload: no second prompt, no duplicate copies.
   await page.reload();
   await expect.poll(() => page.evaluate(() =>

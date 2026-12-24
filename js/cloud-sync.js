@@ -279,7 +279,7 @@
       if (mergePlan && (mergePlan.decks.length || mergePlan.notes.length)) {
         hideSyncBanner();
         var shouldMerge = await askMigrationPrompt(mergePlan);
-        rememberGuestMerge(user.id, mergePlan.fingerprint);
+        rememberGuestMerge(user.id, mergePlan.fingerprint, !mergePlan.skipped);
         if (shouldMerge) {
           var skipped = await migrateLocalToCloud(mergePlan);
           if (skipped > 0) showSyncBanner(t('cloudMergePartial'), true);
@@ -421,12 +421,40 @@
       return window.localStorage.getItem('vault-recall:guestMergeSeen:' + userId) === fingerprint;
     } catch (e) { return false; }
   }
-  function rememberGuestMerge(userId, fingerprint) {
+  function guestItemKey(entry) {
+    return guestFingerprint([{ kind: entry.kind, name: entry.sourceName || entry.name, content: entry.content }]);
+  }
+  function guestHandledKeys(userId) {
+    try { return JSON.parse(window.localStorage.getItem('vault-recall:guestHandled:' + userId) || '[]') || []; }
+    catch (e) { return []; }
+  }
+  function rememberGuestHandled(userId, entries) {
+    var keys = guestHandledKeys(userId);
+    entries.forEach(function (e) { var k = guestItemKey(e); if (keys.indexOf(k) === -1) keys.push(k); });
+    try { window.localStorage.setItem('vault-recall:guestHandled:' + userId, JSON.stringify(keys.slice(-500))); } catch (e) {}
+  }
+  function removeGuestCopies(entries) {
+    if (!entries.length) return;
+    var lists = Object.assign({}, window.storage.get('lists', {}));
+    var notes = Object.assign({}, window.storage.get('notes', {}));
+    entries.forEach(function (e) {
+      if (e.kind === 'deck') delete lists[e.sourceKey || e.sourceName || e.name];
+      else delete notes[e.sourceKey || e.sourceName || e.name];
+    });
+    if (!Object.keys(lists).length) lists['__DEFAULT_LIST__'] = '';
+    if (!Object.keys(notes).length) notes['__DEFAULT_NOTE__'] = 'Click Play to hear your notes read aloud.';
+    window.storage.set('lists', lists);
+    window.storage.set('notes', notes);
+    if (!(window.storage.get('activeList', null) in lists)) window.storage.set('activeList', Object.keys(lists)[0]);
+    if (!(window.storage.get('activeNote', null) in notes)) window.storage.set('activeNote', Object.keys(notes)[0]);
+  }
+  function rememberGuestMerge(userId, fingerprint, persist) {
     // Set before importing too: a failed/partial import must not
     // re-prompt (and re-copy) on the re-hydration that follows.
     // Guest data stays in this browser either way; editing it as a
     // guest changes the fingerprint and offers the merge again.
     mergePromptedKey = userId + '|' + fingerprint;
+    if (persist === false) return;
     try {
       window.localStorage.setItem('vault-recall:guestMergeSeen:' + userId, fingerprint);
     } catch (e) { /* in-session guard above still applies */ }
@@ -468,7 +496,7 @@
       return candidate;
     }
     function collect(local, cloud, kind, skip) {
-      var taken = Object.assign({}, cloud), out = [];
+      var taken = Object.assign({}, cloud), out = [], handled = guestHandledKeys(currentUser.id);
       Object.keys(local || {}).forEach(function (key) {
         var content = String(local[key] || '');
         if (!content.trim() || skip[key]) return;
@@ -493,10 +521,18 @@
               ' ' + sn.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + ' \\d+$').test(cn);
           return isCopy && norm(cloud[cloudName]) === target0;
         });
-        if (already) return;
+        var entry0 = { kind: kind, sourceKey: key, sourceName: name, content: content };
+        if (already || handled.indexOf(guestItemKey(entry0)) !== -1) {
+          // Already in account (or added in an earlier Add): remove
+          // the guest copy so deleting the cloud item later cannot
+          // resurrect it as a fresh guest offer.
+          removeGuestCopies([entry0]);
+          rememberGuestHandled(currentUser.id, [entry0]);
+          return;
+        }
         var target = uniqueName(name, taken);
         taken[target] = content;
-        out.push({ kind: kind, name: target, sourceName: name, content: content });
+        out.push({ kind: kind, name: target, sourceKey: key, sourceName: name, content: content });
       });
       return out;
     }
@@ -572,13 +608,20 @@
 
   async function migrateLocalToCloud(plan) {
     showSyncBanner(t('cloudSyncImporting'), false);
+    var done = [], failed = 0;
     for (var i = 0; i < plan.decks.length; i++) {
-      await upsertListNow(plan.decks[i].name, plan.decks[i].content);
+      if (await upsertListNow(plan.decks[i].name, plan.decks[i].content)) done.push(plan.decks[i]);
+      else failed++;
     }
     for (var j = 0; j < plan.notes.length; j++) {
-      await upsertNoteNow(plan.notes[j].name, plan.notes[j].content);
+      if (await upsertNoteNow(plan.notes[j].name, plan.notes[j].content)) done.push(plan.notes[j]);
+      else failed++;
     }
-    return plan.skipped || 0;
+    // Only successful Adds lose their guest copy; failures stay on
+    // this device and can be offered again.
+    removeGuestCopies(done);
+    rememberGuestHandled(currentUser.id, done);
+    return (plan.skipped || 0) + failed;
   }
 
   // ─── Debounced List & Note Sync ──────────────────────────────────────────
@@ -595,10 +638,10 @@
   }
 
   async function upsertListNow(listName, serializedText) {
-    if (!client || !currentUser || !listName || !canUseCloud()) return;
+    if (!client || !currentUser || !listName || !canUseCloud()) return false;
     if (listName.length > 200) {
       showSyncBanner(t('cloudSyncDeckTitleTooLong'), true);
-      return;
+      return false;
     }
 
     var parsed = window.parseList ? window.parseList(serializedText) : [];
@@ -607,12 +650,12 @@
     });
     if (cleanRows.length > 1000) {
       showSyncBanner(t('cloudQuotaRows'), true);
-      return;
+      return false;
     }
     for (var i = 0; i < cleanRows.length; i++) {
       if ((cleanRows[i].a || '').length > 2000 || (cleanRows[i].b || '').length > 2000) {
         showSyncBanner(t('cloudSyncRowTooLong').replace('{n}', i + 1), true);
-        return;
+        return false;
       }
     }
 
@@ -635,7 +678,7 @@
       }, 1);
 
       var listId = listRes.data && listRes.data.id;
-      if (!listId) return;
+      if (!listId) return false;
       listIds[listName] = listId;
 
       await withTimeout(function () {
@@ -699,11 +742,11 @@
   }
 
   async function upsertNoteNow(title, content) {
-    if (!canUseCloud()) return;
-    if (!client || !currentUser || !title || title === RESULTS_KEY) return;
+    if (!canUseCloud()) return false;
+    if (!client || !currentUser || !title || title === RESULTS_KEY) return false;
     if (title.length > 200 || (content || '').length > 100000) {
       showSyncBanner(t('cloudSyncNoteTooLong'), true);
-      return;
+      return false;
     }
     try {
       var res = await withTimeout(function () {

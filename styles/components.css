@@ -2694,3 +2694,27 @@ a.library-item-main{text-decoration:none;font-family:inherit}
   .library-list{padding-bottom:96px}
   #library-sidebar{padding-bottom:96px}
 }
+
+/* Guest cleanup/layout bundle: workspace starts at top (no huge
+   empty gap), smaller type/search, grid buttons near Privacy Policy. */
+.input-workspace{justify-content:flex-start}
+.view-switch,.active-item-title{flex:0 0 auto}
+.active-item-title{font-size:18px;margin:4px 0 8px}
+#analytics-workspace,#governance-workspace,#privacy-workspace,#notes-workspace,#grid-workspace{display:none}
+[data-view-mode="lists"] #grid-workspace{display:flex;flex-direction:column;flex:1 1 auto;min-height:0}
+[data-view-mode="notes"] #notes-workspace{display:flex;flex-direction:column;flex:1 1 auto;min-height:0}
+[data-view-mode="analytics"] #analytics-workspace{display:block;flex:1 1 auto;min-height:0;overflow-y:auto}
+[data-view-mode="governance"] #governance-workspace{display:block;flex:1 1 auto;min-height:0;overflow-y:auto}
+[data-view-mode="privacy"] #privacy-workspace{display:flex;flex-direction:column;flex:1 1 auto;min-height:0;overflow-y:auto}
+#grid-workspace .spreadsheet-grid{flex:1 1 auto;min-height:0;overflow-y:auto}
+#grid-workspace .grid-footer{flex:0 0 auto;margin-top:0;padding:8px 4px 0}
+.workspace-footer-link{flex:0 0 auto;margin-top:10px;padding-top:0;line-height:1.2}
+.library-search,#library-search{padding:6px 10px;margin-bottom:8px;font-size:14px}
+.library-item-name,.library-folder-name{font-size:14px}
+.library-folder-heading{font-size:14px}
+#note-area{font-size:15px}
+@media (max-width:700px){
+  .input-workspace{gap:8px;padding-bottom:52px}
+  .active-item-title{font-size:17px}
+  .spreadsheet-grid .cell{font-size:15px}
+}
