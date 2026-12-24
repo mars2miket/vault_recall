@@ -265,13 +265,49 @@
       providerLine('Groq', agg.providers && agg.providers.groq),
       providerLine('Cloudflare', agg.providers && agg.providers.cloudflare)
     ].join('\n') : t('govUsageRefresh', 'Tap Refresh for live tokens, calls, and average latency per provider');
+    // FinOps: month-to-date tokens against each provider's monthly
+    // token budget. 80% warns, 100% blocks new AI calls server-side.
+    function finopsLine(name, f) {
+      if (!f) return null;
+      var status = f.status === 'blocked'
+        ? t('govFinopsBlocked', 'blocked at 100%')
+        : f.status === 'alert'
+          ? t('govFinopsAlert', 'alert: over 80%')
+          : t('govFinopsOk', 'within budget');
+      return t('govFinopsLine',
+        '{name} budget: {used} of {budget} tokens this month ({pct}%) — {status}',
+        { name: name,
+          used: Number(f.monthTokens || 0).toLocaleString(),
+          budget: Number(f.budgetTokens || 0).toLocaleString(),
+          pct: Number(f.pct || 0).toLocaleString(),
+          status: status });
+    }
+    var finops = agg && agg.finops ? agg.finops : null;
     var usageLines = [
       t('govUsageDetail', 'Tokens · calls · average latency, all three providers'),
       t('govUsageAgg', 'Aggregates only — no user data leaves the server')
     ];
+    if (finops) {
+      [['Gemini', finops.gemini], ['Groq', finops.groq],
+       ['Cloudflare', finops.cloudflare]].forEach(function (pair) {
+        var line = finopsLine(pair[0], pair[1]);
+        if (line) usageLines.push(line);
+      });
+      usageLines.push(t('govFinopsRule',
+        'FinOps guard: alert at 80% of the monthly token budget, AI calls blocked at 100%'));
+    }
     var usageCard = expandableCard(
       t('govUsage', 'Usage'), null, usageFace, usageLines, 'gov-bg-usage');
     var usageDetailEl = usageCard.querySelector('.gov-detail');
+    if (finops && usageDetailEl) {
+      var worst = [finops.gemini, finops.groq, finops.cloudflare]
+        .some(function (f) { return f && f.status === 'blocked'; })
+        ? 'gov-finops-blocked'
+        : [finops.gemini, finops.groq, finops.cloudflare]
+          .some(function (f) { return f && f.status === 'alert'; })
+          ? 'gov-finops-alert' : null;
+      if (worst) usageDetailEl.classList.add(worst);
+    }
     if (usageDetailEl) {
       usageDetailEl.classList.add('gov-usage-face');
       if (agg) {

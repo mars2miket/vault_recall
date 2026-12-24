@@ -2649,3 +2649,15 @@ a.library-item-main{text-decoration:none;font-family:inherit}
 /* Type-name delete: the confirm input sits above the actions. */
 #confirm-modal-input{width:100%;box-sizing:border-box;margin:0 0 12px}
 #confirm-modal-ok:disabled{opacity:.45;cursor:not-allowed}
+
+/* Modal, grid length, FinOps (2026-12-23).
+   Lengthen the deck grid so Cards and Start Quiz sit close to the
+   bottom: the workspace column and the grid both take all leftover
+   height, and the footer hugs the grid instead of floating with a
+   gap under it. Overrides layout.css, which loads earlier. */
+[data-view-mode="lists"] #grid-workspace{flex:1 1 auto;min-height:0}
+#grid-workspace .spreadsheet-grid{flex:1 1 auto;min-height:0}
+#grid-workspace .grid-footer{margin-top:0;padding:10px 4px 2px}
+/* FinOps status on the Usage tile face. */
+.gov-finops-alert{color:var(--state-warning,#b45309);font-weight:700}
+.gov-finops-blocked{color:var(--state-incorrect,#dc2626);font-weight:700}

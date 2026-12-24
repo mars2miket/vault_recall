@@ -49,6 +49,64 @@ function truncate(value: unknown, max: number): string {
   return String(value ?? "").slice(0, max);
 }
 
+// FinOps guard (item 52): monthly token budget per provider from
+// public.finops_budgets (sql/finops.sql is the single source of
+// truth; the Usage tile reads the same table). At 80% an alert row
+// is recorded once per month; at 100% the provider is blocked.
+// Fails open if the table is missing so AI feedback never breaks
+// on a deploy-order mistake; the error is logged loudly.
+type FinopsStatus = { provider: string; pct: number; blocked: boolean };
+async function finopsCheck(
+  service: any,
+  providers: string[],
+): Promise<FinopsStatus[]> {
+  if (!service) return [];
+  try {
+    const { data: budgets, error: budgetError } = await service
+      .from("finops_budgets")
+      .select("provider, monthly_token_budget")
+      .in("provider", providers);
+    if (budgetError) throw budgetError;
+    const monthStart = new Date();
+    monthStart.setUTCDate(1);
+    monthStart.setUTCHours(0, 0, 0, 0);
+    const out: FinopsStatus[] = [];
+    for (const b of budgets ?? []) {
+      const { data: rows, error: usageError } = await service
+        .from("ai_usage_logs")
+        .select("total_tokens")
+        .eq("provider", b.provider)
+        .gte("created_at", monthStart.toISOString());
+      if (usageError) throw usageError;
+      const used = (rows ?? []).reduce(
+        (sum: number, r: any) => sum + (Number(r.total_tokens) || 0), 0);
+      const pct = b.monthly_token_budget > 0
+        ? (100 * used) / b.monthly_token_budget : 0;
+      const threshold = pct >= 100 ? 100 : pct >= 80 ? 80 : 0;
+      if (threshold) {
+        console.error(
+          `[finops] ${b.provider} at ${pct.toFixed(1)}% of monthly token budget`);
+        const { error: alertError } = await service
+          .from("finops_alerts")
+          .upsert({
+            provider: b.provider,
+            month: monthStart.toISOString().slice(0, 10),
+            threshold,
+            pct: Math.round(pct * 10) / 10,
+          }, { onConflict: "provider,month,threshold", ignoreDuplicates: true });
+        if (alertError) {
+          console.error(`[finops] alert insert failed: ${alertError.message}`);
+        }
+      }
+      out.push({ provider: b.provider, pct, blocked: pct >= 100 });
+    }
+    return out;
+  } catch (e) {
+    console.error(`[finops] check failed, failing open: ${(e as Error).message}`);
+    return [];
+  }
+}
+
 // ---------------------------------------------------------------------------
 // Handler
 // ---------------------------------------------------------------------------
@@ -191,6 +249,17 @@ Deno.serve(async (req: Request): Promise<Response> => {
     return jsonResponse({ available: false, reason: "daily_limit" }, 200, cors);
   }
 
+  const finops = await finopsCheck(service, ["gemini", "groq", "cloudflare"]);
+  const finopsBlocked = (provider: string) =>
+    finops.some((f) => f.provider === provider && f.blocked);
+  if (finopsBlocked("gemini")) {
+    return jsonResponse(
+      { available: false, reason: "finops_budget_exhausted", provider: "gemini" },
+      200,
+      cors,
+    );
+  }
+
   const geminiKey = Deno.env.get("GEMINI_API_KEY");
   if (!geminiKey) {
     console.error("[analyze-test] GEMINI_API_KEY is not set");
@@ -330,7 +399,7 @@ Deno.serve(async (req: Request): Promise<Response> => {
     let judge: Record<string, unknown> | null = null;
     let groqUsage: Record<string, unknown> | null = null;
     const groqKey = Deno.env.get("GROQ_API_KEY");
-    if (groqKey) {
+    if (groqKey && !finopsBlocked("groq")) {
       const judgeController = new AbortController();
       const judgeTimer = setTimeout(() => judgeController.abort(), GROQ_TIMEOUT_MS);
       try {
@@ -431,7 +500,8 @@ Deno.serve(async (req: Request): Promise<Response> => {
     const shadowKey = Deno.env.get("SHADOW_AI_API_KEY");
     const shadowUrl = Deno.env.get("SHADOW_AI_BASE_URL");
     const shadowModel = Deno.env.get("SHADOW_AI_MODEL");
-    if (service && shadowKey && shadowUrl && shadowModel && judge) {
+    if (service && shadowKey && shadowUrl && shadowModel && judge &&
+        !finopsBlocked("cloudflare")) {
       const shadowTask = (async () => {
         const shadowStarted = Date.now();
         try {
@@ -445,13 +515,21 @@ Deno.serve(async (req: Request): Promise<Response> => {
           });
           if (!res.ok) throw new Error(`shadow HTTP ${res.status}`);
           const data = await res.json();
-          await service.from("ai_usage_logs").insert({
-            user_id: user.id, provider: "cloudflare", model: shadowModel,
-            prompt_tokens: Number(data?.usage?.prompt_tokens) || 0,
-            completion_tokens: Number(data?.usage?.completion_tokens) || 0,
-            total_tokens: Number(data?.usage?.total_tokens) || 0,
-            latency_ms: Date.now() - shadowStarted, status: "success",
-          });
+          const cfPrompt = Number(data?.usage?.prompt_tokens) || 0;
+          const cfCompletion = Number(data?.usage?.completion_tokens) || 0;
+          const { error: cfUsageError } = await service
+            .from("ai_usage_logs").insert({
+              user_id: user.id, provider: "cloudflare", model: shadowModel,
+              prompt_tokens: cfPrompt,
+              completion_tokens: cfCompletion,
+              total_tokens: Number(data?.usage?.total_tokens) ||
+                cfPrompt + cfCompletion,
+              latency_ms: Date.now() - shadowStarted, status: "success",
+            });
+          if (cfUsageError) {
+            console.error(
+              `[analyze-test] cloudflare usage insert failed: ${cfUsageError.message}`);
+          }
           const parsedShadow = JSON.parse(data?.choices?.[0]?.message?.content ?? "{}");
           await service.from("ai_shadow_evaluations").insert({
             user_id:user.id, provider:"shadow", model:shadowModel,

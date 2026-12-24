@@ -1639,7 +1639,7 @@ document.addEventListener('click', function (e) {
     return !!(modal && modal.classList.contains('visible'));
   }
   function itemRoute() {
-    var m = /^#\/(decks|notes)\/(.+)$/.exec(window.location.hash);
+    var m = window.location.hash.match(/^#\/(decks|notes)\/(.+)$/);
     if (!m) return null;
     var name = m[2];
     try { name = decodeURIComponent(name); } catch (e) { /* keep raw */ }
@@ -1947,9 +1947,29 @@ document.addEventListener('click', function (e) {
       }
     });
   }
+  // Notice modal: one OK button on the shared confirm modal, never
+  // the browser's generic popup. Falls back to alert only if the
+  // modal helper failed to load.
+  function notice(message) {
+    return new Promise(function (resolve) {
+      if (typeof window.showConfirm !== 'function') {
+        window.alert(message); resolve(); return;
+      }
+      var cancel = document.getElementById('confirm-modal-cancel');
+      var settled = false;
+      function done() {
+        if (settled) return; settled = true;
+        if (cancel) cancel.hidden = false;
+        resolve();
+      }
+      window.showConfirm(tr('settingsDeleteData', 'Delete all my data'),
+        message, tr('ok', 'OK'), done);
+      if (cancel) cancel.hidden = true;
+    });
+  }
   btn.addEventListener('click', async function () {
     if (!window.cloudSync || !window.cloudSync.isAuthenticated()) {
-      window.alert(tr('deleteDataSignIn', 'Sign in first to delete account data.')); return;
+      await notice(tr('deleteDataSignIn', 'Sign in first to delete account data.')); return;
     }
     if (!await ask(tr('deleteDataWarn1', 'Delete all your data? This cannot be undone.'))) return;
     var nameEl = document.getElementById('account-first-name');
@@ -1966,11 +1986,11 @@ document.addEventListener('click', function (e) {
       if (res && res.error) throw res.error;
       Object.keys(localStorage).filter(function (k) { return k.indexOf('vault-recall:') === 0 && k !== 'vault-recall:supabase-auth'; })
         .forEach(function (k) { localStorage.removeItem(k); });
-      window.alert(tr('deleteDataDone', 'Your data has been deleted.'));
+      await notice(tr('deleteDataDone', 'Your data has been deleted.'));
       window.location.reload();
     } catch (e) {
       console.error('Delete my data failed', e);
-      window.alert(tr('deleteDataFailed', 'Delete failed. Nothing was deleted; please try again.'));
+      await notice(tr('deleteDataFailed', 'Delete failed. Nothing was deleted; please try again.'));
       btn.disabled = false;
     }
   });
