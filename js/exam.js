@@ -763,7 +763,9 @@
         lang: window.getState().lang || 'en',
         date: formatDate(new Date()),
         tip: data.tip,
-        explanations: Array.isArray(data.explanations) ? data.explanations : []
+        explanations: Array.isArray(data.explanations) ? data.explanations : [],
+        judge: data.judge || null,
+        usage: data.usage || null
       };
 
       var history = window.storage.get('aiFeedbackHistory', []);
@@ -776,7 +778,9 @@
           if (dbResultId) {
             window.cloudSync.updateTestResultAIFeedback(dbResultId, {
               tip: aiFeedback.tip,
-              explanations: aiFeedback.explanations
+              explanations: aiFeedback.explanations,
+              judge: aiFeedback.judge,
+              usage: aiFeedback.usage
             }, aiFeedback.lang);
           }
         });

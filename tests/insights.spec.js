@@ -182,3 +182,53 @@ test('signed-out Insights hides leftover local AI feedback', async ({ page }) =>
   await page.goto('/');
   await expect(page.locator('#analytics-workspace')).not.toContainText('Private feedback.');
 });
+
+test('Insights merges Groq judge from local copy when cloud feedback is stale', async ({ page }) => {
+  await page.addInitScript(() => {
+    localStorage.setItem('vault-recall:hintDismissed', 'true');
+    localStorage.setItem('vault-recall:onboarded', 'true');
+    localStorage.setItem('vault-recall:viewMode', JSON.stringify('analytics'));
+    localStorage.setItem('vault-recall:notes', JSON.stringify({}));
+    localStorage.setItem('vault-recall:aiFeedbackHistory', JSON.stringify([{
+      title: 'NLP Deck', lang: 'en', date: '2026-12-24',
+      tip: 'Review embeddings.',
+      explanations: [{ q: 'Word2Vec', note: 'CBOW and Skip-gram.' }],
+      judge: { score: '92', verdict: 'supported', rationale: 'Grounded.' }
+    }]));
+  });
+  await page.goto('/');
+  await page.evaluate(() => {
+    window.cloudSync = {
+      isAuthenticated: () => true,
+      getTestResults: () => [{
+        test_title: 'NLP Deck', ai_feedback_lang: 'en',
+        taken_at: '2026-12-24T20:34:00Z',
+        ai_feedback: {
+          tip: 'Review embeddings.',
+          explanations: [{ q: 'Word2Vec', note: 'CBOW and Skip-gram.' }]
+        }
+      }]
+    };
+    window.dispatchEvent(new Event('cloud-hydrated'));
+  });
+  await expect(page.locator('#analytics-workspace')).toContainText('Groq judge: 92/100 (supported)');
+});
+
+test('Insights does not fabricate a Groq score when judge is absent', async ({ page }) => {
+  await page.addInitScript(() => {
+    localStorage.setItem('vault-recall:hintDismissed', 'true');
+    localStorage.setItem('vault-recall:onboarded', 'true');
+    localStorage.setItem('vault-recall:viewMode', JSON.stringify('analytics'));
+    localStorage.setItem('vault-recall:notes', JSON.stringify({}));
+    localStorage.setItem('vault-recall:aiFeedbackHistory', JSON.stringify([{
+      title: 'No Judge Deck', lang: 'en', tip: 'Tip.', explanations: []
+    }]));
+  });
+  await page.goto('/');
+  await page.evaluate(() => {
+    window.cloudSync = { isAuthenticated: () => true, getTestResults: () => [] };
+    window.dispatchEvent(new Event('cloud-hydrated'));
+  });
+  await expect(page.locator('#analytics-workspace')).toContainText('Latest AI Quick Review');
+  await expect(page.locator('#analytics-workspace')).not.toContainText('Groq judge:');
+});

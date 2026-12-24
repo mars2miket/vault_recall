@@ -1,5 +1,5 @@
 /** Funky!!!
- * analytics.js — classic script.
+ * insights.js — classic script.
  * Parses __TEST_RESULTS__ from state.notes and renders the Analytics dashboard.
  */
 (function () {
@@ -143,15 +143,31 @@
           return item;
         });
     }
-    var seen = {};
-    var aiHistory = cloudHistory.concat(Array.isArray(localHistory) ? localHistory : [])
-      .filter(function (item) {
-        if (!item) return false;
-        var key = [item.title || '', item.tip || '', item.takenAt || ''].join('|');
-        if (seen[key]) return false;
-        seen[key] = true;
-        return true;
+    var byIdentity = {};
+    var aiHistory = [];
+    cloudHistory.concat(Array.isArray(localHistory) ? localHistory : [])
+      .forEach(function (item) {
+        if (!item) return;
+        var key = [item.title || '', item.tip || '',
+          JSON.stringify(item.explanations || [])].join('|');
+        var existing = byIdentity[key];
+        if (!existing) {
+          byIdentity[key] = item;
+          aiHistory.push(item);
+          return;
+        }
+        // A stale cloud/local copy must not shadow the judge or usage
+        // recorded on the matching copy of the same feedback.
+        if (!existing.judge && item.judge) existing.judge = item.judge;
+        if (!existing.usage && item.usage) existing.usage = item.usage;
+        if (!existing.takenAt && (item.takenAt || item.date)) {
+          existing.takenAt = item.takenAt || item.date;
+        }
       });
+    aiHistory.sort(function (a, b) {
+      return String(b.takenAt || b.date || '')
+        .localeCompare(String(a.takenAt || a.date || ''));
+    });
     if (!Array.isArray(aiHistory) || aiHistory.length === 0) return;
 
     // Prefer the newest review written in the current language; cached AI
@@ -205,12 +221,13 @@
       aiSec.appendChild(aiOl);
     }
 
-    if (latestAI.judge && typeof latestAI.judge.score === 'number') {
+    var judgeScore = latestAI.judge ? Number(latestAI.judge.score) : NaN;
+    if (latestAI.judge && isFinite(judgeScore)) {
       var judgeBox = document.createElement('div');
       judgeBox.className = 'ai-judge-card';
       var judgeTitle = document.createElement('strong');
       judgeTitle.textContent =
-        t('aiJudgeTitle', 'Groq judge') + ': ' + latestAI.judge.score + '/100' +
+        t('aiJudgeTitle', 'Groq judge') + ': ' + judgeScore + '/100' +
         (latestAI.judge.verdict ? ' (' + latestAI.judge.verdict + ')' : '');
       judgeBox.appendChild(judgeTitle);
       if (latestAI.judge.rationale) {
