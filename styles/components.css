@@ -2460,7 +2460,7 @@ body.review-open .mobile-playback-bar,
 body.review-open #m-menu-popup,
 body.review-open #m-speed-popup{display:none!important}
 
-.gov-usage-face .gov-provider-name{font-weight:700}
+#governance-workspace .gov-usage-face .gov-provider-name{font-weight:700}
 
 /* Deck detail color (2026-12-21): detail was monochromatic because the
    summary and question cards used the same surface as the sheet.

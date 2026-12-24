@@ -294,3 +294,4 @@
   .gov-control-map-table td::before{content:attr(data-label);display:block;margin-bottom:.12rem;color:#6b5f8d;font-size:.8rem;font-weight:750;text-transform:uppercase;letter-spacing:.05em}
   .gov-control-map-table tbody th{font-size:.95rem}
 }
+@media(max-width:700px){[data-theme="dark"] .library-head .mobile-nav-menu.open{background:#443a78;border-color:#7b6fc0;color:#f7f4ff}}

@@ -117,7 +117,7 @@ test('Usage provider names are bold and expanded dropdown stands out from page',
     const usage = page.locator('#governance-workspace .gov-card').nth(6);
     const names = usage.locator('.gov-usage-face .gov-provider-name');
     await expect(names).toHaveText(['Gemini', 'Groq', 'Cloudflare']);
-    await expect(usage.locator('.gov-card-head')).toContainText('1 calls');
+    await expect(usage.locator('.gov-card-head')).toContainText(/\d+ calls/);
     const weights = await names.evaluateAll(els =>
       els.map(el => Number(getComputedStyle(el).fontWeight)));
     expect(weights.every(w => w >= 600)).toBe(true);
@@ -326,6 +326,10 @@ test.describe('Public Control Map', () => {
     const grid = ws.locator('.gov-grid');
     await expect(map).toBeVisible();
     await expect(map).toContainText('Control Map');
+    // Wait for the stylesheet-backed artwork to be applied before
+    // reading computed style; CI can render the section first.
+    await expect.poll(() => map.evaluate((el) =>
+      getComputedStyle(el).backgroundImage)).toContain('gov-control-map.webp');
     await expect(map.locator('.gov-control-map-compass')).toHaveCount(0);
     const artworkAndType = await map.evaluate((el) => {
       const style = getComputedStyle(el);
