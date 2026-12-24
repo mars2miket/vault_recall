@@ -224,6 +224,8 @@ test.describe('Mobile section dropdown', () => {
     const menu = page.locator('#mobile-nav-menu');
     await expect(menu).toBeVisible();
     await expect(menu.locator('.mobile-nav-item')).toHaveCount(5);
+    await page.evaluate(() => document.documentElement.setAttribute('data-theme', 'dark'));
+    await expect(menu).toHaveCSS('background-color', 'rgb(68, 58, 120)');
     await menu.locator('.mobile-nav-item[data-mode="governance"]').click();
     await expect(page.locator('#governance-workspace')).toBeVisible();
     await expect(page.locator('#mobile-nav-label')).toHaveText('AI Governance');
@@ -324,6 +326,10 @@ test.describe('Public Control Map', () => {
     const grid = ws.locator('.gov-grid');
     await expect(map).toBeVisible();
     await expect(map).toContainText('Control Map');
+    // Wait for the stylesheet-backed artwork to be applied before
+    // reading computed style; CI can render the section first.
+    await expect.poll(() => map.evaluate((el) =>
+      getComputedStyle(el).backgroundImage)).toContain('gov-control-map.webp');
     await expect(map.locator('.gov-control-map-compass')).toHaveCount(0);
     const artworkAndType = await map.evaluate((el) => {
       const style = getComputedStyle(el);
@@ -374,6 +380,8 @@ test.describe('Public Control Map', () => {
       .toHaveText('Live');
     await expect(map.locator('[data-control="privacy"]'))
       .toContainText('Own-row RLS');
+    await expect(map.locator('[data-control="human"]'))
+      .toContainText('AI decision without human accountability');
     await expect(map.locator('[data-control="human"]'))
       .toContainText('Human reviewer');
     await expect(map.locator('[data-control="decision-log"]'))

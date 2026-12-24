@@ -140,6 +140,9 @@ test('folder collapsed state persists across reload', async ({ page }) => {
   });
   const heading = page.locator('.library-folder-heading', { hasText: 'Study' });
   await expect(heading).toBeVisible();
+  await expect(page.locator('.library-item', { hasText: 'Alpha Deck' })).toHaveCount(0);
+  await heading.click();
+  await expect(page.locator('.library-item', { hasText: 'Alpha Deck' })).toBeVisible();
   await heading.click();
   await expect(page.locator('.library-item', { hasText: 'Alpha Deck' })).toHaveCount(0);
   await page.reload();

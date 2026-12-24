@@ -107,7 +107,12 @@ test('AI Governance is capped at 1240px and centered on desktop, full width on m
   expect(Math.abs(desktop.leftGap - desktop.rightGap)).toBeLessThanOrEqual(2);
 
   await page.setViewportSize({ width: 390, height: 844 });
+  // Crossing the mobile breakpoint can remount the shell; enter the
+  // governance route again at the mobile size before measuring it.
+  await page.goto('/#/ai-governance');
+  await expect(gov).toBeVisible();
+  await expect.poll(() => gov.evaluate((el) => el.getBoundingClientRect().width))
+    .toBeGreaterThan(320);
   const mobileWidth = await gov.evaluate((el) => el.getBoundingClientRect().width);
-  expect(mobileWidth).toBeGreaterThan(320);
   expect(mobileWidth).toBeLessThanOrEqual(390);
 });

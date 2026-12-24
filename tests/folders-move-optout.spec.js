@@ -30,6 +30,8 @@ test('folder collapsed state persists across reload (item 7)', async ({ page }) 
   await seedLibrary(page);
   const heading = page.locator('.library-folder-heading', { hasText: 'Study' });
   await expect(heading).toBeVisible();
+  await expect(page.locator('.library-item', { hasText: 'Deck One' })).toHaveCount(0);
+  await heading.click();
   await expect(page.locator('.library-item', { hasText: 'Deck One' })).toBeVisible();
   await heading.click();
   await expect(page.locator('.library-item', { hasText: 'Deck One' })).toHaveCount(0);
@@ -42,6 +44,8 @@ test('folder collapsed state persists across reload (item 7)', async ({ page }) 
 
 test('Organize Move is disabled with nothing selected (item 8)', async ({ page }) => {
   await seedLibrary(page);
+  await page.locator('.library-folder-heading', { hasText: 'Study' }).click();
+  await expect(page.locator('.library-item', { hasText: 'Deck One' })).toBeVisible();
   await page.evaluate(() => document.querySelector('#library-select-mode').click());
   const move = page.locator('#library-bulk-move');
   await expect(move).toBeVisible();

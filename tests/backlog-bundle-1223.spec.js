@@ -42,33 +42,44 @@ async function seedFolders(page) {
   });
 }
 
-test('collapsed folders use identity key only and expand clears guest copy', async ({ page }) => {
+test('folders default closed, explicit state uses identity key only, and expand persists', async ({ page }) => {
   await seed(page);
   await page.setViewportSize({ width: 1280, height: 800 });
   await page.goto('/');
   await seedFolders(page);
   const heading = page.locator('.library-folder-heading', { hasText: 'AI' });
+  await expect(heading).toBeVisible();
+  // No saved choice means closed.
+  await expect(page.locator('.library-item', { hasText: 'Alpha Deck' })).toHaveCount(0);
+  await heading.click();
+  await expect(page.locator('.library-item', { hasText: 'Alpha Deck' })).toBeVisible();
   await heading.click();
   await expect(page.locator('.library-item', { hasText: 'Alpha Deck' })).toHaveCount(0);
-  // Identity-only persistence: guest writes only the guest key.
+  // Identity-only persistence: guest writes only the guest folderState key.
   const keys = await page.evaluate(() => ({
-    guest: localStorage.getItem('vault-recall:collapsedFolders:guest'),
+    guest: JSON.parse(localStorage.getItem('vault-recall:folderState:guest') || 'null'),
     legacy: localStorage.getItem('vault-recall:collapsedFolders'),
   }));
-  expect(keys.guest).toContain('deck:ai');
+  expect(keys.guest.states['deck:ai']).toBe('closed');
   expect(keys.legacy).toBeNull();
   await page.reload();
   await page.waitForFunction(() => window.libraryOrg);
   await page.evaluate(() => window.dispatchEvent(new Event('cloud-hydrated')));
   await expect(page.locator('.library-folder-heading', { hasText: 'AI' })).toContainText('▸');
-  // Expanding removes it from the guest identity copy.
+  await expect(page.locator('.library-item', { hasText: 'Alpha Deck' })).toHaveCount(0);
+  // Expanding persists the explicit open choice for the guest identity.
   await page.locator('.library-folder-heading', { hasText: 'AI' }).click();
+  await expect(page.locator('.library-item', { hasText: 'Alpha Deck' })).toBeVisible();
   const after = await page.evaluate(() => [
-    localStorage.getItem('vault-recall:collapsedFolders:guest'),
+    JSON.parse(localStorage.getItem('vault-recall:folderState:guest') || 'null'),
     localStorage.getItem('vault-recall:collapsedFolders'),
   ]);
-  expect(after[0] || '').not.toContain('deck:ai');
+  expect(after[0].states['deck:ai']).toBe('open');
   expect(after[1]).toBeNull();
+  await page.reload();
+  await page.waitForFunction(() => window.libraryOrg);
+  await page.evaluate(() => window.dispatchEvent(new Event('cloud-hydrated')));
+  await expect(page.locator('.library-item', { hasText: 'Alpha Deck' })).toBeVisible();
 });
 
 test('move-to-folder list is alphabetical with purple folder icons', async ({ page }) => {
