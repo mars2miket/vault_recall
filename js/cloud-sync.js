@@ -964,18 +964,13 @@
   async function signOut() {
     if (!client) return;
     await flushPending();
-    // Preserve collapsed-folder state across sign-out: remember the
-    // account and mirror its collapsed set to the guest/legacy keys
-    // the signed-out render reads. Sign-out must not clear it.
+    // Preserve collapsed-folder state across sign-out by leaving the
+    // account's own key untouched. Do not mirror it into the guest
+    // or legacy keys: guest and account folder state are separate,
+    // and mirroring let one identity overwrite the other.
     try {
       if (currentUser && currentUser.id) {
         localStorage.setItem('vault-recall:lastAccountId', currentUser.id);
-        var rawCollapsed = localStorage.getItem(
-          'vault-recall:collapsedFolders:' + currentUser.id);
-        if (rawCollapsed != null) {
-          localStorage.setItem('vault-recall:collapsedFolders:guest', rawCollapsed);
-          localStorage.setItem('vault-recall:collapsedFolders', rawCollapsed);
-        }
       }
     } catch (e) { /* storage unavailable; account key still kept */ }
     await client.auth.signOut();

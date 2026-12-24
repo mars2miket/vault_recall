@@ -178,54 +178,70 @@
   var librarySort = 'recent';
   var librarySortDir = -1;
   try { librarySort = localStorage.getItem('vault-recall:librarySort') || 'recent'; } catch (e) {}
-  // Collapsed-folder state is per account: a shared key let one
-  // account's sign-out/guest render and another account's folders
-  // overwrite each other, so folders came back open after sign-in.
-  // Legacy shared key is migrated once into the current account.
-  function collapsedStorageKey(){
+  // Collapsed-folder state belongs to one identity. The previous
+  // implementation unioned account, guest, last-account, v2, and
+  // legacy keys on every read and rewrote all of them on every
+  // toggle, so a guest or stale render could overwrite the signed-in
+  // account's set and every folder came back open after sign-in.
+  // Now each identity reads and writes only its own key. Shared
+  // legacy keys are used once, only to seed an identity that has no
+  // saved set yet; an explicitly saved empty set stays empty.
+  function collapsedIdentityKey(){
     var u = window.cloudSync && window.cloudSync.getUser && window.cloudSync.getUser();
+    if (!u || !u.id) {
+      // Before cloud-sync finishes booting, the saved session still
+      // identifies the account, so the first render and any early
+      // toggle use the account key instead of the guest key.
+      try {
+        var auth = JSON.parse(localStorage.getItem('vault-recall:supabase-auth') || 'null');
+        u = auth && (auth.user || (auth.currentSession && auth.currentSession.user) ||
+          (auth.session && auth.session.user));
+      } catch (e) { u = null; }
+    }
     if (u && u.id) {
       try { localStorage.setItem('vault-recall:lastAccountId', u.id); } catch (e) {}
       return 'vault-recall:collapsedFolders:' + u.id;
     }
     return 'vault-recall:collapsedFolders:guest';
   }
-  function collapsedStorageKeys(){
-    var keys = ['vault-recall:collapsedFolders:v2', collapsedStorageKey(),
-      'vault-recall:collapsedFolders:guest', 'vault-recall:collapsedFolders'];
-    try {
-      var last = localStorage.getItem('vault-recall:lastAccountId');
-      if (last) keys.push('vault-recall:collapsedFolders:' + last);
-    } catch (e) {}
-    return keys.filter(function (k, i) { return keys.indexOf(k) === i; });
-  }
-  function collapsedFolderKeys(){
-    // Union every key this browser may have written under: auth
-    // state at toggle time (guest vs account) must not lose the
-    // collapsed state after sign-in or reload.
+  function normalizeCollapsedKeys(values){
     var out = new Set();
-    try{
-      collapsedStorageKeys().forEach(function (key) {
-        try {
-          (JSON.parse(localStorage.getItem(key) || '[]') || [])
-            .forEach(function (k) {
-              var m = String(k).match(/^(deck|decks|lists|note|notes):([\s\S]*)$/);
-              if (m) out.add((m[1] === 'note' || m[1] === 'notes' ? 'note' : 'deck') +
-                ':' + m[2].trim().toLowerCase());
-            });
-        } catch (e) { /* ignore one bad key */ }
-      });
-    }catch(e){}
+    (Array.isArray(values) ? values : []).forEach(function (k) {
+      var m = String(k).match(/^(deck|decks|lists|note|notes):([\s\S]*)$/);
+      if (m) out.add((m[1] === 'note' || m[1] === 'notes' ? 'note' : 'deck') +
+        ':' + m[2].trim().toLowerCase());
+    });
     return out;
   }
-  function saveCollapsedFolderKeys(s){
-    // Write every key readers union (account, last account, guest,
-    // legacy) so sign-out/sign-in and expanding a folder can never
-    // resurrect or lose collapsed state from a stale copy.
-    var raw = JSON.stringify(Array.from(s));
-    collapsedStorageKeys().forEach(function (key) {
-      try{localStorage.setItem(key,raw);}catch(e){}
+  function readCollapsedKey(key){
+    try {
+      var raw = localStorage.getItem(key);
+      return raw == null ? null : normalizeCollapsedKeys(JSON.parse(raw || '[]'));
+    } catch (e) { return null; }
+  }
+  function collapsedFolderKeys(){
+    var key = collapsedIdentityKey();
+    var own = readCollapsedKey(key);
+    if (own) return own;
+    // One-time migration from the shared keys older builds wrote.
+    var seeded = new Set();
+    ['vault-recall:collapsedFolders:v2', 'vault-recall:collapsedFolders',
+     'vault-recall:collapsedFolders:guest'].forEach(function (legacyKey) {
+      var values = readCollapsedKey(legacyKey);
+      if (values) values.forEach(function (v) { seeded.add(v); });
     });
+    try { localStorage.setItem(key, JSON.stringify(Array.from(seeded))); } catch (e) {}
+    return seeded;
+  }
+  function saveCollapsedFolderKeys(s){
+    try {
+      localStorage.setItem(collapsedIdentityKey(),
+        JSON.stringify(Array.from(normalizeCollapsedKeys(Array.from(s)))));
+    } catch (e) {}
+  }
+  function folderKind(f){
+    var kind = String((f && f.kind) || '').trim().toLowerCase();
+    return (kind === 'note' || kind === 'notes') ? 'note' : 'deck';
   }
   function folderKey(kind,f){return kind+':'+String(f.name||'').trim().toLowerCase();}
   function folderSvg(){var s=document.createElementNS('http://www.w3.org/2000/svg','svg');s.setAttribute('viewBox','0 0 24 24');s.setAttribute('class','library-folder-svg');s.setAttribute('aria-hidden','true');var path=document.createElementNS('http://www.w3.org/2000/svg','path');path.setAttribute('d','M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z');path.setAttribute('fill','none');path.setAttribute('stroke','currentColor');path.setAttribute('stroke-width','1.8');s.appendChild(path);return s;}
@@ -348,6 +364,63 @@
       } else if (tries > 240) { clearInterval(newItemWatch); newItemWatch = null; }
     }, 250);
   }
+  function closeLibraryNewMenu(){
+    var btn=document.getElementById('library-new-action');
+    var menu=document.getElementById('library-new-menu');
+    if(menu)menu.hidden=true;
+    if(btn)btn.setAttribute('aria-expanded','false');
+  }
+  function syncLibraryNewAction(mode){
+    var btn=document.getElementById('library-new-action');
+    var menu=document.getElementById('library-new-menu');
+    if(!btn||!menu)return;
+    btn.textContent=libraryText('libNewAction','+ New')+' \u25be';
+    var item=menu.querySelector('[data-library-new-action="item"]');
+    var folder=menu.querySelector('[data-library-new-action="folder"]');
+    var imp=menu.querySelector('[data-library-new-action="import"]');
+    if(item)item.textContent=libraryText(mode==='notes'?'libNewNote':'libNewDeck',mode==='notes'?'+ New note':'+ New deck').replace(/^\+\s*/,'');
+    if(folder)folder.textContent=libraryText('libNewFolder','New Folder');
+    if(imp)imp.textContent=libraryText('libImportFile','Import file');
+    if(btn.dataset.wired)return;
+    btn.dataset.wired='true';
+    btn.addEventListener('click',function(e){
+      e.stopPropagation();
+      var open=menu.hidden;
+      menu.hidden=!open;
+      btn.setAttribute('aria-expanded',open?'true':'false');
+      if(open){var first=menu.querySelector('button');if(first)first.focus();}
+    });
+    menu.addEventListener('click',function(e){
+      var choice=e.target.closest('[data-library-new-action]');
+      if(!choice)return;
+      var action=choice.getAttribute('data-library-new-action');
+      var currentMode=window.getState().viewMode==='notes'?'notes':'lists';
+      closeLibraryNewMenu();
+      if(action==='item'){
+        watchNewItem(currentMode);
+        var create=document.getElementById('mgmt-new-btn');if(create)create.click();
+      }else if(action==='folder'){
+        var nf=document.getElementById('library-new-folder');if(nf)nf.click();
+      }else if(action==='import'){
+        var impBtn=document.getElementById('list-import-btn');if(impBtn)impBtn.click();
+      }
+    });
+    menu.addEventListener('keydown',function(e){
+      var items=Array.from(menu.querySelectorAll('button'));
+      var idx=items.indexOf(document.activeElement);
+      if(e.key==='Escape'){closeLibraryNewMenu();btn.focus();}
+      else if(e.key==='ArrowDown'){e.preventDefault();items[(idx+1)%items.length].focus();}
+      else if(e.key==='ArrowUp'){e.preventDefault();items[(idx-1+items.length)%items.length].focus();}
+      else if(e.key==='Home'){e.preventDefault();items[0].focus();}
+      else if(e.key==='End'){e.preventDefault();items[items.length-1].focus();}
+    });
+    document.addEventListener('click',function(e){
+      if(!menu.hidden&&!menu.contains(e.target)&&e.target!==btn)closeLibraryNewMenu();
+    });
+    document.addEventListener('keydown',function(e){
+      if(e.key==='Escape'&&!menu.hidden)closeLibraryNewMenu();
+    });
+  }
   function renderLibrary() {
     installNameGuard();
     var list = document.getElementById('library-list');
@@ -371,12 +444,9 @@
     if (mode === 'lists') refreshAiReviewStatuses();
     var org = window.libraryOrg ? window.libraryOrg.load() : { folders: [], decks: {}, notes: {} };
     var kind = mode === 'notes' ? 'note' : 'deck';
+    org.folders.forEach(function(f){f.kind=folderKind(f);});
     {var collapsed=collapsedFolderKeys();org.folders.filter(function(f){return f.kind===kind;}).forEach(function(f){if(!collapsed.has(folderKey(kind,f)))libraryExpandedFolders.add(folderKey(kind,f));else libraryExpandedFolders.delete(folderKey(kind,f));});}
-    var addSlot=document.getElementById('library-add-folder-slot');
-    if(addSlot && !addSlot.firstChild){var add=document.createElement('button');add.type='button';add.className='library-add-folder';add.title='New folder';add.setAttribute('aria-label','New folder');var icon=document.createElement('span');icon.className='library-folder-icon';icon.appendChild(folderSvg());var plus=document.createElement('span');plus.className='library-folder-plus';plus.textContent='+';icon.appendChild(plus);add.appendChild(icon);add.addEventListener('click',function(){var nf=document.getElementById('library-new-folder');if(nf)nf.click();});addSlot.appendChild(add);}
-    var selectRow=document.querySelector('.library-select-row');
-    if(selectRow&&!document.getElementById('library-new-item')){var nb=document.createElement('button');nb.id='library-new-item';nb.type='button';nb.className='library-new-item';nb.addEventListener('click',function(){watchNewItem(mode);var b=document.getElementById('mgmt-new-btn');if(b)b.click();});selectRow.insertBefore(nb,addSlot);}
-    var newItemBtn=document.getElementById('library-new-item');if(newItemBtn)newItemBtn.textContent=mode==='notes'?'+ New note':'+ New deck';
+    syncLibraryNewAction(mode);
     var moveChoices=document.getElementById('library-move-choices');
     if(moveChoices && !moveChoices.hidden && librarySelected.size > 0){
       moveChoices.replaceChildren(); var heading=document.createElement('div');heading.className='library-move-heading';heading.textContent='Move '+librarySelected.size+' item'+(librarySelected.size===1?'':'s')+' to:';moveChoices.appendChild(heading);
@@ -435,7 +505,7 @@
     var lastFolder='';
     items.forEach(function (item) {
       var itemOrg2=window.libraryOrg?window.libraryOrg.getItem(kind,item.name):{};var _rawFolder=item.folderOnly||org.folders.find(function(f){return f.id===itemOrg2.folder_id;});var itemFolder=_rawFolder?(org.folders.find(function(f){return f.kind===kind&&f.name.toLowerCase()===String(_rawFolder.name||'').toLowerCase();})||_rawFolder):null;
-      var parentFolder=itemFolder&&itemFolder.parent_id?org.folders.find(function(x){return x.id===itemFolder.parent_id&&x.kind===kind;}):null;var parentCollapsed=parentFolder&&!libraryExpandedFolders.has(folderKey(kind,parentFolder));if(itemFolder&&!parentCollapsed&&itemFolder.id!==lastFolder){lastFolder=itemFolder.id;var gh=document.createElement('button');gh.type='button';gh.className='library-folder-heading'+(itemFolder.parent_id?' library-folder-nested':'');var tri=document.createElement('span');tri.className='library-folder-triangle';tri.textContent=libraryExpandedFolders.has(folderKey(kind,itemFolder))?'▾':'▸';gh.appendChild(tri);gh.appendChild(folderSvg());var fname=document.createElement('span');fname.className='library-folder-name';fname.textContent=itemFolder.name;gh.appendChild(fname);gh.addEventListener('click',function(){var key=folderKey(kind,itemFolder);var collapsed=collapsedFolderKeys();if(libraryExpandedFolders.has(key)){libraryExpandedFolders.delete(key);collapsed.add(key);}else{libraryExpandedFolders.add(key);collapsed.delete(key);}saveCollapsedFolderKeys(collapsed);renderLibrary();});var wrap=document.createElement('div');wrap.className='library-folder-heading-row';wrap.appendChild(gh);var menu=document.createElement('button');menu.type='button';menu.className='library-folder-menu';menu.textContent='⋯';menu.setAttribute('aria-label','Folder options');menu.addEventListener('click',function(){folderModal(itemFolder.name,'',null,'Rename',async function(){return false;});var box=document.querySelector('#folder-modal .folder-modal');var actions=box.querySelector('.folder-modal-actions');var del=document.createElement('button');del.type='button';del.textContent='Delete';del.addEventListener('click',function(){document.getElementById('folder-modal').remove();var count=items.filter(function(it){var o=window.libraryOrg?window.libraryOrg.getItem(kind,it.name):{};var f=org.folders.find(function(x){return x.id===o.folder_id;});return f&&f.name.toLowerCase()===itemFolder.name.toLowerCase();}).length;folderModal('Delete folder?','Delete '+itemFolder.name+'? Its files will become unfiled, not deleted.',null,'Delete folder',async function(_v,deleteFiles){var org2=window.libraryOrg.load();var ids=org2.folders.filter(function(f){return f.kind===kind&&f.name.toLowerCase()===itemFolder.name.toLowerCase();}).map(function(f){return f.id;});for(var id of ids){if(window.cloudSync&&window.cloudSync.deleteFolder)await window.cloudSync.deleteFolder(kind,id,deleteFiles);}var bucket=kind==='deck'?org2.decks:org2.notes;Object.keys(bucket).forEach(function(name){if(ids.indexOf(bucket[name].folder_id)!==-1){if(deleteFiles){var st=window.getState();var src=kind==='deck'?Object.assign({},st.lists):Object.assign({},st.notes);delete src[name];window.setState(kind==='deck'?{lists:src}:{notes:src});delete bucket[name];}else bucket[name].folder_id=null;}});org2.folders=org2.folders.filter(function(f){return ids.indexOf(f.id)===-1;});window.libraryOrg.save(org2);renderLibrary();},'Also delete '+count+' files inside');});actions.insertBefore(del,actions.firstChild);var moveBtn=document.createElement('button');moveBtn.type='button';moveBtn.textContent='Move folder';moveBtn.addEventListener('click',function(){document.getElementById('folder-modal').remove();folderModal('Move folder','Move '+itemFolder.name+' into:',null,'Top level',async function(){var org2=window.libraryOrg.load();org2.folders.filter(function(f){return f.kind===kind&&f.name.toLowerCase()===itemFolder.name.toLowerCase();}).forEach(async function(f){f.parent_id=null;if(window.cloudSync&&window.cloudSync.moveFolder)await window.cloudSync.moveFolder(f.id,null);});window.libraryOrg.save(org2);renderLibrary();});var box2=document.querySelector('#folder-modal .folder-modal');var acts=box2.querySelector('.folder-modal-actions');org.folders.filter(function(f){return f.kind===kind&&f.name.toLowerCase()!==itemFolder.name.toLowerCase()&&!f.parent_id;}).sort(function(a,b){return b.name.localeCompare(a.name,undefined,{sensitivity:'base'});}).forEach(function(dest){var b=document.createElement('button');b.type='button';b.className='library-move-dest';b.appendChild(folderSvg());var destLabel2=document.createElement('span');destLabel2.textContent=dest.name;b.appendChild(destLabel2);b.addEventListener('click',async function(){var org2=window.libraryOrg.load();var targets=org2.folders.filter(function(f){return f.kind===kind&&f.name.toLowerCase()===itemFolder.name.toLowerCase();});await Promise.all(targets.map(async function(f){f.parent_id=dest.id;if(window.cloudSync&&window.cloudSync.moveFolder)await window.cloudSync.moveFolder(f.id,dest.id);}));window.libraryOrg.save(org2);document.getElementById('folder-modal').remove();renderLibrary();});acts.insertBefore(b,acts.firstChild);});});actions.insertBefore(moveBtn,actions.firstChild);var renameBtn=actions.lastChild;renameBtn.addEventListener('click',function(){document.getElementById('folder-modal').remove();folderModal('Rename folder','',itemFolder.name,'Rename',async function(value){var name=value.trim();if(!name)return false;var org2=window.libraryOrg.load();if(org2.folders.some(function(f){return f.kind===kind&&f.id!==itemFolder.id&&f.name.toLowerCase()===name.toLowerCase();})){window.alert('Folder already exists');return false;}var ids=org2.folders.filter(function(f){return f.kind===kind&&f.name.toLowerCase()===itemFolder.name.toLowerCase();});for(var f of ids){if(window.cloudSync&&window.cloudSync.renameFolder)await window.cloudSync.renameFolder(f.id,name);f.name=name;}window.libraryOrg.save(org2);libraryExpandedFolders.add(folderKey(kind,{name:name}));var _c=collapsedFolderKeys();_c.delete(folderKey(kind,{name:name}));saveCollapsedFolderKeys(_c);renderLibrary();});});});wrap.appendChild(menu);list.appendChild(wrap);} if(item.folderOnly) return; if(parentCollapsed) return; if(itemFolder&&!libraryExpandedFolders.has(folderKey(kind,itemFolder))) return;
+      var parentFolder=itemFolder&&itemFolder.parent_id?org.folders.find(function(x){return x.id===itemFolder.parent_id&&x.kind===kind;}):null;var parentCollapsed=parentFolder&&!libraryExpandedFolders.has(folderKey(kind,parentFolder));if(itemFolder&&!parentCollapsed&&itemFolder.id!==lastFolder){lastFolder=itemFolder.id;var gh=document.createElement('button');gh.type='button';gh.className='library-folder-heading'+(itemFolder.parent_id?' library-folder-nested':'');var tri=document.createElement('span');tri.className='library-folder-triangle';tri.textContent=libraryExpandedFolders.has(folderKey(kind,itemFolder))?'▾':'▸';gh.appendChild(tri);gh.appendChild(folderSvg());var fname=document.createElement('span');fname.className='library-folder-name';fname.textContent=itemFolder.name;gh.appendChild(fname);gh.addEventListener('click',function(){var key=folderKey(kind,itemFolder);var collapsed=collapsedFolderKeys();if(collapsed.has(key)){collapsed.delete(key);libraryExpandedFolders.add(key);}else{collapsed.add(key);libraryExpandedFolders.delete(key);}saveCollapsedFolderKeys(collapsed);renderLibrary();});var wrap=document.createElement('div');wrap.className='library-folder-heading-row';wrap.appendChild(gh);var menu=document.createElement('button');menu.type='button';menu.className='library-folder-menu';menu.textContent='⋯';menu.setAttribute('aria-label','Folder options');menu.addEventListener('click',function(){folderModal(itemFolder.name,'',null,'Rename',async function(){return false;});var box=document.querySelector('#folder-modal .folder-modal');var actions=box.querySelector('.folder-modal-actions');var del=document.createElement('button');del.type='button';del.textContent='Delete';del.addEventListener('click',function(){document.getElementById('folder-modal').remove();var count=items.filter(function(it){var o=window.libraryOrg?window.libraryOrg.getItem(kind,it.name):{};var f=org.folders.find(function(x){return x.id===o.folder_id;});return f&&f.name.toLowerCase()===itemFolder.name.toLowerCase();}).length;folderModal('Delete folder?','Delete '+itemFolder.name+'? Its files will become unfiled, not deleted.',null,'Delete folder',async function(_v,deleteFiles){var org2=window.libraryOrg.load();var ids=org2.folders.filter(function(f){return f.kind===kind&&f.name.toLowerCase()===itemFolder.name.toLowerCase();}).map(function(f){return f.id;});for(var id of ids){if(window.cloudSync&&window.cloudSync.deleteFolder)await window.cloudSync.deleteFolder(kind,id,deleteFiles);}var bucket=kind==='deck'?org2.decks:org2.notes;Object.keys(bucket).forEach(function(name){if(ids.indexOf(bucket[name].folder_id)!==-1){if(deleteFiles){var st=window.getState();var src=kind==='deck'?Object.assign({},st.lists):Object.assign({},st.notes);delete src[name];window.setState(kind==='deck'?{lists:src}:{notes:src});delete bucket[name];}else bucket[name].folder_id=null;}});org2.folders=org2.folders.filter(function(f){return ids.indexOf(f.id)===-1;});window.libraryOrg.save(org2);renderLibrary();},'Also delete '+count+' files inside');});actions.insertBefore(del,actions.firstChild);var moveBtn=document.createElement('button');moveBtn.type='button';moveBtn.textContent='Move folder';moveBtn.addEventListener('click',function(){document.getElementById('folder-modal').remove();folderModal('Move folder','Move '+itemFolder.name+' into:',null,'Top level',async function(){var org2=window.libraryOrg.load();org2.folders.filter(function(f){return f.kind===kind&&f.name.toLowerCase()===itemFolder.name.toLowerCase();}).forEach(async function(f){f.parent_id=null;if(window.cloudSync&&window.cloudSync.moveFolder)await window.cloudSync.moveFolder(f.id,null);});window.libraryOrg.save(org2);renderLibrary();});var box2=document.querySelector('#folder-modal .folder-modal');var acts=box2.querySelector('.folder-modal-actions');org.folders.filter(function(f){return f.kind===kind&&f.name.toLowerCase()!==itemFolder.name.toLowerCase()&&!f.parent_id;}).sort(function(a,b){return b.name.localeCompare(a.name,undefined,{sensitivity:'base'});}).forEach(function(dest){var b=document.createElement('button');b.type='button';b.className='library-move-dest';b.appendChild(folderSvg());var destLabel2=document.createElement('span');destLabel2.textContent=dest.name;b.appendChild(destLabel2);b.addEventListener('click',async function(){var org2=window.libraryOrg.load();var targets=org2.folders.filter(function(f){return f.kind===kind&&f.name.toLowerCase()===itemFolder.name.toLowerCase();});await Promise.all(targets.map(async function(f){f.parent_id=dest.id;if(window.cloudSync&&window.cloudSync.moveFolder)await window.cloudSync.moveFolder(f.id,dest.id);}));window.libraryOrg.save(org2);document.getElementById('folder-modal').remove();renderLibrary();});acts.insertBefore(b,acts.firstChild);});});actions.insertBefore(moveBtn,actions.firstChild);var renameBtn=actions.lastChild;renameBtn.addEventListener('click',function(){document.getElementById('folder-modal').remove();folderModal('Rename folder','',itemFolder.name,'Rename',async function(value){var name=value.trim();if(!name)return false;var org2=window.libraryOrg.load();if(org2.folders.some(function(f){return f.kind===kind&&f.id!==itemFolder.id&&f.name.toLowerCase()===name.toLowerCase();})){window.alert('Folder already exists');return false;}var ids=org2.folders.filter(function(f){return f.kind===kind&&f.name.toLowerCase()===itemFolder.name.toLowerCase();});for(var f of ids){if(window.cloudSync&&window.cloudSync.renameFolder)await window.cloudSync.renameFolder(f.id,name);f.name=name;}window.libraryOrg.save(org2);libraryExpandedFolders.add(folderKey(kind,{name:name}));var _c=collapsedFolderKeys();_c.delete(folderKey(kind,itemFolder));_c.delete(folderKey(kind,{name:name}));saveCollapsedFolderKeys(_c);renderLibrary();});});});wrap.appendChild(menu);list.appendChild(wrap);} if(item.folderOnly) return; if(parentCollapsed) return; if(itemFolder&&!libraryExpandedFolders.has(folderKey(kind,itemFolder))) return;
       var row = document.createElement('div');
       row.className = 'library-item' + (item.name === active ? ' active' : '') + (itemFolder ? ' library-item-indented' : '') + (parentFolder ? ' library-item-nested' : '');
 

@@ -42,7 +42,7 @@ async function seedFolders(page) {
   });
 }
 
-test('collapsed folders survive sign-out keys and expand clears every copy', async ({ page }) => {
+test('collapsed folders use identity key only and expand clears guest copy', async ({ page }) => {
   await seed(page);
   await page.setViewportSize({ width: 1280, height: 800 });
   await page.goto('/');
@@ -50,24 +50,25 @@ test('collapsed folders survive sign-out keys and expand clears every copy', asy
   const heading = page.locator('.library-folder-heading', { hasText: 'AI' });
   await heading.click();
   await expect(page.locator('.library-item', { hasText: 'Alpha Deck' })).toHaveCount(0);
-  // Simulate sign-out: account key kept, guest render reads guest/legacy.
+  // Identity-only persistence: guest writes only the guest key.
   const keys = await page.evaluate(() => ({
     guest: localStorage.getItem('vault-recall:collapsedFolders:guest'),
     legacy: localStorage.getItem('vault-recall:collapsedFolders'),
   }));
   expect(keys.guest).toContain('deck:ai');
-  expect(keys.legacy).toContain('deck:ai');
+  expect(keys.legacy).toBeNull();
   await page.reload();
   await page.waitForFunction(() => window.libraryOrg);
   await page.evaluate(() => window.dispatchEvent(new Event('cloud-hydrated')));
   await expect(page.locator('.library-folder-heading', { hasText: 'AI' })).toContainText('▸');
-  // Expanding removes it from every copy, so it cannot resurrect.
+  // Expanding removes it from the guest identity copy.
   await page.locator('.library-folder-heading', { hasText: 'AI' }).click();
   const after = await page.evaluate(() => [
     localStorage.getItem('vault-recall:collapsedFolders:guest'),
     localStorage.getItem('vault-recall:collapsedFolders'),
   ]);
-  expect(after.join(' ')).not.toContain('deck:ai');
+  expect(after[0] || '').not.toContain('deck:ai');
+  expect(after[1]).toBeNull();
 });
 
 test('move-to-folder list is alphabetical with purple folder icons', async ({ page }) => {

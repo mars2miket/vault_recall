@@ -2754,3 +2754,17 @@ a.library-item-main{text-decoration:none;font-family:inherit}
 .gov-control-map-status-testing{background:#fef3c7;color:#92400e}
 .gov-control-map-status-verifying{background:#ffedd5;color:#9a3412}
 .gov-control-map-status-verified{background:#e0e7ff;color:#3730a3}
+
+/* Consolidated library New action: one button, context menu. */
+.library-new-action-wrap{position:relative;flex:0 0 auto;margin-left:auto}
+.library-new-action{border:0;background:transparent;cursor:pointer;font-size:.9em;padding:6px 0;color:inherit;white-space:nowrap}
+.library-new-menu{position:absolute;right:0;top:calc(100% + 6px);z-index:60;min-width:180px;padding:6px;border:1px solid var(--border-color);border-radius:12px;background:var(--bg-surface-2,#fff);box-shadow:0 14px 36px rgba(0,0,0,.18)}
+.library-new-menu[hidden]{display:none}
+.library-new-menu button{display:block;width:100%;padding:9px 10px;border:0;border-radius:8px;background:transparent;color:inherit;text-align:left;cursor:pointer;font-size:.92em;white-space:nowrap}
+.library-new-menu button:hover,.library-new-menu button:focus-visible{background:rgba(99,102,241,.16);outline:none}
+/* AI Governance: cap and center the whole section on desktop so the
+   control map and tiles do not stretch across wide monitors.
+   Mobile keeps its existing full-width layout. */
+@media (min-width:701px){
+  [data-view-mode="governance"] #governance-workspace{width:min(100%,1240px);max-width:1240px;margin-left:auto;margin-right:auto}
+}

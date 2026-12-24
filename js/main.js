@@ -1815,7 +1815,7 @@ document.addEventListener('click', function (e) {
   'use strict';
   var KEYS = ['libOrganize', 'libOrganizeOff', 'libNewDeck', 'libNewNote',
     'libMoveSelected', 'libRename', 'libNewFolder', 'libNewFolderBtn',
-    'libCreate', 'cancel'];
+    'libNewAction', 'libImportFile', 'libCreate', 'cancel'];
   function locales() { return window.__LOCALES__ || {}; }
   function current(key) {
     var lang = (window.getState && window.getState().lang) || 'en';
@@ -1846,7 +1846,7 @@ document.addEventListener('click', function (e) {
     try {
       ['library-select-mode', 'library-bulk-move', 'library-new-folder']
         .forEach(function (id) { translateEl(document.getElementById(id)); });
-      document.querySelectorAll('.library-new-item, .folder-modal h3, .folder-modal-actions button')
+      document.querySelectorAll('.library-new-menu button, .folder-modal h3, .folder-modal-actions button')
         .forEach(translateEl);
       // Deck management menu: only the exact Rename label.
       document.querySelectorAll('.mgmt-group button, .mgmt-menu button, [role="menu"] button')
