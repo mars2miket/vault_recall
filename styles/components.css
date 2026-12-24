@@ -2734,3 +2734,23 @@ a.library-item-main{text-decoration:none;font-family:inherit}
 .deck-review-decision-row{align-items:flex-start}
 .deck-review-decision-row .deck-review-row-main{display:grid;gap:2px}
 .deck-review-decision-comment{color:var(--text-muted);overflow-wrap:anywhere}
+
+/* Public Control Map: full-width proof above the governance tiles.
+   Compass artwork fades in from the right like the other tile art, and
+   type reuses the governance label/detail scale. */
+.gov-control-map{position:relative;overflow:hidden;margin:0 0 1rem;padding:1.25rem;border:1px solid rgba(109,93,246,.35);border-radius:16px;background-color:#f8f7ff;background-image:linear-gradient(90deg,rgba(255,255,255,.98),rgba(255,255,255,.93) 55%,rgba(255,255,255,.68) 82%,rgba(255,255,255,.42)),url('../assets/gov-control-map.webp');background-size:cover;background-position:center right;color:#241b3a;box-shadow:0 10px 28px rgba(76,55,160,.12);box-sizing:border-box}
+.gov-control-map-intro{margin-bottom:1rem}
+.gov-control-map-intro-text{min-width:0;max-width:72%}
+.gov-control-map-title{margin:0;font-size:.8rem;font-weight:700;line-height:1.5;letter-spacing:.05em;text-transform:uppercase;color:#5a5078}
+.gov-control-map-subtitle{margin:.45rem 0 0;color:#4a4066;font-size:.95rem;line-height:1.5}
+.gov-control-map-table-wrap{overflow-x:auto}
+.gov-control-map-table{width:100%;border-collapse:collapse;font-size:.95rem;line-height:1.5}
+.gov-control-map-table th,.gov-control-map-table td{padding:.72rem .65rem;border-top:1px solid rgba(109,93,246,.2);text-align:left;vertical-align:top}
+.gov-control-map-table thead th{border-top:0;color:#5a5078;font-size:.8rem;font-weight:700;text-transform:uppercase;letter-spacing:.05em}
+.gov-control-map-table tbody th{font-weight:750;color:#241b3a}
+.gov-control-map-table td{color:#443a61}
+.gov-control-map-status{display:inline-block;padding:.18rem .55rem;border-radius:999px;font-size:.8rem;font-weight:700;white-space:nowrap}
+.gov-control-map-status-live{background:#dcfce7;color:#166534}
+.gov-control-map-status-testing{background:#fef3c7;color:#92400e}
+.gov-control-map-status-verifying{background:#ffedd5;color:#9a3412}
+.gov-control-map-status-verified{background:#e0e7ff;color:#3730a3}

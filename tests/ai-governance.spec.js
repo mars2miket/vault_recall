@@ -315,3 +315,112 @@ test('governance page scrolls on mobile', async ({ page }) => {
 });
 
 });
+
+test.describe('Public Control Map', () => {
+  test('sits full width above tiles with honest evidence and statuses', async ({ page }) => {
+    await boot(page, '/#/ai-governance');
+    const ws = page.locator('#governance-workspace');
+    const map = ws.locator('.gov-control-map');
+    const grid = ws.locator('.gov-grid');
+    await expect(map).toBeVisible();
+    await expect(map).toContainText('Control Map');
+    await expect(map.locator('.gov-control-map-compass')).toHaveCount(0);
+    const artworkAndType = await map.evaluate((el) => {
+      const style = getComputedStyle(el);
+      const label = document.querySelector('.gov-card .gov-lbl');
+      const detail = document.querySelector('.gov-card .gov-detail');
+      return {
+        backgroundImage: style.backgroundImage,
+        backgroundPosition: style.backgroundPosition,
+        titleSize: getComputedStyle(el.querySelector('.gov-control-map-title')).fontSize,
+        labelSize: getComputedStyle(label).fontSize,
+        subtitleSize: getComputedStyle(el.querySelector('.gov-control-map-subtitle')).fontSize,
+        tableSize: getComputedStyle(el.querySelector('.gov-control-map-table')).fontSize,
+        headingSize: getComputedStyle(el.querySelector('thead th')).fontSize,
+        detailSize: getComputedStyle(detail).fontSize,
+      };
+    });
+    expect(artworkAndType.backgroundImage).toContain('gov-control-map.webp');
+    expect(parseFloat(artworkAndType.backgroundPosition)).toBeGreaterThanOrEqual(70);
+    expect(artworkAndType.titleSize).toBe(artworkAndType.labelSize);
+    expect(artworkAndType.headingSize).toBe(artworkAndType.labelSize);
+    expect(artworkAndType.subtitleSize).toBe(artworkAndType.detailSize);
+    expect(artworkAndType.tableSize).toBe(artworkAndType.detailSize);
+    await expect(map.locator('thead th')).toHaveText(
+      ['Risk', 'Control', 'Evidence', 'Owner', 'Status']);
+    await expect(map.locator('.gov-control-map-row')).toHaveCount(6);
+    await expect(ws.locator('.gov-card')).toHaveCount(7);
+
+    const placement = await page.evaluate(() => {
+      const mapEl = document.querySelector('.gov-control-map');
+      const gridEl = document.querySelector('.gov-grid');
+      const mapBox = mapEl.getBoundingClientRect();
+      const gridBox = gridEl.getBoundingClientRect();
+      return {
+        mapBeforeGrid: Boolean(mapEl.compareDocumentPosition(gridEl) &
+          Node.DOCUMENT_POSITION_FOLLOWING),
+        mapBottom: mapBox.bottom,
+        gridTop: gridBox.top,
+        widthDifference: Math.abs(mapBox.width - gridBox.width),
+      };
+    });
+    expect(placement.mapBeforeGrid).toBe(true);
+    expect(placement.mapBottom).toBeLessThanOrEqual(placement.gridTop);
+    expect(placement.widthDifference).toBeLessThanOrEqual(1);
+
+    await expect(map.locator('[data-control="consent"]'))
+      .toContainText('Policy 2026.12.4');
+    await expect(map.locator('[data-control="consent"] .gov-control-map-status'))
+      .toHaveText('Live');
+    await expect(map.locator('[data-control="privacy"]'))
+      .toContainText('Own-row RLS');
+    await expect(map.locator('[data-control="human"]'))
+      .toContainText('Human reviewer');
+    await expect(map.locator('[data-control="decision-log"]'))
+      .toContainText('live deployment not yet verified');
+    await expect(map.locator('[data-control="decision-log"] .gov-control-map-status'))
+      .toHaveText('Testing');
+    await expect(map.locator('[data-control="finops"]'))
+      .toContainText('1,000,000-token budgets verified');
+    await expect(map.locator('[data-control="finops"]'))
+      .toContainText('live Usage and block not yet verified');
+    await expect(map.locator('[data-control="finops"] .gov-control-map-status'))
+      .toHaveText('Verifying');
+    await expect(map.locator('[data-control="tests"]'))
+      .toContainText('294 passed, 1 flaky, 3 skipped locally');
+    await expect(map.locator('[data-control="tests"] .gov-control-map-status'))
+      .toHaveText('Verified locally');
+    await expect(map.locator('.gov-control-map-status-live')).toHaveCount(3);
+    const text = await map.innerText();
+    expect(text).not.toMatch(/[^\s@]+@[^\s@]+\.[^\s@]+/);
+  });
+
+  test('mobile rows stack without horizontal page overflow', async ({ page }) => {
+    await page.setViewportSize({ width: 390, height: 844 });
+    await boot(page, '/#/ai-governance');
+    const map = page.locator('#governance-workspace .gov-control-map');
+    await expect(map).toBeVisible();
+    await expect(map.locator('.gov-control-map-row')).toHaveCount(6);
+    const metrics = await map.evaluate((el) => {
+      const row = el.querySelector('.gov-control-map-row');
+      const cells = Array.from(row.children);
+      return {
+        mapWidth: el.getBoundingClientRect().width,
+        workspaceWidth: document.getElementById('governance-workspace')
+          .getBoundingClientRect().width,
+        documentOverflow: document.documentElement.scrollWidth -
+          document.documentElement.clientWidth,
+        cellTops: cells.map((cell) => cell.getBoundingClientRect().top),
+        compassCount: el.querySelectorAll('.gov-control-map-compass').length,
+        backgroundImage: getComputedStyle(el).backgroundImage,
+      };
+    });
+    expect(metrics.mapWidth).toBeLessThanOrEqual(metrics.workspaceWidth);
+    expect(metrics.documentOverflow).toBeLessThanOrEqual(1);
+    expect(metrics.compassCount).toBe(0);
+    expect(metrics.backgroundImage).toContain('gov-control-map.webp');
+    for (let i = 1; i < metrics.cellTops.length; i += 1) {
+      expect(metrics.cellTops[i]).toBeGreaterThan(metrics.cellTops[i - 1]);
+    }
+  });
+});

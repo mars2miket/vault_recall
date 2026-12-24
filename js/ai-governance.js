@@ -146,6 +146,119 @@
       ms: Math.round(Number(p.avgLatencyMs || 0)).toLocaleString() });
   }
 
+
+  function renderControlMap() {
+    var section = el('section', 'gov-control-map');
+    section.setAttribute('aria-labelledby', 'gov-control-map-title');
+
+    var intro = el('div', 'gov-control-map-intro');
+    var introText = el('div', 'gov-control-map-intro-text');
+    var title = el('h3', 'gov-control-map-title',
+      t('govControlMapTitle', 'Control Map'));
+    title.id = 'gov-control-map-title';
+    introText.appendChild(title);
+    introText.appendChild(el('p', 'gov-control-map-subtitle',
+      t('govControlMapSubtitle',
+        'Gate · Generate · Grade · Audit · Decide — each risk tied to its control, evidence, accountable owner, and current status.')));
+    intro.appendChild(introText);
+    section.appendChild(intro);
+
+    var tableWrap = el('div', 'gov-control-map-table-wrap');
+    var table = el('table', 'gov-control-map-table');
+    var thead = el('thead');
+    var headRow = el('tr');
+    [
+      ['govControlMapRisk', 'Risk'],
+      ['govControlMapControl', 'Control'],
+      ['govControlMapEvidence', 'Evidence'],
+      ['govControlMapOwner', 'Owner'],
+      ['govControlMapStatus', 'Status']
+    ].forEach(function (pair) {
+      var th = el('th', null, t(pair[0], pair[1]));
+      th.scope = 'col';
+      headRow.appendChild(th);
+    });
+    thead.appendChild(headRow);
+    table.appendChild(thead);
+
+    var rows = [
+      {
+        id: 'consent', statusClass: 'live',
+        risk: ['govControlMapConsentRisk', 'AI used without consent'],
+        control: ['govControlMapConsentControl', 'Versioned consent gate; guests never reach AI'],
+        evidence: ['govControlMapConsentEvidence', 'Policy 2026.12.4 enforced in the app, database, and server'],
+        owner: ['govControlMapOwnerProduct', 'Product owner'],
+        status: ['govControlMapStatusLive', 'Live']
+      },
+      {
+        id: 'privacy', statusClass: 'live',
+        risk: ['govControlMapPrivacyRisk', 'Private data exposure'],
+        control: ['govControlMapPrivacyControl', 'Own-row RLS, device-only guest storage, and input sanitizer before AI'],
+        evidence: ['govControlMapPrivacyEvidence', 'PostgreSQL own-row isolation; unsafe input blocked before the model'],
+        owner: ['govControlMapOwnerProduct', 'Product owner'],
+        status: ['govControlMapStatusLive', 'Live']
+      },
+      {
+        id: 'human', statusClass: 'live',
+        risk: ['govControlMapHumanRisk', 'AI makes the final decision'],
+        control: ['govControlMapHumanControl', 'Accountable human approval; wide AI panel gaps are flagged for review'],
+        evidence: ['govControlMapHumanEvidence', 'Review workflow keeps approval and rejection with a human'],
+        owner: ['govControlMapOwnerReviewer', 'Human reviewer'],
+        status: ['govControlMapStatusLive', 'Live']
+      },
+      {
+        id: 'decision-log', statusClass: 'testing',
+        risk: ['govControlMapDecisionRisk', 'Untrusted decision records'],
+        control: ['govControlMapDecisionControl', 'Append-only decision log with Test and Production separation'],
+        evidence: ['govControlMapDecisionEvidence', 'Built and locally tested; live deployment not yet verified'],
+        owner: ['govControlMapOwnerProduct', 'Product owner'],
+        status: ['govControlMapStatusTesting', 'Testing']
+      },
+      {
+        id: 'finops', statusClass: 'verifying',
+        risk: ['govControlMapFinopsRisk', 'Runaway AI cost'],
+        control: ['govControlMapFinopsControl', 'Monthly provider token budgets with alert and block thresholds'],
+        evidence: ['govControlMapFinopsEvidence', '1,000,000-token budgets verified for Gemini, Groq, and Cloudflare; live Usage and block not yet verified'],
+        owner: ['govControlMapOwnerProduct', 'Product owner'],
+        status: ['govControlMapStatusVerifying', 'Verifying']
+      },
+      {
+        id: 'tests', statusClass: 'verified',
+        risk: ['govControlMapTestsRisk', 'Regression in AI controls'],
+        control: ['govControlMapTestsControl', 'Playwright regression suite for consent, privacy, review, and AI controls'],
+        evidence: ['govControlMapTestsEvidence', '294 passed, 1 flaky, 3 skipped locally on Dec 24, 2026'],
+        owner: ['govControlMapOwnerProduct', 'Product owner'],
+        status: ['govControlMapStatusVerifiedLocally', 'Verified locally']
+      }
+    ];
+
+    var tbody = el('tbody');
+    rows.forEach(function (row) {
+      var tr = el('tr', 'gov-control-map-row');
+      tr.dataset.control = row.id;
+      [row.risk, row.control, row.evidence, row.owner].forEach(function (pair, index) {
+        var cell = el(index === 0 ? 'th' : 'td', null, t(pair[0], pair[1]));
+        if (index === 0) cell.scope = 'row';
+        cell.dataset.label = t(
+          ['govControlMapRisk', 'govControlMapControl',
+           'govControlMapEvidence', 'govControlMapOwner'][index],
+          ['Risk', 'Control', 'Evidence', 'Owner'][index]);
+        tr.appendChild(cell);
+      });
+      var statusCell = el('td', 'gov-control-map-status-cell');
+      statusCell.dataset.label = t('govControlMapStatus', 'Status');
+      statusCell.appendChild(el('span',
+        'gov-control-map-status gov-control-map-status-' + row.statusClass,
+        t(row.status[0], row.status[1])));
+      tr.appendChild(statusCell);
+      tbody.appendChild(tr);
+    });
+    table.appendChild(tbody);
+    tableWrap.appendChild(table);
+    section.appendChild(tableWrap);
+    return section;
+  }
+
   function renderGovernance() {
     var container = document.getElementById('governance-workspace');
     var s = stats();
@@ -194,6 +307,8 @@
     top.appendChild(actions);
     container.appendChild(top);
 
+
+    container.appendChild(renderControlMap());
 
     var grid = el('div', 'gov-grid');
 

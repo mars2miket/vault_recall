@@ -281,3 +281,16 @@
   .gov-bg-controls .gov-card-head-text { max-width: 66%; }
   .gov-bg-controls { background-position: right center; }
 }
+
+/* Public Control Map mobile: readable stacked rows, no sideways table. */
+@media (max-width:700px){
+  .gov-control-map{padding:1rem;background-image:linear-gradient(90deg,rgba(255,255,255,.98),rgba(255,255,255,.94) 62%,rgba(255,255,255,.72)),url('../assets/gov-control-map.webp');background-position:72% top;background-size:auto 100%}
+  .gov-control-map-intro-text{max-width:100%}
+  .gov-control-map-table-wrap{overflow-x:visible}
+  .gov-control-map-table,.gov-control-map-table tbody,.gov-control-map-table tr,.gov-control-map-table th,.gov-control-map-table td{display:block;width:100%;box-sizing:border-box}
+  .gov-control-map-table thead{display:none}
+  .gov-control-map-table tbody tr{padding:.55rem 0;border-top:1px solid rgba(109,93,246,.22)}
+  .gov-control-map-table tbody th,.gov-control-map-table td{padding:.28rem 0;border-top:0}
+  .gov-control-map-table td::before{content:attr(data-label);display:block;margin-bottom:.12rem;color:#6b5f8d;font-size:.8rem;font-weight:750;text-transform:uppercase;letter-spacing:.05em}
+  .gov-control-map-table tbody th{font-size:.95rem}
+}
