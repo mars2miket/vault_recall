@@ -105,7 +105,7 @@
   border-radius: 8px;
   background-color: var(--control-bg);
   color: var(--text-primary);
-  font-size: 17px;
+  font-size: 15px;
   margin-bottom: 12px;
   color-scheme: dark;
 }
@@ -2872,3 +2872,15 @@ a.library-item-main{text-decoration:none;font-family:inherit}
 .audit-history-row{margin:6px 0;color:var(--text-muted)}
 @media (max-width:900px){.audit-controls{grid-template-columns:repeat(2,minmax(0,1fr))}.audit-layout{grid-template-columns:1fr}}
 @media (max-width:700px){.audit-controls{grid-template-columns:1fr}.audit-detail-row{grid-template-columns:1fr;gap:2px}}
+
+/* Mobile nav + Audit UI fixes (2026-12-25). */
+@media (max-width:700px){.ctrl-input,.ctrl-select{font-size:16px}}
+[data-view-mode="audit"] #active-item-title,
+[data-view-mode="audit"] #mgmt-menu-btn,
+[data-view-mode="audit"] #mgmt-group,
+[data-view-mode="audit"] .mobile-playback-bar,
+[data-view-mode="audit"] #m-menu-popup,
+[data-view-mode="audit"] #m-speed-popup{display:none!important}
+#pending-review-badge .pending-review-count{margin-left:3px}
+.top-sticky-bar.review-nav-active .audit-nav-btn{color:var(--text-muted);font-weight:500}
+.top-sticky-bar.review-nav-active .audit-nav-btn.active::after{transform:scaleX(0)}

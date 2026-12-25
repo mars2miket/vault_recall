@@ -13,12 +13,10 @@
 
   function t(key, fb, vars) {
     var v = window.__i18n__ && window.__i18n__.t ? window.__i18n__.t(key, vars) : null;
-    if (!v || v === key) {
-      v = fb;
-      if (vars) Object.keys(vars).forEach(function (k) {
-        v = v.replace('{' + k + '}', String(vars[k]));
-      });
-    }
+    if (!v || v === key) v = fb;
+    if (vars) Object.keys(vars).forEach(function (k) {
+      v = v.replace('{' + k + '}', String(vars[k]));
+    });
     return v;
   }
   function el(tag, cls, text) {
@@ -49,8 +47,11 @@
     setNavVisible(visible);
     return access;
   }
+  var AUDIT_ACTIVITY = ['audit_search', 'audit_viewed', 'audit_exported',
+    'auditor_granted', 'auditor_revoked'];
   function actionLabel(action) {
-    return String(action || '').replace(/_/g, ' ');
+    var label = String(action || '').replace(/_/g, ' ');
+    return label.charAt(0).toUpperCase() + label.slice(1);
   }
   function fmtDate(value) {
     if (!value) return t('auditUnavailable', 'Not stored');
@@ -99,7 +100,7 @@
     }
     var search = el('input', 'ctrl-input');
     search.id = 'audit-search'; search.type = 'search';
-    search.placeholder = t('auditSearchPlaceholder', 'Deck, person, action, or comment');
+    search.placeholder = t('auditSearchPlaceholder', 'Deck, person, action');
     controls.appendChild(field('auditSearch', 'Search', search));
 
     function select(id, options) {
@@ -116,12 +117,14 @@
     ])));
     controls.appendChild(field('auditAction', 'Action', select('audit-action', [
       ['', t('auditAllActions', 'All actions')],
-      ['approved', 'approved'], ['rejected', 'rejected'],
-      ['changes_requested', 'changes requested'],
-      ['human_override', 'human override'],
-      ['question_flagged', 'question flagged'],
-      ['assigned', 'assigned'], ['audit_exported', 'audit exported'],
-      ['audit_search', 'audit search'], ['audit_viewed', 'audit viewed'],
+      ['approved', 'Approved'], ['rejected', 'Rejected'],
+      ['changes_requested', 'Changes requested'],
+      ['human_override', 'Human override'],
+      ['question_flagged', 'Question flagged'],
+      ['assigned', 'Assigned'], ['audit_exported', 'Audit exported'],
+      ['audit_search', 'Audit search'], ['audit_viewed', 'Audit viewed'],
+      ['auditor_granted', 'Auditor granted'],
+      ['auditor_revoked', 'Auditor revoked'],
     ])));
     controls.appendChild(field('auditOutcome', 'Outcome', select('audit-outcome', [
       ['', t('auditAllOutcomes', 'All outcomes')],
@@ -197,6 +200,15 @@
       var rows = await window.deckReview.listAuditRecords(filters());
       if (seq !== loadSeq) return;
       records = Array.isArray(rows) ? rows : [];
+      // Auditor activity stays logged and exportable, but it is not
+      // decision evidence, so it stays out of the default list. It
+      // shows when the Action filter explicitly selects it.
+      var chosen = document.getElementById('audit-action').value;
+      if (AUDIT_ACTIVITY.indexOf(chosen) === -1) {
+        records = records.filter(function (r) {
+          return AUDIT_ACTIVITY.indexOf(r.action) === -1;
+        });
+      }
       renderList();
       setStatus(t('auditShowing', 'Showing {n} records', { n: records.length }));
     } catch (e) {

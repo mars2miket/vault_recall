@@ -28,6 +28,14 @@ const RECORDS = [
     request_id: 'request-1', evidence: {},
   },
   {
+    id: 'audit-4', action: 'audit_search', actor_name: 'Admin User',
+    actor_role: 'admin', record_type: 'test',
+    created_at: '2026-12-25T15:00:00Z', deck_name: null,
+    comment: null, content_hash: null,
+    previous_status: null, new_status: null,
+    request_id: null, evidence: {},
+  },
+  {
     id: 'audit-3', action: 'rejected', actor_name: 'Other Reviewer',
     actor_role: 'reviewer', record_type: 'test',
     created_at: '2026-12-25T14:00:00Z', deck_name: 'Other Deck',
@@ -173,6 +181,16 @@ test('auditor sees Audit between AI Governance and Review, searches live, and st
   expect(order.length).toBe(3);
 
   await openAudit(page);
+  // Audit activity is logged but stays out of the default list.
+  await expect(page.locator('.audit-record')).toHaveCount(3);
+  await expect(page.locator('#audit-status')).toHaveText('Showing 3 records');
+  await expect(page.locator('#active-item-title')).toBeHidden();
+  await expect(page.locator('#mgmt-menu-btn')).toBeHidden();
+  await expect(page.locator('.mobile-playback-bar')).toBeHidden();
+  await page.locator('#audit-action').selectOption('audit_search');
+  await expect(page.locator('.audit-record')).toHaveCount(1);
+  await expect(page.locator('.audit-record').first()).toContainText('Audit search');
+  await page.locator('#audit-action').selectOption('');
   await expect(page.locator('.audit-record')).toHaveCount(3);
   await page.locator('#audit-search').fill('Vietnamese');
   await expect(page.locator('.audit-record')).toHaveCount(2);
@@ -217,4 +235,43 @@ test('admin can grant auditor access from Admin actions', async ({ page }) => {
     .toContainText('Auditor access granted');
   expect(calls.some((c) => c.name === 'set_auditor_access' &&
     c.body.p_email === 'auditor@example.com' && c.body.p_grant === true)).toBe(true);
+});
+
+test('Review open suppresses the Audit underline so only one nav item is underlined', async ({ page }) => {
+  const calls = [];
+  await seed(page);
+  await mockSupabase(page, calls, 'admin');
+  await page.goto('/');
+  await openAudit(page);
+  await expect(page.locator('#audit-nav-btn')).toHaveClass(/active/);
+  const transform = await page.evaluate(() => {
+    document.querySelector('.top-sticky-bar').classList.add('review-nav-active');
+    return getComputedStyle(document.getElementById('audit-nav-btn'), '::after').transform;
+  });
+  expect(transform).toContain('matrix(0');
+});
+
+test('mobile section dropdown sits below its button and top nav is compact', async ({ page }) => {
+  const calls = [];
+  await page.setViewportSize({ width: 390, height: 844 });
+  await seed(page);
+  await mockSupabase(page, calls, 'admin');
+  await page.goto('/');
+  const dismiss = page.locator('#onboarding-dismiss');
+  if (await dismiss.isVisible().catch(() => false)) await dismiss.click();
+  await revealWorkspace(page);
+  const btn = page.locator('#mobile-nav-btn');
+  await expect(btn).toBeVisible();
+  await btn.click();
+  const menu = page.locator('#mobile-nav-menu');
+  await expect(menu).toBeVisible();
+  const btnBox = await btn.boundingBox();
+  const menuBox = await menu.boundingBox();
+  expect(menuBox.y).toBeGreaterThanOrEqual(btnBox.y + btnBox.height);
+  const brandSize = await page.evaluate(() =>
+    getComputedStyle(document.querySelector('.brand')).fontSize);
+  expect(brandSize).toBe('15px');
+  const radius = await page.evaluate(() =>
+    getComputedStyle(document.getElementById('account-indicator')).borderRadius);
+  expect(radius).toBe('9px');
 });

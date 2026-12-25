@@ -52,8 +52,24 @@
     height: 48px;
     padding: 0 14px;
   }
+  .top-sticky-bar { padding: 0 10px; gap: 6px; }
   .top-sticky-bar .brand {
-    font-size: 18px;
+    display: flex;
+    align-items: center;
+    font-size: 15px;
+    gap: 4px;
+    white-space: nowrap;
+  }
+  .top-sticky-bar .brand-icon { width: 24px; height: 24px; }
+  .topbar-actions { gap: 6px; }
+  .topbar-actions .seg-btn { padding: 6px 2px; font-size: 14px; }
+  #pending-review-badge .pending-review-count { margin-left: 3px; }
+  .account-indicator {
+    font-size: 12px;
+    height: 32px;
+    min-width: 32px;
+    padding: 0 7px;
+    border-radius: 9px;
   }
 
   /* ─── Master Layout ─── */
@@ -264,7 +280,7 @@
 
 @media(max-width:700px){#library-select-mode{padding-left:12px}}
 
-@media(max-width:700px){.library-head .mobile-nav-menu.open{position:fixed;left:12px;right:12px;top:118px;z-index:150;background:var(--bg-surface-2);color:var(--text-primary)}}
+@media(max-width:700px){.mobile-nav{position:relative}.mobile-nav-menu.open{position:absolute;left:0;right:0;top:calc(100% + 6px);z-index:150;background:var(--bg-surface-2);color:var(--text-primary)}}
 
 /* Mobile library false-affordance fix: library open = full screen, no deck peeking */
 @media(max-width:700px){
@@ -295,3 +311,5 @@
   .gov-control-map-table tbody th{font-size:.95rem}
 }
 @media(max-width:700px){[data-theme="dark"] .library-head .mobile-nav-menu.open{background:#443a78;border-color:#7b6fc0;color:#f7f4ff}}
+
+@media(max-width:700px){.ctrl-input,.ctrl-select{font-size:16px}}
