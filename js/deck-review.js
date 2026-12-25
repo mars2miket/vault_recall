@@ -549,6 +549,28 @@
     });
   }
 
+  // Signed audit export. The Edge Function verifies admin rights
+  // server-side (RPC), builds the hash chain, and signs it with a
+  // private key that never leaves Supabase secrets.
+  async function exportAuditPackage(recordType) {
+    var c = requireClient();
+    await requireConsentedUser();
+    var sessionRes = await c.auth.getSession();
+    var token = sessionRes && sessionRes.data && sessionRes.data.session &&
+      sessionRes.data.session.access_token;
+    if (!token) throw new Error('Sign in required for audit export.');
+    var base = c.supabaseUrl || window.SUPABASE_URL;
+    if (!base) throw new Error('Audit export is unavailable: Supabase URL missing.');
+    var res = await fetch(base.replace(/\/$/, '') + '/functions/v1/export-audit-package', {
+      method: 'POST',
+      headers: { 'content-type': 'application/json', authorization: 'Bearer ' + token },
+      body: JSON.stringify({ record_type: recordType === 'production' ? 'production' : 'test' }),
+    });
+    var data = await res.json().catch(function () { return null; });
+    if (!res.ok) throw new Error((data && data.error) || 'Audit export failed.');
+    return data;
+  }
+
   // Public aggregate totals, Production approvals/rejections only.
   // No consent or sign-in needed; the RPC returns counts only.
   async function getPublicDecisionTotals() {
@@ -602,6 +624,7 @@
     getApprovedSnapshot: getApprovedSnapshot,
     listDecisionLogForRequest: listDecisionLogForRequest,
     listDecisionLogAdmin: listDecisionLogAdmin,
+    exportAuditPackage: exportAuditPackage,
     getPublicDecisionTotals: getPublicDecisionTotals,
     listNotifications: listNotifications,
     markNotificationRead: markNotificationRead,

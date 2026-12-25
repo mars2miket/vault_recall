@@ -599,7 +599,8 @@ document.addEventListener('click', function (e) {
     human_override: ['drActionHumanOverride', 'Override'],
     removed_from_queue: ['drActionRemovedFromQueue', 'Removed from queue'],
     question_flagged: ['drActionQuestionFlagged', 'Question flagged'],
-    reviewer_comment: ['drActionReviewerComment', 'Reviewer comment']
+    reviewer_comment: ['drActionReviewerComment', 'Reviewer comment'],
+    audit_exported: ['drActionAuditExported', 'Audit package exported']
   };
   function recordTypeLabel(type) {
     return type === 'production'
@@ -1696,6 +1697,31 @@ document.addEventListener('click', function (e) {
       decisionVisibleCount = 20;
       renderDecisionLogPage();
     });
+  });
+  function downloadAuditPackage(recordType, btn) {
+    var status = document.getElementById('deck-review-export-status');
+    if (!window.deckReview || typeof window.deckReview.exportAuditPackage !== 'function') return;
+    btn.disabled = true;
+    if (status) status.textContent = t('drExportAuditWorking', 'Building signed audit package…');
+    window.deckReview.exportAuditPackage(recordType).then(function (pkg) {
+      var blob = new Blob([JSON.stringify(pkg, null, 2)], { type: 'application/json' });
+      var url = URL.createObjectURL(blob);
+      var a = document.createElement('a');
+      a.href = url;
+      a.download = 'vault-recall-audit-' + recordType + '-' +
+        new Date().toISOString().slice(0, 10) + '.json';
+      document.body.appendChild(a); a.click(); a.remove();
+      setTimeout(function () { URL.revokeObjectURL(url); }, 1000);
+      if (status) status.textContent = t('drExportAuditDone',
+        'Audit package downloaded. The export itself was recorded in the decision log.');
+    }).catch(function (e) {
+      if (status) status.textContent = (e && e.message) || t('drExportAuditFailed', 'Audit export failed.');
+    }).then(function () { btn.disabled = false; });
+  }
+  [['deck-review-export-test', 'test'],
+   ['deck-review-export-production', 'production']].forEach(function (pair) {
+    var btn = document.getElementById(pair[0]);
+    if (btn) btn.addEventListener('click', function () { downloadAuditPackage(pair[1], btn); });
   });
   var decisionMore = document.getElementById('deck-review-decision-load-more');
   if (decisionMore) decisionMore.addEventListener('click', function () {

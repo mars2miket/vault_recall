@@ -298,6 +298,8 @@ test('admin opens the full decision log from Admin actions', async ({ page }) =>
   await expect(log).toContainText('Removed from queue');
   await expect(log).toContainText('Test (UAT)');
   await expect(log.locator('button')).toHaveCount(0);
+  await expect(page.locator('#deck-review-export-test')).toBeVisible();
+  await expect(page.locator('#deck-review-export-production')).toBeVisible();
   expect(calls.some((c) => c.name === 'list_decision_log_admin')).toBe(true);
 });
 

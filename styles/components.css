@@ -2844,3 +2844,9 @@ a.library-item-main{text-decoration:none;font-family:inherit}
 [data-theme="dark"] .mobile-nav-item{color:#f7f4ff;border-bottom-color:#655e8f}
 [data-theme="dark"] .mobile-nav-item:hover,[data-theme="dark"] .mobile-nav-item:focus-visible{background:#55498f;outline:none}
 [data-theme="dark"] .mobile-nav-item.active{color:#ddd6fe}
+/* Audit export + decision-log button arrow stays on one line */
+#deck-review-decision-log-section .mgmt-btn{white-space:nowrap}
+.decision-log-export-row{display:flex;flex-wrap:wrap;gap:.5rem;margin:.5rem 0}
+.decision-log-export-row .mgmt-btn{white-space:nowrap}
+.gov-audit-key{margin-top:1rem}
+.gov-audit-key-json{overflow-x:auto;font-size:.8rem;padding:.75rem;border:1px solid var(--border-color);border-radius:8px}

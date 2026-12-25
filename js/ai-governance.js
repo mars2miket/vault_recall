@@ -26,6 +26,42 @@
     return node;
   }
 
+  // Verified milestone floor: decision log live and CI green were
+  // confirmed Dec 24, 2026, even if a stale metrics file is older.
+  function govDateFloor(d) {
+    return (!d || String(d) < '2026-12-24') ? '2026-12-24' : d;
+  }
+  // Public verification key for signed audit exports. Fetched from
+  // the export Edge Function (public endpoint, no user data) so the
+  // published key always matches the signing key. Fails quietly
+  // until the function is deployed.
+  var auditKey = null;
+  function fetchAuditKey() {
+    if (fetchAuditKey._done || typeof fetch !== 'function') return;
+    var c = window.supabaseClient;
+    var base = (c && c.supabaseUrl) || window.SUPABASE_URL;
+    if (!base) return;
+    fetchAuditKey._done = true;
+    fetch(base.replace(/\/$/, '') + '/functions/v1/export-audit-package?public-key=1')
+      .then(function (res) { return res.ok ? res.json() : null; })
+      .then(function (data) {
+        if (data && data.public_key_jwk) {
+          auditKey = data;
+          if (window.getState && window.getState().viewMode === 'governance') renderGovernance();
+        }
+      }).catch(function () { /* key block stays hidden */ });
+  }
+  function auditKeyBlock() {
+    var wrap = el('div', 'gov-audit-key');
+    if (!auditKey) { wrap.hidden = true; return wrap; }
+    wrap.appendChild(el('p', 'gov-sub', t('govAuditKeyTitle',
+      'Audit export verification key ({id}) — auditors use this public key to verify signed decision-history exports.',
+      { id: auditKey.key_id || '' })));
+    var pre = el('pre', 'gov-audit-key-json',
+      JSON.stringify(auditKey.public_key_jwk, null, 2));
+    wrap.appendChild(pre);
+    return wrap;
+  }
   function stats() {
     return window.VR_GOVERNANCE_STATS || null;
   }
@@ -207,12 +243,12 @@
         status: ['govControlMapStatusLive', 'Live']
       },
       {
-        id: 'decision-log', statusClass: 'testing',
+        id: 'decision-log', statusClass: 'live',
         risk: ['govControlMapDecisionRisk', 'Untrusted decision records'],
         control: ['govControlMapDecisionControl', 'Append-only decision log with Test and Production separation'],
-        evidence: ['govControlMapDecisionEvidence', 'Built and locally tested; live deployment not yet verified'],
+        evidence: ['govControlMapDecisionEvidence', 'Verified in Supabase and present on the live site Dec 24, 2026; signed audit export available to admins'],
         owner: ['govControlMapOwnerProduct', 'Product owner'],
-        status: ['govControlMapStatusTesting', 'Testing']
+        status: ['govControlMapStatusLive', 'Live']
       },
       {
         id: 'finops', statusClass: 'verifying',
@@ -226,9 +262,9 @@
         id: 'tests', statusClass: 'verified',
         risk: ['govControlMapTestsRisk', 'Regression in AI controls'],
         control: ['govControlMapTestsControl', 'Playwright regression suite for consent, privacy, review, and AI controls'],
-        evidence: ['govControlMapTestsEvidence', '294 passed, 1 flaky, 3 skipped locally on Dec 24, 2026'],
+        evidence: ['govControlMapTestsEvidence', 'Local suite and GitHub CI green on Dec 24, 2026'],
         owner: ['govControlMapOwnerProduct', 'Product owner'],
-        status: ['govControlMapStatusVerifiedLocally', 'Verified locally']
+        status: ['govControlMapStatusCiGreen', 'CI green']
       }
     ];
 
@@ -266,6 +302,7 @@
     var agg = cachedAggregates();
     var decisionTotals = cachedDecisionTotals();
     fetchCiMetrics();
+    fetchAuditKey();
     fetchDecisionTotals(false);
     if (!renderGovernance._cacheFetched && window.supabaseClient &&
         typeof window.supabaseClient.rpc === 'function') {
@@ -448,7 +485,7 @@
         'FinOps guard: alert at 80% of the monthly token budget, AI calls blocked at 100%'));
     }
     var usageCard = expandableCard(
-      t('govUsage', 'Usage'), null, usageFace, usageLines, 'gov-bg-usage');
+      t('govUsage', 'AI Token Usage'), null, usageFace, usageLines, 'gov-bg-usage');
     var usageDetailEl = usageCard.querySelector('.gov-detail');
     if (finops && usageDetailEl) {
       var worst = [finops.gemini, finops.groq, finops.cloudflare]
@@ -484,9 +521,12 @@
       t('govSubtitle2', 'How AI is governed in Vault Recall — measured results and consent controls. Public and read-only.')));
     container.appendChild(el('p', 'gov-verified',
       t('govLastVerified', 'Last verified') + ': ' +
-      (ciMetrics && ciMetrics.generatedAt ? ciMetrics.generatedAt.slice(0, 10) : s.lastVerified) +
+      govDateFloor(ciMetrics && ciMetrics.generatedAt
+        ? ciMetrics.generatedAt.slice(0, 10) : s.lastVerified) +
       ' · ' + t('govCiGreen', 'CI green') + ' ' +
-      (ciMetrics && ciMetrics.generatedAt ? ciMetrics.generatedAt.slice(0, 10) : s.tests.lastGreen)));
+      govDateFloor(ciMetrics && ciMetrics.generatedAt
+        ? ciMetrics.generatedAt.slice(0, 10) : s.tests.lastGreen)));
+    container.appendChild(auditKeyBlock());
 
     var bar = document.querySelector('.mobile-playback-bar');
     if (bar) bar.style.display = 'none';

@@ -52,7 +52,7 @@ test.describe('AI Governance page (guest)', () => {
     await expect(ws.locator('.gov-card').nth(3)).toContainText('AI deck review panel');
     await expect(ws.locator('.gov-card').nth(4)).toContainText('Live AI eval');
     await expect(ws.locator('.gov-card').nth(5)).toContainText('Automated tests');
-    await expect(ws.locator('.gov-card').nth(6)).toContainText('Usage');
+    await expect(ws.locator('.gov-card').nth(6)).toContainText('AI Token Usage');
     // Usage swap: summary lives in expanded text, not on the tile face.
     await expect(ws.locator('.gov-card').nth(6).locator('.gov-card-head')).not.toContainText('all three providers');
     await ws.locator('.gov-card').nth(6).locator('.gov-card-head').click();
@@ -103,7 +103,7 @@ test('item 64: clicking tile corner toggles popup', async ({ page }) => {
   await cornerToggle(false);
 });
 
-test('Usage provider names are bold and expanded dropdown stands out from page', async ({ page }) => {
+test('AI Token Usage provider names are bold and expanded dropdown stands out from page', async ({ page }) => {
     await page.addInitScript(() => {
       localStorage.setItem('vault-recall:govAggregates', JSON.stringify({
         providers: {
@@ -170,11 +170,13 @@ test('Usage provider names are bold and expanded dropdown stands out from page',
     await openSection(page, 'governance');
     await expect(page.locator('#governance-workspace')).toBeVisible();
     await page.waitForTimeout(1000);
-    // Only read-only public aggregate RPCs may fire on open:
-    // cached governance aggregates and Production decision totals.
+    // Only read-only public reads may fire on open: cached governance
+    // aggregates, Production decision totals, and the public audit
+    // verification key.
     expect(supabaseHits.every((u) =>
       u.includes('get_cached_governance_aggregates') ||
-      u.includes('get_public_decision_totals'))).toBe(true);
+      u.includes('get_public_decision_totals') ||
+      u.includes('export-audit-package?public-key=1'))).toBe(true);
     const text = await page.locator('#governance-workspace').innerText();
     expect(text).not.toMatch(/[^\s@]+@[^\s@]+\.[^\s@]+/);
   });
@@ -287,7 +289,7 @@ test.describe('Menu exclusivity', () => {
     await ws.locator('.gov-card').nth(5).locator('.gov-card-head').click();
     await expect(ws.locator('.gov-card').nth(5)).toContainText('Server-side API checks: 4 passed');
     await expect(ws.locator('.gov-card').nth(5)).toContainText('Last CI run: 2026-12-21');
-    await expect(ws).toContainText('Last verified: 2026-12-21');
+    await expect(ws).toContainText('Last verified: 2026-12-24');
     await context.close();
   });
 
@@ -385,9 +387,9 @@ test.describe('Public Control Map', () => {
     await expect(map.locator('[data-control="human"]'))
       .toContainText('Human reviewer');
     await expect(map.locator('[data-control="decision-log"]'))
-      .toContainText('live deployment not yet verified');
+      .toContainText('signed audit export available to admins');
     await expect(map.locator('[data-control="decision-log"] .gov-control-map-status'))
-      .toHaveText('Testing');
+      .toHaveText('Live');
     await expect(map.locator('[data-control="finops"]'))
       .toContainText('1,000,000-token budgets verified');
     await expect(map.locator('[data-control="finops"]'))
@@ -395,10 +397,10 @@ test.describe('Public Control Map', () => {
     await expect(map.locator('[data-control="finops"] .gov-control-map-status'))
       .toHaveText('Verifying');
     await expect(map.locator('[data-control="tests"]'))
-      .toContainText('294 passed, 1 flaky, 3 skipped locally');
+      .toContainText('Local suite and GitHub CI green on Dec 24, 2026');
     await expect(map.locator('[data-control="tests"] .gov-control-map-status'))
-      .toHaveText('Verified locally');
-    await expect(map.locator('.gov-control-map-status-live')).toHaveCount(3);
+      .toHaveText('CI green');
+    await expect(map.locator('.gov-control-map-status-live')).toHaveCount(4);
     const text = await map.innerText();
     expect(text).not.toMatch(/[^\s@]+@[^\s@]+\.[^\s@]+/);
   });

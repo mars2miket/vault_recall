@@ -752,6 +752,11 @@
         <button class="mgmt-btn deck-review-back" type="button" data-review-back="admin" data-i18n="drBack">‹ Back</button>
         <h4 class="deck-review-subhead" data-i18n="drDecisionLogTitle">Decision log</h4>
         <p class="deck-review-muted" data-i18n="drDecisionLogIntro">Append-only record of review decisions. Records cannot be edited or deleted here.</p>
+        <div class="decision-log-export-row">
+          <button id="deck-review-export-test" class="mgmt-btn" type="button" data-i18n="drExportAuditTest">Export Audit Package (Test)</button>
+          <button id="deck-review-export-production" class="mgmt-btn" type="button" data-i18n="drExportAuditProduction">Export Audit Package (Production)</button>
+        </div>
+        <p class="deck-review-muted" id="deck-review-export-status" role="status"></p>
         <div id="deck-review-decision-summary" class="decision-log-summary" aria-live="polite"></div>
         <div class="decision-log-controls">
           <label><span data-i18n="drDecisionSearch">Search</span><input id="deck-review-decision-search" class="ctrl-input" type="search" data-i18n-placeholder="drDecisionSearchPlaceholder" placeholder="Deck, person, action, or comment" /></label>
