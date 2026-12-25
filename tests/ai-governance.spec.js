@@ -216,7 +216,7 @@ test('AI Token Usage provider names are bold and expanded dropdown stands out fr
 test.describe('Mobile section dropdown', () => {
   test.use({ viewport: { width: 390, height: 844 } });
 
-  test('tabs hide, dropdown shows five sections, governance opens', async ({ page }) => {
+  test('tabs hide, dropdown shows five visible sections, governance opens', async ({ page }) => {
     await boot(page);
     await expect(page.locator('#seg-toggle')).toBeHidden();
     const btn = page.locator('#mobile-nav-btn');
@@ -225,7 +225,7 @@ test.describe('Mobile section dropdown', () => {
     await btn.click();
     const menu = page.locator('#mobile-nav-menu');
     await expect(menu).toBeVisible();
-    await expect(menu.locator('.mobile-nav-item')).toHaveCount(5);
+    await expect(menu.locator('.mobile-nav-item:visible')).toHaveCount(5);
     await page.evaluate(() => document.documentElement.setAttribute('data-theme', 'dark'));
     await expect(menu).toHaveCSS('background-color', 'rgb(68, 58, 120)');
     await menu.locator('.mobile-nav-item[data-mode="governance"]').click();
@@ -433,4 +433,18 @@ test.describe('Public Control Map', () => {
       expect(metrics.cellTops[i]).toBeGreaterThan(metrics.cellTops[i - 1]);
     }
   });
+});
+
+test('AI Governance workspace is visibly narrower on desktop and Audit is hidden for guests', async ({ page }) => {
+  await page.setViewportSize({ width: 1600, height: 900 });
+  await boot(page, '/#/ai-governance');
+  const ws = page.locator('#governance-workspace');
+  await expect(ws).toBeVisible();
+  const metrics = await ws.evaluate((el) => ({
+    maxWidth: getComputedStyle(el).maxWidth,
+    width: el.getBoundingClientRect().width,
+  }));
+  expect(metrics.maxWidth).toBe('960px');
+  expect(metrics.width).toBeLessThanOrEqual(960);
+  await expect(page.locator('#audit-nav-btn')).toBeHidden();
 });

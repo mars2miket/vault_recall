@@ -577,6 +577,37 @@
     return callRpc('get_public_decision_totals', {});
   }
 
+  async function getAuditAccess() {
+    return callRpc('get_my_audit_access', {});
+  }
+  async function listAuditRecords(filters) {
+    filters = filters || {};
+    await requireConsentedUser();
+    return callRpc('list_audit_decision_records', {
+      p_search: cleanText(filters.search) || null,
+      p_record_type: cleanText(filters.recordType) || null,
+      p_action: cleanText(filters.action) || null,
+      p_outcome: cleanText(filters.outcome) || null,
+      p_from: filters.from || null,
+      p_to: filters.to || null,
+      p_limit: Number.isInteger(filters.limit) ? filters.limit : 100,
+    });
+  }
+  async function getAuditRecord(id) {
+    await requireConsentedUser();
+    return callRpc('get_audit_decision_record', {
+      p_id: requireText(id, 'Decision record ID'),
+    });
+  }
+  async function setAuditorAccess(email, grant) {
+    await requireConsentedUser();
+    var cleanEmail = requireText(email, 'Auditor email').toLowerCase();
+    if (!isValidEmail(cleanEmail)) throw new Error('Enter a valid auditor email.');
+    return callRpc('set_auditor_access', {
+      p_email: cleanEmail,
+      p_grant: grant === true,
+    });
+  }
   async function listNotifications() {
     await requireConsentedUser();
     return callRpc('list_my_deck_review_notifications', {});
@@ -625,6 +656,10 @@
     listDecisionLogForRequest: listDecisionLogForRequest,
     listDecisionLogAdmin: listDecisionLogAdmin,
     exportAuditPackage: exportAuditPackage,
+    getAuditAccess: getAuditAccess,
+    listAuditRecords: listAuditRecords,
+    getAuditRecord: getAuditRecord,
+    setAuditorAccess: setAuditorAccess,
     getPublicDecisionTotals: getPublicDecisionTotals,
     listNotifications: listNotifications,
     markNotificationRead: markNotificationRead,

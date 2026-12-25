@@ -565,7 +565,8 @@ document.addEventListener('click', function (e) {
      'deck-review-invite-basis', 'deck-review-invite-submit',
      'deck-review-invite-record-test',
      'deck-review-invite-record-production',
-     'deck-review-privacy-email-submit']
+     'deck-review-privacy-email-submit', 'deck-review-auditor-email',
+     'deck-review-auditor-grant', 'deck-review-auditor-revoke']
       .forEach(function (id) { adminGate(document.getElementById(id)); });
   }
   // Current-deck line with the deck name bold.
@@ -1718,6 +1719,26 @@ document.addEventListener('click', function (e) {
       if (status) status.textContent = (e && e.message) || t('drExportAuditFailed', 'Audit export failed.');
     }).then(function () { btn.disabled = false; });
   }
+  [['deck-review-auditor-grant', true],
+   ['deck-review-auditor-revoke', false]].forEach(function (pair) {
+    var btn = document.getElementById(pair[0]);
+    if (!btn) return;
+    btn.addEventListener('click', async function () {
+      var emailEl = document.getElementById('deck-review-auditor-email');
+      var statusEl = document.getElementById('deck-review-auditor-status');
+      btn.disabled = true;
+      try {
+        await window.deckReview.setAuditorAccess(emailEl.value, pair[1]);
+        if (statusEl) statusEl.textContent = pair[1]
+          ? t('auditAccessGranted', 'Auditor access granted.')
+          : t('auditAccessRevoked', 'Auditor access revoked.');
+        if (window.refreshAuditAccess) window.refreshAuditAccess();
+      } catch (e) {
+        if (statusEl) statusEl.textContent = (e && e.message) ||
+          t('auditAccessFailed', 'Auditor access could not be updated.');
+      } finally { btn.disabled = !isAdmin; }
+    });
+  });
   [['deck-review-export-test', 'test'],
    ['deck-review-export-production', 'production']].forEach(function (pair) {
     var btn = document.getElementById(pair[0]);
@@ -1762,6 +1783,7 @@ document.addEventListener('click', function (e) {
       } catch (e) { /* fall back to admin check above */ }
     }
     var label = role === 'admin' ? t('drAccessAdmin', 'Admin')
+      : role === 'auditor' ? t('auditAccessRole', 'Auditor')
       : role === 'reviewer' ? t('drAccessReviewer', 'Reviewer')
       : t('drAccessUser', 'User');
     el.textContent = t('drAccessYou', 'Your access: {role}', { role: label });
@@ -2144,6 +2166,7 @@ document.addEventListener('click', function (e) {
   var MODES = {
     lists: ['decks', 'Decks'], notes: ['notes', 'Notes'],
     analytics: ['dashboard', 'Insights'], governance: ['aiGovernance', 'AI Governance'],
+    audit: ['auditNav', 'Audit'],
     privacy: ['privacyPolicy', 'Privacy Policy']
   };
   // Main views live in the hash too, same pattern as Review and AI
@@ -2153,11 +2176,11 @@ document.addEventListener('click', function (e) {
   // syncs it; both write the same hash, so they never fight).
   var HASH_BY_MODE = {
     lists: '#/decks', notes: '#/notes',
-    analytics: '#/insights', governance: '#/ai-governance', privacy: '#/privacy-policy'
+    analytics: '#/insights', governance: '#/ai-governance', audit: '#/audit', privacy: '#/privacy-policy'
   };
   var MODE_BY_HASH = {
     '#/decks': 'lists', '#/notes': 'notes',
-    '#/insights': 'analytics', '#/ai-governance': 'governance', '#/privacy-policy': 'privacy'
+    '#/insights': 'analytics', '#/ai-governance': 'governance', '#/audit': 'audit', '#/privacy-policy': 'privacy'
   };
   function reviewOpen() {
     var modal = document.getElementById('deck-review-modal');

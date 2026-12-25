@@ -63,6 +63,7 @@
 
       <div class="topbar-actions">
         <a class="seg-btn governance-nav-btn" data-mode="governance" href="#/ai-governance" data-i18n="aiGovernance">AI Governance</a>
+        <a id="audit-nav-btn" class="seg-btn audit-nav-btn" data-mode="audit" href="#/audit" data-i18n="auditNav" hidden>Audit</a>
         <a id="pending-review-badge" class="seg-btn" href="#/review" hidden><span data-i18n="drReviewBtn">Review</span> <span class="pending-review-count" id="pending-review-count">0</span></a>
         <button id="sync-pill" class="sync-pill" type="button" data-i18n="syncNotSynced" data-i18n-title="privacyConsentTitle">Not synced</button>
 
@@ -132,6 +133,7 @@
                   <button class="mobile-nav-item" id="mobile-nav-qbank" type="button" data-i18n="qbankBtn">Q Bank</button>
                   <a class="mobile-nav-item" data-mode="analytics" href="#/insights" data-i18n="dashboard">Insights</a>
                   <a class="mobile-nav-item" data-mode="governance" href="#/ai-governance" data-i18n="aiGovernance">AI Governance</a>
+                  <a class="mobile-nav-item" data-mode="audit" href="#/audit" data-i18n="auditNav" hidden>Audit</a>
                 </div>
               </div>
             </div>
@@ -160,6 +162,9 @@
 
           <!-- ═══════════════ AI GOVERNANCE WORKSPACE ═══════════════ -->
           <div id="governance-workspace"></div>
+
+          <!-- ═══════════════ AUDIT WORKSPACE (read-only) ═══════════════ -->
+          <div id="audit-workspace"></div>
 
           <!-- ═══════════════ LIST WORKSPACE ═══════════════ -->
           <div id="grid-workspace">
@@ -671,6 +676,17 @@
           </table>
         </div>
       </section>
+      <section class="deck-review-section" id="deck-review-auditor-section">
+        <h4 data-i18n="auditAccessTitle">Auditor access</h4>
+        <p class="deck-review-muted" data-i18n="auditAccessIntro">Grant read-only Audit access to an existing account. Auditors can inspect evidence and export signed packages; they cannot decide or change records.</p>
+        <label class="ctrl-label" for="deck-review-auditor-email" data-i18n="auditAccessEmail">Auditor email</label>
+        <input id="deck-review-auditor-email" class="ctrl-input deck-review-full" type="email" autocomplete="off" placeholder="auditor@example.com" disabled />
+        <div class="audit-access-actions">
+          <button id="deck-review-auditor-grant" class="modal-btn confirm" type="button" data-i18n="auditAccessGrant" disabled>Grant auditor access</button>
+          <button id="deck-review-auditor-revoke" class="modal-btn" type="button" data-i18n="auditAccessRevoke" disabled>Revoke</button>
+        </div>
+        <p id="deck-review-auditor-status" class="deck-review-muted" role="status"></p>
+      </section>
       <section class="deck-review-section" id="deck-review-privacy-section">
         <h4 data-i18n="drPrivacyEmailTitle">Privacy policy email</h4>
         <p class="deck-review-muted" data-i18n="drPrivacyEmailIntro">Email every account when the Privacy Policy version changes. Each version is sent once.</p>
@@ -819,6 +835,7 @@
   <script src="js/governance-stats.js"></script>
   <script src="js/ai-governance.js"></script>
   <script src="js/deck-review.js"></script>
+  <script src="js/auditor.js"></script>
   <script src="js/auth-recovery.js"></script>
   <script src="js/card-study.js"></script>
   

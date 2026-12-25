@@ -1,5 +1,5 @@
 // Export Audit Package Edge Function.
-// POST { record_type: 'test' | 'production' } with a signed-in admin
+// POST { record_type: 'test' | 'production' } with a signed-in auditor/admin
 // JWT: returns a signed JSON package of minimized decision history.
 // GET ?public-key=1: returns the public verification key (no auth,
 // no user data) so auditors can verify packages offline.
@@ -66,12 +66,13 @@ Deno.serve(async (req) => {
     }
   } catch { return json({ error: 'Invalid JSON body.' }, 400); }
 
-  // User-scoped client: the RPC enforces consent + admin server-side.
+  // User-scoped client: the scoped RPC enforces consent plus
+  // auditor/admin server-side and logs the export.
   const supabase = createClient(
     Deno.env.get('SUPABASE_URL')!, Deno.env.get('SUPABASE_ANON_KEY')!,
     { global: { headers: { authorization: auth } } });
   const { data: rows, error } = await supabase
-    .rpc('export_decision_log_admin', { p_record_type: recordType });
+    .rpc('export_decision_log_auditor', { p_record_type: recordType });
   if (error) return json({ error: error.message }, 403);
 
   // SHA-256 hash chain over canonical records, oldest first.
