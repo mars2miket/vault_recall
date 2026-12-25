@@ -32,7 +32,7 @@ async function setup(page, state) {
     });
     if (table === 'delete_my_data') { state.rpc += 1; return json({ remaining_user_rows: 0 }); }
     if (table === 'profiles') return json({ first_name: 'Test', last_name: 'User', avatar_url: null });
-    if (table === 'user_consents') return json([{ policy_version: '2026-12.4' }]);
+    if (table === 'user_consents') return json([{ policy_version: '2026-12.5' }]);
     if (table === 'decks') return json([{ id: 'deck-1', name: 'Same Deck' }]);
     if (table === 'list_rows') return json([
       { id: 'r1', list_id: 'deck-1', a: 'Same', b: 'Same', row_order: 0 }]);

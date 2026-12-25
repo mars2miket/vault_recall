@@ -121,7 +121,7 @@ async function mockSupabase(page, calls, isAdmin, overrides = {}) {
   }));
   await page.route('**/rest/v1/user_consents*', (route) => route.fulfill({
     status: 200, contentType: 'application/json',
-    body: JSON.stringify([{ policy_version: '2026-12.4' }]),
+    body: JSON.stringify([{ policy_version: '2026-12.5' }]),
   }));
   await page.route('**/rest/v1/decks*', (route) => route.fulfill({
     status: 200, contentType: 'application/json',
@@ -169,6 +169,7 @@ async function mockSupabase(page, calls, isAdmin, overrides = {}) {
       return;
     }
     if (name === 'override_deck_review') result = { ...REQUEST, status: body.p_decision };
+    if (name === 'create_exception') result = { id: 'exception-1', status: 'open' };
     if (name === 'remove_deck_review_from_queue') result = { ...REQUEST, status: 'removed_from_queue' };
     if (name === 'list_decision_log_for_request') result = overrides.history || HISTORY;
     if (name === 'list_decision_log_admin') result = overrides.adminLog || ADMIN_LOG;
@@ -287,7 +288,7 @@ test('admin opens the full decision log from Admin actions', async ({ page }) =>
   }));
   expect(matrixColors.header).toBe('rgb(51, 42, 94)');
   expect(matrixColors.body).toBe('rgb(68, 58, 120)');
-  await page.getByRole('button', { name: 'Decision log ›' }).click();
+  await page.locator('.decision-log-open-btn').click();
   await expect(page.locator('#deck-review-view-decisions')).toBeVisible();
   await expect(page).toHaveURL(/#\/review\/admin\/decision-log$/);
   const log = page.locator('#deck-review-decision-log');
@@ -318,7 +319,7 @@ test('decision log pages 20 at a time and filters search, action, type, and date
   await seed(page);
   await mockSupabase(page, calls, true, { adminLog: rows });
   await openAdmin(page);
-  await page.getByRole('button', { name: 'Decision log ›' }).click();
+  await page.locator('.decision-log-open-btn').click();
 
   await expect(page.locator('#deck-review-decision-summary')).toContainText('25');
   await expect(page.locator('#deck-review-decision-log .deck-review-decision-row'))
@@ -447,6 +448,9 @@ test('original reviewer admin can override own decision with reason, attestation
   await panel.locator('.deck-review-override-code').selectOption('incomplete');
   await panel.locator('.deck-review-override-reason')
     .fill('New evidence shows the approval was premature.');
+  await panel.locator('.deck-review-exception-risk').fill('Approval may be premature.');
+  await panel.locator('.deck-review-exception-owner').fill('Admin User');
+  await panel.locator('.deck-review-exception-due').fill('2027-01-25');
   await panel.locator('.deck-review-override-attest').check();
   await panel.locator('.deck-review-override-submit').click();
   await expect(page.locator('#confirm-modal-message'))
@@ -459,6 +463,10 @@ test('original reviewer admin can override own decision with reason, attestation
   expect(override.body.p_decision).toBe('rejected');
   expect(override.body.p_reason_code).toBe('incomplete');
   expect(override.body.p_reason).toContain('New evidence');
+  const exception = calls.find((c) => c.name === 'create_exception');
+  expect(exception.body.p_risk_accepted).toContain('premature');
+  expect(exception.body.p_owner).toBe('Admin User');
+  expect(exception.body.p_review_due).toBe('2027-01-25');
 });
 
 test('admin can remove a pending assignment from the queue with a comment', async ({ page }) => {
@@ -506,6 +514,9 @@ test('submitter override error is shown once, with no duplicate above the button
   await panel.locator('.deck-review-override-outcome').selectOption('approved');
   await panel.locator('.deck-review-override-reason')
     .fill('Trying to override my own submission.');
+  await panel.locator('.deck-review-exception-risk').fill('Approval may be premature.');
+  await panel.locator('.deck-review-exception-owner').fill('Admin User');
+  await panel.locator('.deck-review-exception-due').fill('2027-01-25');
   await panel.locator('.deck-review-override-attest').check();
   await panel.locator('.deck-review-override-submit').click();
   await page.locator('#confirm-modal-ok').click();

@@ -208,7 +208,7 @@
   <!-- Reused existing key: privacyPolicy ("Privacy Policy" / "Chính sách bảo mật") -->
   <h1 data-i18n="privacyPolicy">Privacy Policy</h1>
   
-  <p data-i18n="privacyLastUpdated">Last updated: December 2026</p>
+  <p data-i18n="privacyLastUpdated">Last updated: December 25, 2026</p>
 
 <h2 data-i18n="privacySec1Title">1. Information We Collect and Store</h2>
 <ul>
@@ -233,6 +233,7 @@
 <ul>
   <li data-i18n="privacySec4Item1">Our database, authentication, and serverless function provider, which stores cloud-synced data and processes AI requests to provide the service.</li>
   <li data-i18n="privacySec4Item2">Google (Gemini API), Groq, and Cloudflare (Workers AI), only when signed-in users trigger AI quiz feedback, as described in Section 3.</li>
+  <li data-i18n="privacySec4Item3">Authorized auditors. People we grant auditor access may view decision records, including who reviewed or overrode a deck and why. Auditor searches, record views, and exports are logged.</li>
 </ul>
 <p data-i18n="privacySec4Outro">We may also disclose information if required by law.</p>
 
@@ -565,7 +566,7 @@
   <div id="privacy-consent-modal" class="modal-overlay" style="z-index:10000" role="dialog" aria-hidden="true" aria-modal="true" aria-labelledby="privacy-consent-title">
     <div class="modal-card">
       <h2 id="privacy-consent-title" data-i18n="privacyConsentTitle">Privacy Policy</h2>
-      <p data-i18n="privacyConsentBody">Cloud sync and AI feedback need your acceptance of the current Privacy Policy (Version 2026-12.4). Your decks, notes, and test results stay on this device until you agree.</p>
+      <p data-i18n="privacyConsentBody">Cloud sync and AI feedback need your acceptance of the current Privacy Policy (Version 2026-12.5). Your decks, notes, and test results stay on this device until you agree.</p>
       <div id="privacy-consent-policy" class="consent-policy-scroll"></div>
       <div class="modal-actions">
         <button id="privacy-consent-agree" class="mgmt-btn" type="button" data-i18n="privacyConsentAgree">I Agree</button>
@@ -689,7 +690,7 @@
       </section>
       <section class="deck-review-section" id="deck-review-privacy-section">
         <h4 data-i18n="drPrivacyEmailTitle">Privacy policy email</h4>
-        <p class="deck-review-muted" data-i18n="drPrivacyEmailIntro">Email every account when the Privacy Policy version changes. Each version is sent once.</p>
+        <p class="deck-review-muted" data-i18n="drPrivacyEmailIntro">Email the account owner when the Privacy Policy version changes. Each version is sent once.</p>
         <button id="deck-review-privacy-email-submit" class="modal-btn confirm" type="button" data-i18n="drPrivacyEmailSend" disabled>Email privacy policy update</button>
         <p id="deck-review-privacy-email-status" class="deck-review-muted" role="status"></p>
       </section>
@@ -718,10 +719,16 @@
         <p class="deck-review-muted" data-i18n="drOverrideIntro">Open a closed review to change its outcome with a reason. The original decision stays in the append-only log.</p>
         <div id="deck-review-closed-admin" class="deck-review-list"></div>
       </section>
+      <section class="deck-review-section" id="deck-review-exception-section">
+        <h4 data-i18n="exceptionTitle">Exception register</h4>
+        <p class="deck-review-muted" data-i18n="exceptionIntro">Risks accepted when a decision is overridden. Expired exceptions need closing or renewal.</p>
+        <p id="deck-review-exception-status" class="deck-review-muted" role="status"></p>
+        <div id="deck-review-exception-list" class="deck-review-list"></div>
+      </section>
       <section class="deck-review-section" id="deck-review-decision-log-section">
         <h4 data-i18n="drDecisionLogTitle">Decision log</h4>
         <p class="deck-review-muted" id="deck-review-decision-log-recent"></p>
-        <button class="mgmt-btn" type="button" data-review-view="decisions"><span data-i18n="drDecisionLogTitle">Decision log</span> ›</button>
+        <button class="mgmt-btn decision-log-open-btn" type="button" data-review-view="decisions"><span data-i18n="drDecisionLogTitle">Decision log</span><span aria-hidden="true">›</span></button>
       </section>
       <nav class="deck-review-links" aria-label="Admin actions">
         <button class="mgmt-btn" type="button" data-review-view="queue" data-i18n="drAssignmentQueue">Assignment queue ›</button>

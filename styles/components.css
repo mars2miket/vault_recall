@@ -2884,3 +2884,8 @@ a.library-item-main{text-decoration:none;font-family:inherit}
 #pending-review-badge .pending-review-count{margin-left:3px}
 .top-sticky-bar.review-nav-active .audit-nav-btn{color:var(--text-muted);font-weight:500}
 .top-sticky-bar.review-nav-active .audit-nav-btn.active::after{transform:scaleX(0)}
+
+/* Exception register + Decision log button one line */
+.decision-log-open-btn{display:inline-flex;align-items:center;gap:.35em;white-space:nowrap;width:auto}
+.exception-row.is-expired,.audit-record.is-expired{outline:2px solid #b45309}
+.exception-close-btn,.exception-renew-btn{margin:6px 6px 0 0}

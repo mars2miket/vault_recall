@@ -57,7 +57,7 @@ async function mockSupabase(page, cloud) {
     if (table === 'profiles') {
       return json({ first_name: 'Test', last_name: 'User', avatar_url: null });
     }
-    if (table === 'user_consents') return json([{ policy_version: '2026-12.4' }]);
+    if (table === 'user_consents') return json([{ policy_version: '2026-12.5' }]);
     if (table === 'decks') {
       if (method === 'GET') return json(cloud.decks);
       const body = req.postDataJSON();

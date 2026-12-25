@@ -601,7 +601,11 @@ document.addEventListener('click', function (e) {
     removed_from_queue: ['drActionRemovedFromQueue', 'Removed from queue'],
     question_flagged: ['drActionQuestionFlagged', 'Question flagged'],
     reviewer_comment: ['drActionReviewerComment', 'Reviewer comment'],
-    audit_exported: ['drActionAuditExported', 'Audit package exported']
+    audit_exported: ['drActionAuditExported', 'Audit package exported'],
+    exception_created: ['drActionExceptionCreated', 'Exception created'],
+    exception_closed: ['drActionExceptionClosed', 'Exception closed'],
+    exception_renewed: ['drActionExceptionRenewed', 'Exception renewed'],
+    exception_expired: ['drActionExceptionExpired', 'Exception expired']
   };
   function recordTypeLabel(type) {
     return type === 'production'
@@ -1084,6 +1088,16 @@ document.addEventListener('click', function (e) {
       reason.className = 'ctrl-input deck-review-full deck-review-override-reason';
       reason.placeholder = t('drOverrideReason', 'Why is this override needed?');
       reason.rows = 3;
+      var risk = document.createElement('input');
+      risk.className = 'ctrl-input deck-review-full deck-review-exception-risk';
+      risk.placeholder = t('exceptionRisk', 'Risk accepted');
+      var owner = document.createElement('input');
+      owner.className = 'ctrl-input deck-review-full deck-review-exception-owner';
+      owner.placeholder = t('exceptionOwner', 'Exception owner');
+      var due = document.createElement('input');
+      due.type = 'date';
+      due.className = 'ctrl-input deck-review-full deck-review-exception-due';
+      due.setAttribute('aria-label', t('exceptionDue', 'Review or expiry date'));
       var attestLabel = text('label', '', 'deck-review-attest');
       var attest = document.createElement('input');
       attest.type = 'checkbox';
@@ -1105,6 +1119,10 @@ document.addEventListener('click', function (e) {
           if (!attest.checked) {
             throw new Error(t('drOverrideAttestRequired', 'Attestation is required.'));
           }
+          if (!risk.value.trim() || !owner.value.trim() || !due.value) {
+            throw new Error(t('exceptionRequired',
+              'Add the risk accepted, owner, and review date for this override.'));
+          }
           var confirmed = await confirmAction(
             t('drOverrideConfirmTitle', 'Override?'),
             t('drOverrideConfirmBody',
@@ -1120,6 +1138,13 @@ document.addEventListener('click', function (e) {
             reason: reason.value.trim(),
             attestationAccepted: attest.checked
           });
+          await window.deckReview.createException({
+            requestId: r.id,
+            riskAccepted: risk.value.trim(),
+            owner: owner.value.trim(),
+            reason: reason.value.trim(),
+            reviewDue: due.value
+          });
           detailDraft = null;
           setStatusKey('drOverrideDone', 'Override recorded.');
           showView('admin');
@@ -1130,7 +1155,7 @@ document.addEventListener('click', function (e) {
           setStatus(e.message, true, true); btn.disabled = false;
         }
       });
-      wrap.append(outcome, code, reason, attestLabel, btn);
+      wrap.append(outcome, code, reason, risk, owner, due, attestLabel, btn);
       return wrap;
     }
 
@@ -1470,6 +1495,52 @@ document.addEventListener('click', function (e) {
       closedAdminEl.appendChild(requestRow(r, false, true));
     });
   }
+  function renderExceptions(rows) {
+    var list = document.getElementById('deck-review-exception-list');
+    var status = document.getElementById('deck-review-exception-status');
+    if (!list) return;
+    list.replaceChildren();
+    rows = Array.isArray(rows) ? rows : [];
+    var expired = rows.filter(function (x) { return x.status === 'expired'; });
+    if (status) status.textContent = expired.length
+      ? t('exceptionExpiredCount', '{n} expired exception(s) need attention.', { n: expired.length }) : '';
+    if (!rows.length) { empty(list, t('exceptionEmpty', 'No exceptions recorded.')); return; }
+    rows.forEach(function (x) {
+      var row = text('div', '', 'deck-review-row exception-row' +
+        (x.status === 'expired' ? ' is-expired' : ''));
+      row.appendChild(text('strong',
+        (x.deck_name || '') + ' — ' + x.status + ' · ' + x.risk_accepted));
+      row.appendChild(text('span',
+        [x.owner, x.review_due, x.reason].filter(Boolean).join(' · '),
+        'deck-review-decision-comment'));
+      if (isAdmin && x.status !== 'closed') {
+        var closeBtn = text('button', t('exceptionClose', 'Close exception'), 'mgmt-btn exception-close-btn');
+        closeBtn.type = 'button';
+        closeBtn.addEventListener('click', async function () {
+          var reason = window.prompt(t('exceptionCloseReason', 'Why is this exception closing?'));
+          if (!reason || !reason.trim()) return;
+          await window.deckReview.closeException(x.id, reason.trim());
+          setStatusKey('exceptionClosed', 'Exception closed.'); await load();
+        });
+        var renewBtn = text('button', t('exceptionRenew', 'Renew 30 days'), 'mgmt-btn exception-renew-btn');
+        renewBtn.type = 'button';
+        renewBtn.addEventListener('click', async function () {
+          var reason = window.prompt(t('exceptionRenewReason', 'Why is this exception being renewed?'));
+          if (!reason || !reason.trim()) return;
+          var d = new Date(Date.now() + 30 * 86400000).toISOString().slice(0, 10);
+          await window.deckReview.renewException(x.id, d, reason.trim());
+          setStatusKey('exceptionRenewed', 'Exception renewed.'); await load();
+        });
+        row.append(closeBtn, renewBtn);
+      }
+      list.appendChild(row);
+    });
+  }
+  async function loadExceptions() {
+    if (!isAdmin || !window.deckReview.listExceptionsAdmin) { renderExceptions([]); return; }
+    try { renderExceptions(await window.deckReview.listExceptionsAdmin()); }
+    catch (e) { renderExceptions([]); }
+  }
   async function load() {
     if (!window.deckReview) throw new Error(t('drUnavailable', 'Deck review module did not load.'));
     var deck = currentDeck();
@@ -1510,6 +1581,7 @@ document.addEventListener('click', function (e) {
     applyAdminReadOnly();
     loadAccessMatrixYou();
     loadPrivacyEmailStatus();
+    loadExceptions();
     var results = await Promise.all([
       isAdmin ? window.deckReview.listAssignableReviewers(null) : Promise.resolve([]),
       window.deckReview.listMyReviewRequests(),
@@ -1792,7 +1864,7 @@ document.addEventListener('click', function (e) {
   // Privacy policy email: admin triggers one notification per policy
   // version. The Edge Function enforces admin, version match, and
   // duplicate prevention; this only calls it and shows status.
-  var PRIVACY_POLICY_VERSION = '2026-12.4';
+  var PRIVACY_POLICY_VERSION = '2026-12.5';
   var privacyEmailBtn = document.getElementById('deck-review-privacy-email-submit');
   var privacyEmailStatus = document.getElementById('deck-review-privacy-email-status');
   function setPrivacyEmailStatus(msg) {

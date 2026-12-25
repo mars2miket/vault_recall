@@ -48,7 +48,7 @@ async function mockSupabase(page, state, isAdmin) {
   }));
   await page.route('**/rest/v1/user_consents*', (route) => route.fulfill({
     status: 200, contentType: 'application/json',
-    body: JSON.stringify([{ policy_version: '2026-12.4' }]),
+    body: JSON.stringify([{ policy_version: '2026-12.5' }]),
   }));
   await page.route('**/rest/v1/decks*', (route) => route.fulfill({
     status: 200, contentType: 'application/json',
@@ -75,7 +75,7 @@ async function mockSupabase(page, state, isAdmin) {
       return route.fulfill({
         status: 200, contentType: 'application/json',
         body: JSON.stringify({
-          alreadyNotified: true, policyVersion: '2026-12.4',
+          alreadyNotified: true, policyVersion: '2026-12.5',
           recipientCount: 3, sentCount: 3, failedCount: 0,
         }),
       });
@@ -84,7 +84,7 @@ async function mockSupabase(page, state, isAdmin) {
     return route.fulfill({
       status: 200, contentType: 'application/json',
       body: JSON.stringify({
-        alreadyNotified: false, policyVersion: '2026-12.4', status: 'completed',
+        alreadyNotified: false, policyVersion: '2026-12.5', status: 'completed',
         recipientCount: 3, sentCount: 3, failedCount: 0,
       }),
     });
@@ -102,7 +102,7 @@ async function mockSupabase(page, state, isAdmin) {
     if (name === 'list_my_deck_review_notifications') result = [];
     if (name === 'get_privacy_policy_notification_status') {
       result = state.sent ? {
-        policyVersion: '2026-12.4', status: 'completed',
+        policyVersion: '2026-12.5', status: 'completed',
         recipientCount: 3, sentCount: 3, failedCount: 0,
       } : null;
     }
@@ -138,7 +138,7 @@ test('admin emails privacy update once, second click is already notified', async
   await btn.click();
   await expect(page.locator('#deck-review-privacy-email-status'))
     .toContainText('emailed to 3 of 3 accounts');
-  expect(state.calls).toEqual([{ policy_version: '2026-12.4' }]);
+  expect(state.calls).toEqual([{ policy_version: '2026-12.5' }]);
 
   await btn.click();
   await expect(page.locator('#deck-review-privacy-email-status'))

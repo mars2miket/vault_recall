@@ -90,7 +90,7 @@ Deno.serve(async (req) => {
     exported_at: new Date().toISOString(),
     record_count: records.length,
     chain_head_hash: previous,
-    policy_versions: { privacy_policy: '2026-12.4' },
+    policy_versions: { privacy_policy: '2026-12.5' },
     hash_algorithm: 'SHA-256',
     signature_algorithm: 'Ed25519',
     key_id: keyId,

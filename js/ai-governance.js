@@ -27,9 +27,9 @@
   }
 
   // Verified milestone floor: decision log live and CI green were
-  // confirmed Dec 24, 2026, even if a stale metrics file is older.
+  // confirmed Dec 25, 2026, even if a stale metrics file is older.
   function govDateFloor(d) {
-    return (!d || String(d) < '2026-12-24') ? '2026-12-24' : d;
+    return (!d || String(d) < '2026-12-25') ? '2026-12-25' : d;
   }
   // Public verification key for signed audit exports. Fetched from
   // the export Edge Function (public endpoint, no user data) so the
@@ -222,7 +222,7 @@
         id: 'consent', statusClass: 'live',
         risk: ['govControlMapConsentRisk', 'AI used without consent'],
         control: ['govControlMapConsentControl', 'Versioned consent gate; guests never reach AI'],
-        evidence: ['govControlMapConsentEvidence', 'Policy 2026.12.4 enforced in the app, database, and server'],
+        evidence: ['govControlMapConsentEvidence', 'Policy 2026.12.5 enforced in the app, database, and server'],
         owner: ['govControlMapOwnerProduct', 'Product owner'],
         status: ['govControlMapStatusLive', 'Live']
       },
@@ -246,7 +246,7 @@
         id: 'decision-log', statusClass: 'live',
         risk: ['govControlMapDecisionRisk', 'Untrusted decision records'],
         control: ['govControlMapDecisionControl', 'Append-only decision log with Test and Production separation'],
-        evidence: ['govControlMapDecisionEvidence', 'Verified in Supabase and present on the live site Dec 24, 2026; signed audit export available to admins'],
+        evidence: ['govControlMapDecisionEvidence', 'Signed audit export verified Dec 25, 2026 with an independent verifier; read-only auditor access is live'],
         owner: ['govControlMapOwnerProduct', 'Product owner'],
         status: ['govControlMapStatusLive', 'Live']
       },
@@ -262,7 +262,7 @@
         id: 'tests', statusClass: 'verified',
         risk: ['govControlMapTestsRisk', 'Regression in AI controls'],
         control: ['govControlMapTestsControl', 'Playwright regression suite for consent, privacy, review, and AI controls'],
-        evidence: ['govControlMapTestsEvidence', 'Local suite and GitHub CI green on Dec 24, 2026'],
+        evidence: ['govControlMapTestsEvidence', 'Local suite and GitHub CI green on Dec 25, 2026'],
         owner: ['govControlMapOwnerProduct', 'Product owner'],
         status: ['govControlMapStatusCiGreen', 'CI green']
       }

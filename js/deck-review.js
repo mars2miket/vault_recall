@@ -39,7 +39,7 @@
   function policyVersion() {
     return (
       (typeof window !== 'undefined' && window.PRIVACY_POLICY_VERSION) ||
-      '2026-12.4'
+      '2026-12.5'
     );
   }
 
@@ -599,6 +599,40 @@
       p_id: requireText(id, 'Decision record ID'),
     });
   }
+  async function listExceptionsAdmin() {
+    await requireConsentedUser();
+    return callRpc('list_exceptions_admin', {});
+  }
+  async function listExceptionsAuditor() {
+    await requireConsentedUser();
+    return callRpc('list_exceptions_auditor', {});
+  }
+  async function createException(input) {
+    input = input || {};
+    await requireConsentedUser();
+    return callRpc('create_exception', {
+      p_request_id: requireText(input.requestId, 'Review request ID'),
+      p_risk_accepted: requireText(input.riskAccepted, 'Risk accepted'),
+      p_owner: requireText(input.owner, 'Exception owner'),
+      p_reason: requireText(input.reason, 'Exception reason'),
+      p_review_due: requireText(input.reviewDue, 'Review date'),
+    });
+  }
+  async function closeException(id, reason) {
+    await requireConsentedUser();
+    return callRpc('close_exception', {
+      p_exception_id: requireText(id, 'Exception ID'),
+      p_reason: requireText(reason, 'Close reason'),
+    });
+  }
+  async function renewException(id, reviewDue, reason) {
+    await requireConsentedUser();
+    return callRpc('renew_exception', {
+      p_exception_id: requireText(id, 'Exception ID'),
+      p_review_due: requireText(reviewDue, 'Review date'),
+      p_reason: requireText(reason, 'Renew reason'),
+    });
+  }
   async function setAuditorAccess(email, grant) {
     await requireConsentedUser();
     var cleanEmail = requireText(email, 'Auditor email').toLowerCase();
@@ -660,6 +694,11 @@
     listAuditRecords: listAuditRecords,
     getAuditRecord: getAuditRecord,
     setAuditorAccess: setAuditorAccess,
+    listExceptionsAdmin: listExceptionsAdmin,
+    listExceptionsAuditor: listExceptionsAuditor,
+    createException: createException,
+    closeException: closeException,
+    renewException: renewException,
     getPublicDecisionTotals: getPublicDecisionTotals,
     listNotifications: listNotifications,
     markNotificationRead: markNotificationRead,

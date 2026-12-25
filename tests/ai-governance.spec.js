@@ -63,7 +63,7 @@ test.describe('AI Governance page (guest)', () => {
     await expect(ws).toContainText('Last refreshed');
     await ws.locator('.gov-card').nth(0).locator('.gov-card-head').click();
     await expect(ws.locator('.gov-card').nth(0)).toContainText('row-level security');
-    await expect(ws.locator('.gov-card').nth(0)).toContainText('2026-12.4');
+    await expect(ws.locator('.gov-card').nth(0)).toContainText('2026-12.5');
     // Click-away closes the expanded tile.
     await ws.locator('.gov-title').click();
     await expect(ws.locator('.gov-card.gov-open')).toHaveCount(0);
@@ -289,7 +289,7 @@ test.describe('Menu exclusivity', () => {
     await ws.locator('.gov-card').nth(5).locator('.gov-card-head').click();
     await expect(ws.locator('.gov-card').nth(5)).toContainText('Server-side API checks: 4 passed');
     await expect(ws.locator('.gov-card').nth(5)).toContainText('Last CI run: 2026-12-21');
-    await expect(ws).toContainText('Last verified: 2026-12-24');
+    await expect(ws).toContainText('Last verified: 2026-12-25');
     await context.close();
   });
 
@@ -377,7 +377,7 @@ test.describe('Public Control Map', () => {
     expect(placement.widthDifference).toBeLessThanOrEqual(1);
 
     await expect(map.locator('[data-control="consent"]'))
-      .toContainText('Policy 2026.12.4');
+      .toContainText('Policy 2026.12.5');
     await expect(map.locator('[data-control="consent"] .gov-control-map-status'))
       .toHaveText('Live');
     await expect(map.locator('[data-control="privacy"]'))
@@ -387,7 +387,7 @@ test.describe('Public Control Map', () => {
     await expect(map.locator('[data-control="human"]'))
       .toContainText('Human reviewer');
     await expect(map.locator('[data-control="decision-log"]'))
-      .toContainText('signed audit export available to admins');
+      .toContainText('read-only auditor access is live');
     await expect(map.locator('[data-control="decision-log"] .gov-control-map-status'))
       .toHaveText('Live');
     await expect(map.locator('[data-control="finops"]'))
@@ -397,7 +397,7 @@ test.describe('Public Control Map', () => {
     await expect(map.locator('[data-control="finops"] .gov-control-map-status'))
       .toHaveText('Verifying');
     await expect(map.locator('[data-control="tests"]'))
-      .toContainText('Local suite and GitHub CI green on Dec 24, 2026');
+      .toContainText('Local suite and GitHub CI green on Dec 25, 2026');
     await expect(map.locator('[data-control="tests"] .gov-control-map-status'))
       .toHaveText('CI green');
     await expect(map.locator('.gov-control-map-status-live')).toHaveCount(4);

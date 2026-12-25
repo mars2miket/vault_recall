@@ -116,7 +116,7 @@ async function mockSupabase(page, calls, state) {
 
   await page.route('**/rest/v1/user_consents*', (route) => route.fulfill({
     status: 200, contentType: 'application/json',
-    body: JSON.stringify([{ policy_version: '2026-12.4' }]),
+    body: JSON.stringify([{ policy_version: '2026-12.5' }]),
   }));
 
   // Cloud content reads: recorded with the user_id filter so tests can

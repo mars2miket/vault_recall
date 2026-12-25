@@ -125,6 +125,10 @@
       ['audit_search', 'Audit search'], ['audit_viewed', 'Audit viewed'],
       ['auditor_granted', 'Auditor granted'],
       ['auditor_revoked', 'Auditor revoked'],
+      ['exception_created', 'Exception created'],
+      ['exception_closed', 'Exception closed'],
+      ['exception_renewed', 'Exception renewed'],
+      ['exception_expired', 'Exception expired'],
     ])));
     controls.appendChild(field('auditOutcome', 'Outcome', select('audit-outcome', [
       ['', t('auditAllOutcomes', 'All outcomes')],
@@ -161,6 +165,9 @@
       t('auditSelectRecord', 'Select a record to inspect its evidence.')));
     layout.appendChild(list); layout.appendChild(detail);
     ws.appendChild(layout);
+    var excHead = el('h3', '', t('exceptionTitle', 'Exception register'));
+    var excList = el('div', 'audit-list'); excList.id = 'audit-exceptions';
+    ws.appendChild(excHead); ws.appendChild(excList);
 
     search.addEventListener('input', function () {
       clearTimeout(debounce);
@@ -191,6 +198,27 @@
   function setStatus(text) {
     var s = document.getElementById('audit-status');
     if (s) s.textContent = text || '';
+  }
+  async function loadExceptions() {
+    var list = document.getElementById('audit-exceptions');
+    if (!list || !window.deckReview.listExceptionsAuditor) return;
+    try {
+      var rows = await window.deckReview.listExceptionsAuditor();
+      list.replaceChildren();
+      if (!rows || !rows.length) {
+        list.appendChild(el('p', 'deck-review-muted',
+          t('auditExceptionsEmpty', 'No exceptions recorded.')));
+        return;
+      }
+      rows.forEach(function (x) {
+        var row = el('div', 'audit-record' + (x.status === 'expired' ? ' is-expired' : ''));
+        row.appendChild(el('strong', '', (x.deck_name || '') + ' — ' + x.status));
+        row.appendChild(el('span', '', x.risk_accepted || ''));
+        row.appendChild(el('span', 'deck-review-muted',
+          [x.owner, x.review_due, x.reason].filter(Boolean).join(' · ')));
+        list.appendChild(row);
+      });
+    } catch (e) { /* exceptions are best effort beside decision records */ }
   }
   async function loadRecords() {
     renderShell();
@@ -339,6 +367,7 @@
     if (mobileLabel) mobileLabel.textContent = t('auditNav', 'Audit');
     renderShell();
     loadRecords();
+    loadExceptions();
   }
   function init() {
     navItems().forEach(function (n) {

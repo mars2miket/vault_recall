@@ -148,4 +148,7 @@ test('privacy email function embeds the full policy, not only a link', async () 
   expect(src).toContain('8. Changes to This Policy');
   expect(src).toContain('Full Privacy Policy');
   expect(src).toContain('Read it online');
+  expect(src).toContain('2026-12.5');
+  expect(src).toContain('Authorized auditors');
+  expect(src).toContain('earth2mike2010@gmail.com');
 });

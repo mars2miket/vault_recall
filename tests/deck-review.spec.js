@@ -62,7 +62,7 @@ async function mockSupabase(page, calls, reviewers = [REVIEWER], isAdmin = true,
     if (options.delayAuthMs) await new Promise((r) => setTimeout(r, options.delayAuthMs));
     await route.fulfill({
     status: 200, contentType: 'application/json',
-    body: JSON.stringify([{ policy_version: '2026-12.4' }]),
+    body: JSON.stringify([{ policy_version: '2026-12.5' }]),
     });
   });
   await page.route('**/rest/v1/decks*', (route) => route.fulfill({
@@ -292,7 +292,8 @@ test('submit, assign, attest, and approve a deck with mocked Supabase', async ({
   ]);
   expect(submit.body.p_content_hash).toMatch(/^[0-9a-f]{64}$/);
 
-  await page.locator('#deck-review-assigned .deck-review-row').click();
+  await page.locator('#deck-review-assigned .deck-review-row').first().scrollIntoViewIfNeeded();
+  await page.locator('#deck-review-assigned .deck-review-row').first().click();
   await expect(page.locator('#deck-review-detail')).toContainText('Term one');
   await page.locator('#deck-review-detail textarea').fill('Test approval of the exact submitted version.');
   // Item 78: a flagged question blocks Approve deck content until
@@ -365,7 +366,8 @@ test('rejection requires a reason code and attestation', async ({ page }) => {
     expect(styles.rowBg[1]).not.toBe(styles.groupBg);
   }
 
-  await page.locator('#deck-review-assigned .deck-review-row').click();
+  await page.locator('#deck-review-assigned .deck-review-row').first().scrollIntoViewIfNeeded();
+  await page.locator('#deck-review-assigned .deck-review-row').first().click();
   await page.getByRole('button', { name: 'Flag', exact: true }).first().click();
   await expect(page.locator('.deck-review-preview.is-flagged')).toHaveCount(1);
   await page.locator('.deck-review-preview.is-flagged .deck-review-flag-note').fill('Definition is inaccurate.');
@@ -510,7 +512,8 @@ test('reviewer declines with a comment and the deck returns to the queue', async
   await mockSupabase(page, calls);
   await openAndSubmit(page);
 
-  await page.locator('#deck-review-assigned .deck-review-row').click();
+  await page.locator('#deck-review-assigned .deck-review-row').first().scrollIntoViewIfNeeded();
+  await page.locator('#deck-review-assigned .deck-review-row').first().click();
   // Summary container: name, submitted, status, reference ID only.
   const summary = page.locator('#deck-review-detail .deck-review-summary');
   await expect(summary).toContainText('Deck name: Test Deck');
@@ -553,7 +556,8 @@ test('reviewer declines with a comment and the deck returns to the queue', async
   await expect(page.locator('#deck-review-view-assigned')).toBeVisible();
   await expect(page.locator('#deck-review-status')).toHaveText('');
   await expect(page.locator('#deck-review-status-bottom')).toHaveText('');
-  await page.locator('#deck-review-assigned .deck-review-row').click();
+  await page.locator('#deck-review-assigned .deck-review-row').first().scrollIntoViewIfNeeded();
+  await page.locator('#deck-review-assigned .deck-review-row').first().click();
   await expect(page.locator('#deck-review-detail')).toBeVisible();
   await expect(page.locator('#deck-review-status')).toHaveText('');
   await page.locator('#deck-review-detail .deck-review-workflow-comment:visible')
@@ -648,7 +652,8 @@ test('script in a flagged-question note blocks the decision inline and at the bo
   await mockSupabase(page, calls);
   await openAndSubmit(page);
 
-  await page.locator('#deck-review-assigned .deck-review-row').click();
+  await page.locator('#deck-review-assigned .deck-review-row').first().scrollIntoViewIfNeeded();
+  await page.locator('#deck-review-assigned .deck-review-row').first().click();
   await page.getByRole('button', { name: 'Flag', exact: true }).first().click();
   await page.locator('.deck-review-preview.is-flagged .deck-review-flag-note')
     .fill('<script>alert("fromCopied");</script>');
@@ -1455,7 +1460,7 @@ test("wide shadow gap is flagged for priority human review", async () => {
 });
 
 // AI deck-review slice 2: library badges + folder order.
-// Supabase is mocked: seeded session, consent 2026-12.4, RPC statuses.
+// Supabase is mocked: seeded session, consent 2026-12.5, RPC statuses.
 const TEST_USER = {
   id: '00000000-0000-4000-8000-000000000001',
   email: 'badge-test@example.com',
@@ -1501,7 +1506,7 @@ test.beforeEach(async ({ page }) => {
   await page.route('**/rest/v1/user_consents*', (route) =>
     route.fulfill({
       status: 200, contentType: 'application/json',
-      body: JSON.stringify([{ policy_version: '2026-12.4', privacy_accepted_at: '2026-12-18T00:00:00Z' }]),
+      body: JSON.stringify([{ policy_version: '2026-12.5', privacy_accepted_at: '2026-12-18T00:00:00Z' }]),
     }));
   await page.route('**/rest/v1/rpc/get_my_ai_deck_review_statuses*', (route) =>
     route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(STATUSES) }));
