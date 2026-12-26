@@ -149,6 +149,15 @@ if (onboardingBackdrop && onboardingBackdrop.parentNode !== document.body) {
 if (onboardingHint && onboardingHint.parentNode !== document.body) {
   document.body.appendChild(onboardingHint);
 }
+// Help is manual only now that the homepage exists: suppress any
+// automatic first-load showing from onboarding.js. Only the Help
+// button adds .force-show, and CSS keeps the card hidden without it.
+if (onboardingHint) {
+  onboardingHint.classList.remove('force-show');
+  onboardingHint.style.display = '';
+  onboardingHint.hidden = true;
+}
+if (onboardingBackdrop) onboardingBackdrop.hidden = true;
 function syncOnboardingBackdrop() {
   onboardingHint = document.getElementById('onboarding-hint');
   if (!onboardingHint || !onboardingBackdrop) return;
@@ -197,7 +206,6 @@ if (onboardingHint && onboardingBackdrop) {
 }
 if (helpBtn) {
   helpBtn.addEventListener('click', function () {
-    localStorage.removeItem('vault-recall:hintDismissed');
     var hint = document.getElementById('onboarding-hint');
     if (!hint && typeof window.__onboardingShow__ === 'function') {
       window.__onboardingShow__();
@@ -1689,12 +1697,21 @@ document.addEventListener('click', function (e) {
     var badge = document.getElementById('pending-review-badge');
     var countEl = document.getElementById('pending-review-count');
     if (!badge || !window.deckReview || !window.cloudSync || !window.cloudSync.isAuthenticated()) {
-      if (badge) badge.hidden = true; return;
+      if (badge) badge.hidden = true;
+      ['mobile-nav-review-badge', 'mobile-nav-review-count'].forEach(function (id) {
+        var el = document.getElementById(id);
+        if (el) el.hidden = true;
+      });
+      return;
     }
     try {
       var n = await window.deckReview.countAssignedPendingReviews();
       if (countEl) countEl.textContent = String(n);
       badge.hidden = !(n > 0);
+      ['mobile-nav-review-badge', 'mobile-nav-review-count'].forEach(function (id) {
+        var el = document.getElementById(id);
+        if (el) { el.textContent = String(n); el.hidden = !(n > 0); }
+      });
       badge.setAttribute('aria-label', n + ' pending review' + (n === 1 ? '' : 's'));
     } catch (e) { badge.hidden = true; }
   }

@@ -201,10 +201,12 @@ test('auditor sees exceptions read-only in Audit', async ({ page }) => {
   const dismiss = page.locator('#onboarding-dismiss');
   if (await dismiss.isVisible().catch(() => false)) await dismiss.click();
   await revealWorkspace(page);
-  const mobileBtn = page.locator('#mobile-nav-btn');
-  if (await mobileBtn.isVisible().catch(() => false)) {
-    await mobileBtn.click();
-    await page.locator('.mobile-nav-item[data-mode="audit"]').click();
+  const shield = page.locator('#mobile-nav-shield');
+  if (await shield.isVisible().catch(() => false)) {
+    await shield.click();
+    const auditItem = page.locator('#mobile-nav-audit');
+    await expect(auditItem).toBeVisible();
+    await auditItem.click();
   } else {
     await page.locator('#audit-nav-btn').click();
   }

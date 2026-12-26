@@ -1,7 +1,7 @@
 // @ts-check
 const { test, expect } = require('@playwright/test');
 
-// AI Governance round: public page, mobile section dropdown, menu
+// AI Governance round: public page, mobile link row and shield, menu
 // exclusivity. Runs as a guest — the governance page must work signed-out
 // and must not call Supabase.
 
@@ -26,12 +26,29 @@ async function revealWorkspace(page) {
 }
 
 async function openSection(page, mode) {
-  const mobileBtn = page.locator('#mobile-nav-btn');
-  if (await mobileBtn.isVisible().catch(() => false)) {
-    await mobileBtn.click();
-    await page.locator(`.mobile-nav-item[data-mode="${mode}"]`).click();
+  // Mobile: student links sit in the row, governance behind the
+  // shield. Desktop tabs are hidden on mobile, so never fall
+  // through to a .seg-btn click there.
+  if (await page.locator('#mobile-nav').isVisible().catch(() => false)) {
+    if (mode === 'governance' || mode === 'audit' || mode === 'review') {
+      await page.locator('#mobile-nav-shield').click();
+      await expect(page.locator('#mobile-nav-menu')).toBeVisible();
+    }
+    await page.locator(`#mobile-nav .mobile-nav-item[data-mode="${mode}"]`).click();
   } else {
     await page.locator(`.seg-btn[data-mode="${mode}"]`).click();
+  }
+}
+
+async function expectActiveSection(page, mode) {
+  if (await page.locator('#mobile-nav').isVisible().catch(() => false)) {
+    await expect(page.locator(`#mobile-nav .mobile-nav-item[data-mode="${mode}"]`))
+      .toHaveClass(/active/);
+    if (mode === 'governance' || mode === 'audit' || mode === 'review') {
+      await expect(page.locator('#mobile-nav-shield')).toHaveClass(/active/);
+    }
+  } else {
+    await expect(page.locator(`.seg-btn[data-mode="${mode}"]`)).toHaveClass(/active/);
   }
 }
 
@@ -127,7 +144,7 @@ test('AI Token Usage provider names show and expanded dropdown opens', async ({ 
   test('deep link opens the governance view', async ({ page }) => {
     await boot(page, '/#/ai-governance');
     await expect(page.locator('#governance-workspace')).toBeVisible();
-    await expect(page.locator('.seg-btn[data-mode="governance"]')).toHaveClass(/active/);
+    await expectActiveSection(page, 'governance');
   });
 
   test('privacy back returns to governance, not Decks', async ({ page }) => {
@@ -137,7 +154,7 @@ test('AI Token Usage provider names show and expanded dropdown opens', async ({ 
     await expect(page.locator('#privacy-workspace')).toBeVisible();
     await page.locator('#privacy-back-btn').click();
     await expect(page.locator('#governance-workspace')).toBeVisible();
-    await expect(page.locator('.seg-btn[data-mode="governance"]')).toHaveClass(/active/);
+    await expectActiveSection(page, 'governance');
     await expect(page).toHaveURL(/#\/ai-governance$/);
   });
 
@@ -150,7 +167,7 @@ test('AI Token Usage provider names show and expanded dropdown opens', async ({ 
     await expect(page.locator('#privacy-workspace')).toBeVisible();
     await page.locator('#privacy-back-btn').click();
     await expect(page.locator('#notes-workspace')).toBeVisible();
-    await expect(page.locator('.seg-btn[data-mode="notes"]')).toHaveClass(/active/);
+    await expectActiveSection(page, 'notes');
   });
 
   test('governance view only reads cached aggregates and shows no emails', async ({ page }) => {
@@ -205,47 +222,57 @@ test('AI Token Usage provider names show and expanded dropdown opens', async ({ 
   });
 });
 
-test.describe('Mobile section dropdown', () => {
+test.describe('Mobile link row and shield', () => {
   test.use({ viewport: { width: 390, height: 844 } });
 
-  test('tabs hide, dropdown shows six visible guest sections, governance opens', async ({ page }) => {
+  test('tabs hide, row shows five student links, shield holds AI Gov for guests, governance opens', async ({ page }) => {
     await boot(page);
     await expect(page.locator('#seg-toggle')).toBeHidden();
-    const btn = page.locator('#mobile-nav-btn');
-    await expect(btn).toBeVisible();
-    await expect(page.locator('#mobile-nav-label')).toHaveText('Decks');
-    await btn.click();
+    const row = page.locator('.mobile-nav-row .mobile-nav-item:visible');
+    await expect(row).toHaveText(['Home', 'Decks', 'Notes', 'Q Bank', 'Insights']);
+    await expect(page.locator('.mobile-nav-row .mobile-nav-item[data-mode="lists"]'))
+      .toHaveClass(/active/);
     const menu = page.locator('#mobile-nav-menu');
+    await expect(menu).toBeHidden();
+    await page.locator('#mobile-nav-shield').click();
+    await expect(page.locator('#mobile-nav-shield'))
+      .toHaveAttribute('aria-expanded', 'true');
     await expect(menu).toBeVisible();
-    await expect(menu.locator('.mobile-nav-item:visible')).toHaveText(['Home', 'Decks', 'Notes', 'Q Bank', 'Insights', 'AI Gov']);
+    const menuLabels = (await menu.locator('.mobile-nav-item:visible').allTextContents())
+      .map((t) => t.replace('✓', '').trim());
+    expect(menuLabels).toEqual(['AI Gov']);
+    await expect(page.locator('#mobile-nav-audit')).toBeHidden();
+    await expect(page.locator('#mobile-nav-review')).toBeHidden();
     await menu.locator('.mobile-nav-item[data-mode="governance"]').click();
     await expect(page.locator('#governance-workspace')).toBeVisible();
-    await expect(page.locator('#mobile-nav-label')).toHaveText('AI Gov');
     await expect(menu).toBeHidden();
+    await expect(page.locator('#mobile-nav-shield')).toHaveClass(/active/);
+    await expect(page.locator('#mobile-nav-shield'))
+      .toHaveAttribute('aria-expanded', 'false');
   });
 });
 
 test.describe('Menu exclusivity', () => {
-  test('mobile: opening the ⋯ menu closes the mobile nav dropdown', async ({ page }) => {
+  test('mobile: opening the ⋯ menu closes the shield popup', async ({ page }) => {
     await page.setViewportSize({ width: 390, height: 844 });
     await boot(page);
     await page.locator('.library-item-main').first().click();
     await dismissOnboarding(page);
-    await page.locator('#mobile-nav-btn').click();
+    await page.locator('#mobile-nav-shield').click();
     await expect(page.locator('#mobile-nav-menu')).toBeVisible();
     await page.locator('#mgmt-menu-btn').evaluate((el) => el.click());
     await expect(page.locator('#mgmt-group')).toHaveClass(/open/);
     await expect(page.locator('#mobile-nav-menu')).toBeHidden();
   });
 
-  test('mobile: opening the mobile nav dropdown closes the ⋯ menu', async ({ page }) => {
+  test('mobile: opening the shield popup closes the ⋯ menu', async ({ page }) => {
     await page.setViewportSize({ width: 390, height: 844 });
     await boot(page);
     await page.locator('.library-item-main').first().click();
     await dismissOnboarding(page);
     await page.locator('#mgmt-menu-btn').click();
     await expect(page.locator('#mgmt-group')).toHaveClass(/open/);
-    await page.locator('#mobile-nav-btn').click();
+    await page.locator('#mobile-nav-shield').click();
     await expect(page.locator('#mobile-nav-menu')).toBeVisible();
     await expect(page.locator('#mgmt-group')).not.toHaveClass(/open/);
   });

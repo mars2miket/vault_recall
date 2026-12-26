@@ -119,11 +119,17 @@
     }).catch(function () { /* cached copy still shown */ });
   }
 
+  // Async fetches (audit key, CI metrics, decision totals, aggregates)
+  // each re-render the whole page. Remember which card is open, by its
+  // stable bg class, so a re-render never snaps an expanded tile shut.
+  var openCardKey = null;
+
   function expandableCard(label, value, detail, detailLines, bgClass) {
     var card = el('section', 'gov-card' + (bgClass ? ' ' + bgClass : ''));
     var head = el('button', 'gov-card-head');
     head.type = 'button';
-    head.setAttribute('aria-expanded', 'false');
+    var startOpen = !!bgClass && bgClass === openCardKey;
+    head.setAttribute('aria-expanded', String(startOpen));
     var headText = el('span', 'gov-card-head-text');
     headText.appendChild(el('span', 'gov-lbl', label));
     if (value) headText.appendChild(el('span', 'gov-val', value));
@@ -131,7 +137,8 @@
     head.appendChild(headText);
     card.appendChild(head);
     var body = el('div', 'gov-card-body');
-    body.hidden = true;
+    body.hidden = !startOpen;
+    if (startOpen) card.classList.add('gov-open');
     var list = el('ul', 'gov-list');
     detailLines.forEach(function (line) { list.appendChild(el('li', null, line)); });
     body.appendChild(list);
@@ -147,6 +154,7 @@
       body.hidden = !open;
       head.setAttribute('aria-expanded', String(open));
       card.classList.toggle('gov-open', open);
+      openCardKey = open ? bgClass : null;
     }
     head.addEventListener('click', toggleCard);
     // Item 64: whole tile face triggers the popup, not only the
@@ -161,6 +169,7 @@
   }
 
   function closeAllCards() {
+    openCardKey = null;
     document.querySelectorAll('.gov-card.gov-open').forEach(function (card) {
       card.classList.remove('gov-open');
       var b = card.querySelector('.gov-card-body'); if (b) b.hidden = true;

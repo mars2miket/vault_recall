@@ -415,7 +415,17 @@ test('close exits review to Decks and badge reopens Decks to review', async ({ p
   await expect(page.locator('#deck-review-close')).toBeVisible();
   await page.locator('#deck-review-close').click();
   await expect(page.locator('#deck-review-modal')).not.toHaveClass(/visible/);
-  await page.locator('#pending-review-badge').click();
+  // Reopen the way each layout allows: desktop Review badge, or the
+  // mobile shield popup's Review item (badge hides on mobile).
+  const shield = page.locator('#mobile-nav-shield');
+  if (await shield.isVisible().catch(() => false)) {
+    await shield.click();
+    const reviewItem = page.locator('#mobile-nav-review');
+    await expect(reviewItem).toBeVisible();
+    await reviewItem.click();
+  } else {
+    await page.locator('#pending-review-badge').click();
+  }
   await expect(page.locator('#deck-review-modal')).toHaveClass(/visible/);
   await expect(page.locator('#deck-review-view-assigned')).toBeVisible();
   await expect(page.locator('#deck-review-view-assigned')).toContainText('Decks to review');

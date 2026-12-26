@@ -3056,3 +3056,79 @@ a.library-item-main{text-decoration:none;font-family:inherit}
 [data-view-mode="home"] .home-hero,
 [data-view-mode="home"] .home-review,
 [data-view-mode="home"] .home-proof{position:relative;z-index:1}
+
+/* ═══════════════ Mobile nav row + shield (2026-12-25) ═══════════════
+   Student links in one row below the sticky header; governance
+   behind the shield popup. Guest indicator gone (Sign in only);
+   signed-in initials sit in a settings-sized rounded container.
+   Help card shows only from Settings Help (.force-show), never
+   automatically on first load, and force-show wins on Home too
+   (the Home rule above hid it, which broke Settings Help there). */
+.account-indicator:not(.signed-in){display:none!important}
+.account-indicator.signed-in{
+  display:inline-flex!important;align-items:center;justify-content:center;
+  width:30px;height:30px;min-width:30px;padding:0;box-sizing:border-box;
+  border:1px solid var(--control-border);border-radius:6px;
+  background:var(--control-bg);color:var(--text-primary);
+  font-size:12px;font-weight:700;text-decoration:none;cursor:pointer}
+.account-indicator.signed-in:hover{outline:2px solid var(--btn-hover-outline);outline-offset:1px;background:var(--control-bg)}
+#onboarding-hint:not(.force-show),
+#onboarding-backdrop{display:none!important}
+[data-view-mode="home"] #onboarding-hint.force-show,
+[data-view-mode="privacy"] #onboarding-hint.force-show{display:block!important}
+.mobile-nav{display:none}
+.mobile-nav-row{display:flex;align-items:center;justify-content:space-between;gap:4px}
+.mobile-nav-link{
+  position:relative;width:auto;padding:8px 2px;border:none;background:transparent;
+  color:var(--text-muted);font:inherit;font-size:13.5px;font-weight:500;
+  text-decoration:none;white-space:nowrap;cursor:pointer}
+.mobile-nav-link.active{color:var(--text-primary);font-weight:700}
+.mobile-nav-link.active::after,.mobile-nav-shield.active::after{
+  content:"";position:absolute;left:0;right:0;bottom:0;height:3px;
+  border-radius:3px;background:#8b7cff}
+.mobile-nav-divider{flex:0 0 auto;width:1px;height:18px;background:var(--border-strong)}
+.mobile-nav-shield{
+  position:relative;display:inline-flex;align-items:center;justify-content:center;
+  width:34px;height:34px;padding:0;border:none;background:transparent;
+  color:var(--text-muted);cursor:pointer}
+.mobile-nav-shield.active{color:var(--text-primary)}
+.mobile-nav-review-badge{
+  position:absolute;top:0;right:-2px;min-width:1.3em;padding:0 .3em;
+  border-radius:999px;background:var(--accent-mid,#4f46c8);color:#fff;
+  font-size:10px;font-weight:700;line-height:1.5;text-align:center}
+.mobile-nav-review-badge[hidden]{display:none}
+/* Shield popup matches the other popups (library +New, playback):
+   raised modal surface, not the lighter surface-2. */
+.mobile-nav-menu{
+  position:absolute;right:8px;top:calc(100% + 4px);z-index:150;width:198px;
+  padding:6px;border:1px solid var(--modal-raised-border,var(--border-color));
+  border-radius:12px;background:var(--modal-raised-bg,var(--bg-surface));
+  color:var(--text-primary);box-shadow:0 14px 36px rgba(0,0,0,.22)}
+.mobile-nav-menu[hidden]{display:none}
+.mobile-nav-menu.open{display:block}
+.mobile-nav-menu-item{
+  display:flex;align-items:center;gap:8px;width:100%;box-sizing:border-box;
+  padding:10px;border:none;border-radius:8px;background:transparent;
+  color:inherit;font:inherit;font-size:14px;text-align:left;
+  text-decoration:none;cursor:pointer}
+.mobile-nav-menu-item[hidden]{display:none}
+.mobile-nav-menu-item:hover,.mobile-nav-menu-item:focus-visible{
+  background:rgba(99,102,241,.16);outline:none}
+.mobile-nav-menu-item.active{font-weight:700;color:var(--text-primary)}
+.mobile-nav-check{margin-left:auto;visibility:hidden;color:var(--accent-mid)}
+.mobile-nav-menu-item.active .mobile-nav-check{visibility:visible}
+.mobile-nav-review-count{
+  min-width:1.4em;padding:0 .35em;border-radius:999px;
+  background:var(--accent-mid,#4f46c8);color:#fff;font-size:11px;
+  font-weight:700;text-align:center}
+.mobile-nav-review-count[hidden]{display:none}
+[data-theme="dark"] .mobile-nav-menu{
+  background:var(--modal-raised-bg);border-color:var(--modal-raised-border);
+  color:var(--text-primary)}
+[data-theme="dark"] .mobile-nav-menu-item{color:var(--text-primary)}
+/* Admin actions: one button spacing rhythm across the admin view. */
+#deck-review-admin-view .deck-review-links{gap:10px;margin-top:16px}
+#deck-review-admin-view .mgmt-btn,
+#deck-review-admin-view .modal-btn{padding-left:14px;padding-right:14px;min-height:40px}
+#deck-review-admin-view .audit-access-actions,
+#deck-review-admin-view .audit-export-row{gap:10px}

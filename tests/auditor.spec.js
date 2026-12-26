@@ -147,10 +147,10 @@ async function openAudit(page) {
   const dismiss = page.locator('#onboarding-dismiss');
   if (await dismiss.isVisible().catch(() => false)) await dismiss.click();
   await revealWorkspace(page);
-  const mobileBtn = page.locator('#mobile-nav-btn');
-  if (await mobileBtn.isVisible().catch(() => false)) {
-    await mobileBtn.click();
-    await page.locator('.mobile-nav-item[data-mode="audit"]').click();
+  if (await page.locator('#mobile-nav').isVisible().catch(() => false)) {
+    await page.locator('#mobile-nav-shield').click();
+    await expect(page.locator('#mobile-nav-menu')).toBeVisible();
+    await page.locator('#mobile-nav-audit').click();
   } else {
     await page.locator('#audit-nav-btn').click();
   }
@@ -162,7 +162,16 @@ test('auditor sees Audit between AI Governance and Review, searches live, and st
   await seed(page);
   await mockSupabase(page, calls, 'auditor');
   await page.goto('/#/decks');
-  await expect(page.locator('#audit-nav-btn')).toBeVisible();
+  // Desktop header Audit hides on mobile; there it lives in the
+  // shield popup instead.
+  if (await page.locator('#mobile-nav').isVisible().catch(() => false)) {
+    await page.locator('#mobile-nav-shield').click();
+    await expect(page.locator('#mobile-nav-audit')).toBeVisible();
+    await page.keyboard.press('Escape');
+    await expect(page.locator('#mobile-nav-menu')).toBeHidden();
+  } else {
+    await expect(page.locator('#audit-nav-btn')).toBeVisible();
+  }
   // On mobile the topbar may wrap; DOM order is the contract there.
   const domOrder = await page.evaluate(() => {
     const nodes = [...document.querySelectorAll(
@@ -209,6 +218,7 @@ test('non-auditor does not see Audit nav', async ({ page }) => {
   await page.goto('/#/decks');
   await page.waitForTimeout(500);
   await expect(page.locator('#audit-nav-btn')).toBeHidden();
+  await expect(page.locator('#mobile-nav-audit')).toBeHidden();
 });
 
 test('admin can grant auditor access from Admin actions', async ({ page }) => {
@@ -230,7 +240,7 @@ test('admin can grant auditor access from Admin actions', async ({ page }) => {
     c.body.p_email === 'auditor@example.com' && c.body.p_grant === true)).toBe(true);
 });
 
-test('mobile section dropdown opens', async ({ page }) => {
+test('mobile link row and shield popup open with Audit and Review', async ({ page }) => {
   const calls = [];
   await page.setViewportSize({ width: 390, height: 844 });
   await seed(page);
@@ -239,9 +249,15 @@ test('mobile section dropdown opens', async ({ page }) => {
   const dismiss = page.locator('#onboarding-dismiss');
   if (await dismiss.isVisible().catch(() => false)) await dismiss.click();
   await revealWorkspace(page);
-  const btn = page.locator('#mobile-nav-btn');
-  await expect(btn).toBeVisible();
-  await btn.click();
+  const row = page.locator('.mobile-nav-row .mobile-nav-item:visible');
+  await expect(row).toHaveText(['Home', 'Decks', 'Notes', 'Q Bank', 'Insights']);
   const menu = page.locator('#mobile-nav-menu');
+  await expect(menu).toBeHidden();
+  await page.locator('#mobile-nav-shield').click();
+  await expect(page.locator('#mobile-nav-shield'))
+    .toHaveAttribute('aria-expanded', 'true');
   await expect(menu).toBeVisible();
+  const menuLabels = (await menu.locator('.mobile-nav-item:visible').allTextContents())
+    .map((t) => t.replace('✓', '').replace(/\d+$/, '').trim());
+  expect(menuLabels).toEqual(['AI Gov', 'Audit', 'Review']);
 });

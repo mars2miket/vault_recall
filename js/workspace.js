@@ -87,7 +87,8 @@
     var mn = document.getElementById('mobile-nav-menu');
     if (mn && mn !== exceptEl) {
       mn.classList.remove('open');
-      var nb = document.getElementById('mobile-nav-btn');
+      mn.hidden = true;
+      var nb = document.getElementById('mobile-nav-shield');
       if (nb) nb.setAttribute('aria-expanded', 'false');
     }
     ['m-menu-popup', 'm-speed-popup'].forEach(function (id) {
@@ -107,73 +108,157 @@
     else if (t.closest('#m-voices-open-btn')) closeAllMenus(null);
   }, true);
 
-  // ─── Mobile section dropdown ─────────────────────────────────────────────
-  function mobileNavLabel(mode) {
-    var keys = { home: 'homeNav', lists: 'decks', notes: 'notes', analytics: 'dashboard', governance: 'homeAiGov', audit: 'auditNav', privacy: 'privacyPolicy' };
-    var fallbacks = { home: 'Home', lists: 'Decks', notes: 'Notes', analytics: 'Insights', governance: 'AI Gov', audit: 'Audit', privacy: 'Privacy Policy' };
-    var key = keys[mode] || 'decks';
-    var v = (window.__i18n__ && window.__i18n__.t) ? window.__i18n__.t(key) : null;
-    return (v && v !== key) ? v : (fallbacks[mode] || 'Decks');
+  // ─── Mobile section row + governance shield ─────────────────────
+  // Student links stay visible in one row below the sticky header.
+  // AI Gov, Audit, and Review sit in the small shield popup, so the
+  // row works on every screen, Audit included (the old dropdown
+  // lived in the library head, which Audit and Home hide).
+  function mobileNavMode() {
+    if (/^#\/review(-queue|\/|$)/.test(window.location.hash)) return 'review';
+    var modal = document.getElementById('deck-review-modal');
+    if (modal && modal.classList.contains('visible')) return 'review';
+    var hashModes = { '#/home': 'home', '#/decks': 'lists', '#/notes': 'notes', '#/insights': 'analytics', '#/ai-governance': 'governance', '#/audit': 'audit', '#/privacy-policy': 'privacy' };
+    var itemMatch = window.location.hash.match(/^#\/(decks|notes)\//);
+    if (itemMatch) return itemMatch[1] === 'notes' ? 'notes' : 'lists';
+    return hashModes[window.location.hash] ||
+      (window.getState ? (window.getState().viewMode || 'lists') : 'lists');
   }
 
   function syncMobileNav() {
-    var label = document.getElementById('mobile-nav-label');
-    var btn = document.getElementById('mobile-nav-btn');
-    var menu = document.getElementById('mobile-nav-menu');
-    if (!label || !btn || !menu) return;
-    var hashModes = { '#/home': 'home', '#/decks': 'lists', '#/notes': 'notes', '#/insights': 'analytics', '#/ai-governance': 'governance', '#/audit': 'audit', '#/privacy-policy': 'privacy' };
-    var itemMatch = window.location.hash.match(/^#\/(decks|notes)\//);
-    var mode = itemMatch ? (itemMatch[1] === 'notes' ? 'notes' : 'lists')
-      : (hashModes[window.location.hash] || (window.getState ? (window.getState().viewMode || 'lists') : 'lists'));
-    label.textContent = mobileNavLabel(mode);
-    var aria = (window.__i18n__ && window.__i18n__.t) ? window.__i18n__.t('govNavLabel') : null;
-    btn.setAttribute('aria-label', (aria && aria !== 'govNavLabel') ? aria : 'Section menu');
-    menu.querySelectorAll('.mobile-nav-item[data-mode]').forEach(function (item) {
+    var nav = document.getElementById('mobile-nav');
+    if (!nav) return;
+    var mode = mobileNavMode();
+    nav.querySelectorAll('.mobile-nav-item[data-mode]').forEach(function (item) {
       var selected = item.dataset.mode === mode;
       item.classList.toggle('active', selected);
       if (selected) item.setAttribute('aria-current', 'page');
       else item.removeAttribute('aria-current');
     });
+    var shield = document.getElementById('mobile-nav-shield');
+    if (shield) {
+      shield.classList.toggle('active',
+        mode === 'governance' || mode === 'audit' || mode === 'review');
+    }
+    // Role visibility mirrors the desktop header: Audit follows the
+    // desktop Audit button (auditor.js owns that grant check), and
+    // Review shows for signed-in accounts only.
+    var auditBtn = document.getElementById('audit-nav-btn');
+    var mobileAudit = document.getElementById('mobile-nav-audit');
+    if (mobileAudit) mobileAudit.hidden = !(auditBtn && !auditBtn.hidden);
+    var signedIn = !!(window.cloudSync && window.cloudSync.isAuthenticated &&
+      window.cloudSync.isAuthenticated());
+    if (!signedIn) {
+      var indicator = document.getElementById('account-indicator');
+      signedIn = !!(indicator && indicator.classList.contains('signed-in'));
+    }
+    var mobileReview = document.getElementById('mobile-nav-review');
+    if (mobileReview) mobileReview.hidden = !signedIn;
+    // Review badge mirrors the desktop pending count.
+    var countEl = document.getElementById('pending-review-count');
+    var n = countEl ? (parseInt(countEl.textContent, 10) || 0) : 0;
+    ['mobile-nav-review-badge', 'mobile-nav-review-count'].forEach(function (id) {
+      var el = document.getElementById(id);
+      if (!el) return;
+      el.textContent = String(n);
+      el.hidden = !(signedIn && n > 0);
+    });
+  }
+
+  function closeMobileNavMenu() {
+    var menu = document.getElementById('mobile-nav-menu');
+    var shield = document.getElementById('mobile-nav-shield');
+    if (menu) { menu.classList.remove('open'); menu.hidden = true; }
+    if (shield) shield.setAttribute('aria-expanded', 'false');
   }
 
   function initMobileNav() {
-    var btn = document.getElementById('mobile-nav-btn');
+    var nav = document.getElementById('mobile-nav');
+    var shield = document.getElementById('mobile-nav-shield');
     var menu = document.getElementById('mobile-nav-menu');
-    if (!btn || !menu) return;
-    btn.addEventListener('click', function (e) {
+    if (!nav || !shield || !menu) return;
+    shield.addEventListener('click', function (e) {
       e.stopPropagation();
-      var willOpen = !menu.classList.contains('open');
+      var willOpen = menu.hidden;
       closeAllMenus(menu);
-      menu.classList.toggle('open', willOpen);
-      btn.setAttribute('aria-expanded', willOpen ? 'true' : 'false');
+      if (!willOpen) {
+        menu.hidden = true;
+        menu.classList.remove('open');
+        shield.setAttribute('aria-expanded', 'false');
+        return;
+      }
+      // Audit visibility settles asynchronously (auditor.js grant
+      // check). Refresh it before showing the popup so Audit does
+      // not pop in late or stay missing on a fast open; the timeout
+      // keeps the popup from hanging if that check stalls.
+      var show = function () {
+        syncMobileNav();
+        menu.hidden = false;
+        menu.classList.add('open');
+        shield.setAttribute('aria-expanded', 'true');
+      };
+      if (typeof window.refreshAuditAccess === 'function') {
+        var shown = false;
+        var once = function () { if (!shown) { shown = true; show(); } };
+        window.refreshAuditAccess().then(once, once);
+        setTimeout(once, 800);
+      } else {
+        show();
+      }
     });
-    menu.querySelectorAll('.mobile-nav-item').forEach(function (item) {
+    nav.querySelectorAll('.mobile-nav-item').forEach(function (item) {
       item.addEventListener('click', function (e) {
         // Nav items are links now: modified clicks open a new tab
         // untouched; plain clicks keep the in-place mode switch.
         if (e.metaKey || e.ctrlKey || e.shiftKey || e.altKey || e.button) return;
         if (item.dataset.mode) e.preventDefault();
         closeAllMenus(null);
+        var sb = document.getElementById('library-sidebar');
+        if (sb) sb.classList.remove('library-collapsed');
         if (item.id === 'mobile-nav-qbank') {
           var qb = document.getElementById('qbank-open-btn');
           if (qb) qb.click();
+        } else if (item.id === 'mobile-nav-review') {
+          // Match the desktop badge: pending assigned reviews open
+          // straight to Decks to review; none pending opens Review home.
+          var countEl = document.getElementById('pending-review-count');
+          var pending = countEl ? (parseInt(countEl.textContent, 10) || 0) : 0;
+          if (typeof window.openDeckReview === 'function') {
+            window.openDeckReview(pending > 0 ? 'assigned' : 'main');
+          } else if (pending > 0) {
+            var badge = document.getElementById('pending-review-badge');
+            if (badge) badge.click();
+          } else {
+            var openBtn = document.getElementById('deck-review-open-btn');
+            if (openBtn) openBtn.click();
+          }
+          syncMobileNav();
         } else if (item.dataset.mode) {
           setMode(item.dataset.mode);
         }
       });
     });
     document.addEventListener('click', function (e) {
-      if (!menu.contains(e.target) && e.target !== btn && !btn.contains(e.target)) {
-        menu.classList.remove('open');
-        btn.setAttribute('aria-expanded', 'false');
-      }
+      if (!nav.contains(e.target)) closeMobileNavMenu();
     });
     document.addEventListener('keydown', function (e) {
-      if (e.key === 'Escape') {
-        menu.classList.remove('open');
-        btn.setAttribute('aria-expanded', 'false');
-      }
+      if (e.key === 'Escape') closeMobileNavMenu();
     });
+    // Audit grant and sign-in state settle asynchronously; mirror
+    // the desktop header whenever they change.
+    ['cloud-hydrated', 'cloud-signed-out'].forEach(function (name) {
+      window.addEventListener(name, syncMobileNav);
+    });
+    if (window.MutationObserver) {
+      var auditBtn = document.getElementById('audit-nav-btn');
+      if (auditBtn) new MutationObserver(syncMobileNav).observe(auditBtn,
+        { attributes: true, attributeFilter: ['hidden'] });
+      var indicator = document.getElementById('account-indicator');
+      if (indicator) new MutationObserver(syncMobileNav).observe(indicator,
+        { attributes: true, attributeFilter: ['class'] });
+      var reviewModal = document.getElementById('deck-review-modal');
+      if (reviewModal) new MutationObserver(syncMobileNav).observe(reviewModal,
+        { attributes: true, attributeFilter: ['class'] });
+    }
     syncMobileNav();
   }
 
@@ -934,11 +1019,10 @@
 
   function initLibrary() {
     installNameGuard();
-    var head=document.querySelector('.library-head'); var mobileNav=document.getElementById('mobile-nav'); if(head&&mobileNav&&window.innerWidth<=700){head.appendChild(mobileNav);var sb0=document.getElementById('library-sidebar');if(sb0)sb0.classList.remove('library-collapsed');document.querySelectorAll('.mobile-nav-item').forEach(function(item){item.addEventListener('click',function(){var sb=document.getElementById('library-sidebar');if(sb)sb.classList.remove('library-collapsed');});});}
     {var vr=document.querySelector('.view-row');var at=document.getElementById('active-item-title');var mg=document.getElementById('mgmt-menu-btn');if(vr&&at&&mg)vr.insertBefore(at,mg);}
-    var navBtn2=document.getElementById('mobile-nav-btn'); var mgmtBtn=document.getElementById('mgmt-menu-btn');
+    var navBtn2=document.getElementById('mobile-nav-shield'); var mgmtBtn=document.getElementById('mgmt-menu-btn');
     if(navBtn2)navBtn2.addEventListener('click',function(){var g=document.getElementById('mgmt-group');if(g)g.classList.remove('open');});
-    if(mgmtBtn)mgmtBtn.addEventListener('click',function(){var m=document.getElementById('mobile-nav-menu');if(m){m.classList.remove('open');m.style.display='';}});
+    if(mgmtBtn)mgmtBtn.addEventListener('click',function(){closeMobileNavMenu();});
     var mgmtGroup=document.getElementById('mgmt-group'); if(mgmtGroup&&!document.getElementById('mgmt-rename-btn')){var rb=document.createElement('button');rb.id='mgmt-rename-btn';rb.className='mgmt-btn';rb.type='button';rb.textContent='Rename';rb.addEventListener('click',function(){var pen=document.querySelector('.library-item.active .library-rename')||document.querySelector('.library-rename');if(pen)pen.click();});mgmtGroup.insertBefore(rb,mgmtGroup.firstChild);}
     setInterval(function(){var mode=window.getState().viewMode;var libraryMode=mode==='lists'||mode==='notes';var sb=document.getElementById('library-sidebar');if(sb)sb.classList.toggle('library-hidden-view',!libraryMode);var vr=document.querySelector('.view-row');if(vr)vr.style.display=libraryMode?'flex':'none';},250);
     var search = document.getElementById('library-search');

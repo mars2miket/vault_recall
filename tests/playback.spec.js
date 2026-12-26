@@ -36,11 +36,10 @@ test('playback snapshots Insights and navigation does not replace it', async ({ 
   expect(snapshot).toContain('Insights snapshot tip.');
 
   // Navigate to Decks the way each layout allows: desktop seg-toggle
-  // is hidden on mobile, where the section menu does the same switch.
-  const mobileBtn = page.locator('#mobile-nav-btn');
-  if (await mobileBtn.isVisible().catch(() => false)) {
-    await mobileBtn.click();
-    await page.locator('.mobile-nav-item[data-mode="lists"]').click();
+  // is hidden on mobile, where the link row does the same switch.
+  const mobileDecks = page.locator('.mobile-nav-item[data-mode="lists"]');
+  if (await mobileDecks.isVisible().catch(() => false)) {
+    await mobileDecks.click();
   } else {
     await page.locator('.desktop-study-nav .seg-btn[data-mode="lists"]').click();
   }

@@ -8,11 +8,10 @@ test.use({ serviceWorkers: 'block' });
 
 async function openQBank(page) {
   // Desktop Q Bank button lives in the seg-toggle, hidden on mobile;
-  // there the same modal opens via the mobile section menu.
-  const mobileBtn = page.locator('#mobile-nav-btn');
-  if (await mobileBtn.isVisible().catch(() => false)) {
-    await mobileBtn.click();
-    await page.locator('#mobile-nav-qbank').click();
+  // there the same modal opens via the mobile link row.
+  const mobileQBank = page.locator('#mobile-nav-qbank');
+  if (await mobileQBank.isVisible().catch(() => false)) {
+    await mobileQBank.click();
   } else {
     await page.locator('#qbank-open-btn').click();
   }

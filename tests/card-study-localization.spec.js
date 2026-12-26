@@ -45,19 +45,22 @@ async function switchLanguage(page, lang) {
 }
 
 test.describe('Onboarding', () => {
-  test('first load shows onboarding and Dismiss closes it', async ({ page }) => {
+  test('no auto onboarding on first load; Help opens it and Dismiss closes it', async ({ page }) => {
     await page.goto('/#/decks');
     await revealWorkspace(page);
-    await expect(page.locator('#onboarding-hint h4')).toHaveText('Welcome to Vault Recall');
-    await expect(page.locator('#onboarding-backdrop')).toBeVisible();
-    await expect(page.locator('#onboarding-dismiss')).toHaveText('Dismiss');
-    await page.locator('#onboarding-dismiss').click();
+    // Homepage exists now, so the hint never pops up on its own.
     await expect(page.locator('#onboarding-hint')).toBeHidden();
     await expect(page.locator('#onboarding-backdrop')).toBeHidden();
+    // Help is the only way in.
     await page.locator('#settings-toggle').click();
     await expect(page.locator('#settings-modal')).toHaveClass(/visible/);
     await page.locator('#help-toggle').click();
     await expect(page.locator('#onboarding-hint')).toBeVisible();
+    await expect(page.locator('#onboarding-hint h4')).toHaveText('Welcome to Vault Recall');
+    await expect(page.locator('#onboarding-backdrop')).toBeHidden();
+    await expect(page.locator('#onboarding-dismiss')).toHaveText('Dismiss');
+    await page.locator('#onboarding-dismiss').click();
+    await expect(page.locator('#onboarding-hint')).toBeHidden();
     await expect(page.locator('#onboarding-backdrop')).toBeHidden();
   });
 });

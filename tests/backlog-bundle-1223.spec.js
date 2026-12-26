@@ -109,8 +109,7 @@ test('mobile Decks nav reopens Decks list', async ({ page }) => {
   await page.evaluate(() => {
     document.getElementById('library-sidebar').classList.add('library-collapsed');
   });
-  await page.locator('#mobile-nav-btn').click();
-  await page.locator('.mobile-nav-item[data-mode="lists"]').click();
+  await page.locator('.mobile-nav-row .mobile-nav-item[data-mode="lists"]').click();
   await expect.poll(() => page.evaluate(() => window.location.hash)).toBe('#/decks');
   await expect.poll(() => page.evaluate(() =>
     document.getElementById('library-sidebar').classList.contains('library-collapsed')))

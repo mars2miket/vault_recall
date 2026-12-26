@@ -185,21 +185,21 @@ test('sign-out clears the profile and the next account never sees the old name',
   await expect(page.locator('#profile-first-name')).toHaveValue('Alice');
   await expect(page.locator('#profile-last-name')).toHaveValue('Adams');
 
-  // Sign out: indicator falls back to Guest, modal closes.
+  // Sign out: modal closes, initials hide, Sign in returns. There
+  // is no Guest indicator anymore; Sign in alone is the guest state.
   await page.locator('#role-signout').click();
   await expect(page.locator('#role-modal')).not.toHaveClass(/visible/);
-  await expect(page.locator('#account-indicator')).toHaveText('Guest');
+  await expect(page.locator('#account-indicator')).toBeHidden();
+  await expect(page.locator('#home-signin-btn')).toBeVisible();
 
-  // Reopening as guest shows no stale email or name.
-  await page.locator('#account-indicator').click();
-  await expect(page.locator('#role-modal')).toHaveClass(/visible/);
+  // No stale email or name is left behind for the next account.
   await expect(page.locator('#account-email')).toHaveText('');
   await expect(page.locator('#profile-fields')).toBeHidden();
   await expect(page.locator('#profile-first-name')).toHaveValue('');
   await expect(page.locator('#profile-last-name')).toHaveValue('');
 
   // Sign in as account B, which has no profile name yet.
-  await page.locator('#cloud-signin-open-btn').click();
+  await page.locator('#home-signin-btn').click();
   await expect(page.locator('#cloud-login-modal')).toHaveClass(/visible/);
   await page.locator('#cloud-email').fill(USER_B.email);
   await page.locator('#cloud-password').fill('test-password');

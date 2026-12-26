@@ -375,3 +375,39 @@
   [data-view-mode="audit"] #app-breadcrumbs{
     padding-left:var(--page-pad-inline);padding-right:var(--page-pad-inline)}
 }
+
+/* Mobile nav row + shield (2026-12-25): row below the sticky
+   header on every screen; desktop governance links leave the
+   mobile header so nothing appears twice. MT chip padding cut. */
+@media (max-width:700px){
+  .mobile-nav{
+    display:block;position:relative;flex:0 0 auto;
+    padding:2px 12px 0;background:var(--bg-app);
+    border-bottom:1px solid var(--border-color)}
+  .topbar-actions .governance-nav-btn,
+  .topbar-actions .audit-nav-btn,
+  .topbar-actions #pending-review-badge{display:none!important}
+  .account-indicator.signed-in{
+    width:30px;height:30px;min-width:30px;padding:0;border-radius:6px;font-size:12px}
+  /* Nav row lives outside the library now; Home no longer needs
+     the library head shown just to reach the old dropdown. */
+  [data-view-mode="home"] #library-sidebar{display:none!important}
+  [data-view-mode="home"] .view-switch{display:none!important}
+  /* Shield popup: anchored right under the shield, same raised
+     surface as playback and +New popups. Overrides the old
+     full-width dropdown rules above (left:0, surface-2, dark
+     #443a78), which load after components.css and won. */
+  .mobile-nav-menu.open{
+    left:auto;right:12px;top:calc(100% + 4px);
+    background:var(--modal-raised-bg,var(--bg-surface));
+    border-color:var(--modal-raised-border,var(--border-color));
+    color:var(--text-primary)}
+  [data-theme="dark"] .mobile-nav-menu.open{
+    background:var(--modal-raised-bg,var(--bg-surface));
+    border-color:var(--modal-raised-border,var(--border-color));
+    color:var(--text-primary)}
+}
+@media (max-width:380px){
+  .mobile-nav-link{font-size:12.5px;padding:8px 1px}
+  .mobile-nav-shield{width:30px}
+}
