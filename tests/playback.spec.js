@@ -21,7 +21,7 @@ test('playback snapshots Insights and navigation does not replace it', async ({ 
       judge: { score: 90, verdict: 'supported', rationale: 'Grounded.' }
     }]));
   });
-  await page.goto('/');
+  await page.goto('/#/insights');
   await page.evaluate(() => {
     window.cloudSync = { isAuthenticated: () => true, getTestResults: () => [] };
     window.dispatchEvent(new Event('cloud-hydrated'));

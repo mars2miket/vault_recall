@@ -14,7 +14,7 @@ test('dismissed onboarding stays hidden and guest boot does not hold cloud loadi
     };
     requestAnimationFrame(record);
   });
-  await page.goto('/');
+  await page.goto('/#/decks');
   await expect(page.locator('#onboarding-hint')).toBeHidden();
   await expect(page.locator('html')).not.toHaveClass(/cloud-loading/);
   const frames = await page.evaluate(() => window.__hintFrames);

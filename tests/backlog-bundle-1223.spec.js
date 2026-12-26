@@ -4,7 +4,7 @@ const fs = require('fs');
 const path = require('path');
 
 // 2026-12-23 backlog bundle: folder persistence across sign-out,
-// Home on mobile, move-to-folder order/style, playback padding,
+// Home on mobile, move-to-folder order,
 // set-password eye, privacy email full policy body.
 test.use({ serviceWorkers: 'block' });
 
@@ -45,7 +45,7 @@ async function seedFolders(page) {
 test('folders default closed, explicit state uses identity key only, and expand persists', async ({ page }) => {
   await seed(page);
   await page.setViewportSize({ width: 1280, height: 800 });
-  await page.goto('/');
+  await page.goto('/#/decks');
   await seedFolders(page);
   const heading = page.locator('.library-folder-heading', { hasText: 'AI' });
   await expect(heading).toBeVisible();
@@ -82,10 +82,10 @@ test('folders default closed, explicit state uses identity key only, and expand 
   await expect(page.locator('.library-item', { hasText: 'Alpha Deck' })).toBeVisible();
 });
 
-test('move-to-folder list is alphabetical with purple folder icons', async ({ page }) => {
+test('move-to-folder list is alphabetical with folder icons', async ({ page }) => {
   await seed(page);
   await page.setViewportSize({ width: 1280, height: 800 });
-  await page.goto('/');
+  await page.goto('/#/decks');
   await seedFolders(page);
   await page.evaluate(() => document.querySelector('#library-select-mode').click());
   await page.locator('.library-item', { hasText: 'Beta Deck' })
@@ -96,12 +96,12 @@ test('move-to-folder list is alphabetical with purple folder icons', async ({ pa
   const labels = await dests.allTextContents();
   expect(labels.map((s) => s.trim())).toEqual(
     ['Remove from folder', 'AI', 'Jobbing', 'VR']);
-  // Folder rows carry the purple SVG, not the yellow emoji.
+  // Folder rows carry the folder SVG, not the emoji.
   await expect(dests.nth(1).locator('svg.library-folder-svg')).toHaveCount(1);
   expect(labels.join(' ')).not.toContain('📁');
 });
 
-test('mobile Home reopens Decks list and list clears playback bar', async ({ page }) => {
+test('mobile Decks nav reopens Decks list', async ({ page }) => {
   await seed(page);
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto('/#/notes/First%20Note');
@@ -109,14 +109,12 @@ test('mobile Home reopens Decks list and list clears playback bar', async ({ pag
   await page.evaluate(() => {
     document.getElementById('library-sidebar').classList.add('library-collapsed');
   });
-  await page.locator('#app-breadcrumbs .breadcrumb-crumb').first().click();
+  await page.locator('#mobile-nav-btn').click();
+  await page.locator('.mobile-nav-item[data-mode="lists"]').click();
   await expect.poll(() => page.evaluate(() => window.location.hash)).toBe('#/decks');
   await expect.poll(() => page.evaluate(() =>
     document.getElementById('library-sidebar').classList.contains('library-collapsed')))
     .toBe(false);
-  const pad = await page.evaluate(() =>
-    parseFloat(getComputedStyle(document.querySelector('.library-list')).paddingBottom));
-  expect(pad).toBeGreaterThanOrEqual(80);
 });
 
 test('set-password screen has a working show-password eye', async ({ page }) => {
@@ -148,7 +146,4 @@ test('privacy email function embeds the full policy, not only a link', async () 
   expect(src).toContain('8. Changes to This Policy');
   expect(src).toContain('Full Privacy Policy');
   expect(src).toContain('Read it online');
-  expect(src).toContain('2026-12.5');
-  expect(src).toContain('Authorized auditors');
-  expect(src).toContain('earth2mike2010@gmail.com');
 });

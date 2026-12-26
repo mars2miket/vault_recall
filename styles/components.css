@@ -2889,3 +2889,170 @@ a.library-item-main{text-decoration:none;font-family:inherit}
 .decision-log-open-btn{display:inline-flex;align-items:center;gap:.35em;white-space:nowrap;width:auto}
 .exception-row.is-expired,.audit-record.is-expired{outline:2px solid #b45309}
 .exception-close-btn,.exception-renew-btn{margin:6px 6px 0 0}
+
+/* ═══════════════ Homepage (2026-12-25) ═══════════════
+   Governance first, study second. Plain underlined text links,
+   no pill backgrounds on homepage CTAs, Guest, or kicker.
+   Nav hover never changes background. */
+#home-workspace{display:none}
+/* Full-width scroll container so the scrollbar sits at the window's
+   right edge; inner sections keep side padding and a max width. */
+[data-view-mode="home"] .app-layout-container,
+[data-view-mode="home"] .sidebar-wrapper,
+[data-view-mode="home"] .input-workspace{width:100%;max-width:none;margin-left:0;margin-right:0;padding-left:0;padding-right:0}
+[data-view-mode="home"] .input-workspace{flex:1 1 auto;min-width:0}
+[data-view-mode="home"] #home-workspace{display:block;flex:1 1 auto;min-height:0;overflow-y:auto;overflow-x:hidden;width:100%;max-width:none;margin:0;box-sizing:border-box;padding:8px clamp(20px,5vw,72px) 32px}
+[data-view-mode="home"] .home-hero,
+[data-view-mode="home"] .home-review,
+[data-view-mode="home"] .home-proof{width:100%;max-width:1280px;margin-left:auto;margin-right:auto;box-sizing:border-box}
+[data-view-mode="home"] #library-sidebar,
+[data-view-mode="home"] #app-breadcrumbs,
+[data-view-mode="home"] .view-switch,
+[data-view-mode="home"] #active-item-title,
+[data-view-mode="home"] .mobile-playback-bar,
+[data-view-mode="home"] #m-menu-popup,
+[data-view-mode="home"] #m-speed-popup,
+[data-view-mode="home"] #onboarding-hint,
+[data-view-mode="home"] #onboarding-backdrop{display:none!important}
+.seg-toggle{gap:16px}
+.seg-btn:hover,.mobile-nav-item:hover{background:transparent}
+.home-signin-btn{background:none;border:none;border-radius:0;padding:6px 0;font:inherit;font-size:14px;font-weight:600;color:var(--text-primary);text-decoration:underline;text-underline-offset:4px;cursor:pointer;white-space:nowrap}
+.home-signin-btn:hover{background:none;color:var(--accent-mid)}
+.account-indicator{background:transparent;border:none;border-radius:0;text-decoration:underline;text-underline-offset:4px}
+.account-indicator.signed-in{background:transparent;border:none;color:var(--accent-mid)}
+.account-indicator:hover{outline:none;background:transparent}
+.sync-pill{background:transparent;border:none;border-radius:0;text-decoration:underline;text-underline-offset:4px}
+.sync-pill:hover{filter:none;background:transparent}
+
+.home-hero{position:relative;display:grid;grid-template-columns:minmax(300px,5fr) 7fr;gap:24px;align-items:center;padding:28px 8px 8px}
+.home-hero::before{content:"";position:absolute;inset:0;pointer-events:none;background:radial-gradient(ellipse 60% 55% at 0% 0%,var(--home-hero-glow),transparent 70%)}
+.home-hero-copy{position:relative;z-index:1}
+.home-kicker{margin:0 0 10px;font-size:13px;font-weight:700;letter-spacing:.08em;text-transform:uppercase;color:var(--accent-mid);background:none}
+.home-headline{margin:0 0 14px;font-size:38px;line-height:1.12;font-weight:600;color:var(--text-primary)}
+.home-sub{margin:0 0 20px;font-size:16px;line-height:1.55;color:var(--text-muted)}
+.home-actions{display:flex;flex-wrap:wrap;gap:10px 28px;margin-bottom:22px}
+.home-text-link{font-size:15px;font-weight:600;color:var(--text-primary);text-decoration:underline;text-underline-offset:5px;text-decoration-thickness:2px;background:none;border:none;border-radius:0;padding:2px 0;cursor:pointer}
+.home-text-link:hover{background:none;color:var(--accent-mid)}
+.home-text-link-primary{color:var(--accent-mid)}
+.home-trust{display:flex;flex-wrap:wrap;gap:6px 22px;margin:0;padding:0;list-style:none;font-size:14px;color:var(--text-muted)}
+.home-trust-ai{margin:8px 0 0;font-size:14px;font-weight:600;color:var(--text-primary)}
+.home-hero-art{position:relative;line-height:0}
+.home-hero-img{width:100%;height:auto;display:block}
+.home-hero-svg{position:absolute;inset:0;width:100%;height:100%}
+.home-doc-body{stroke:rgba(255,255,255,.75);stroke-width:2}
+.home-doc-lines{fill:none;stroke:rgba(31,36,48,.55);stroke-width:3;stroke-linecap:round}
+.home-doc-check{fill:none;stroke:rgba(20,83,45,.8);stroke-width:4;stroke-linecap:round;stroke-linejoin:round;opacity:0}
+#home-scan-line{stroke:#67e8f9;stroke-width:3;opacity:.35}
+#home-press-rod{fill:#c7c9f5}
+.home-press-top{fill:rgba(216,163,122,.55);stroke:#d8a37a;stroke-width:2}
+.home-press-side{fill:rgba(120,100,140,.45);stroke:#d8a37a;stroke-width:2}
+#home-slot{fill:#0a0922;stroke:rgba(165,168,240,.8);stroke-width:2}
+
+.home-review{margin:28px 8px 0;padding:22px 24px;background:var(--home-panel-bg);border:1px solid var(--border-color);border-radius:14px;box-shadow:var(--home-panel-shadow)}
+.home-review h2,.home-proof h2{margin:0 0 6px;font-size:22px;font-weight:600;color:var(--text-primary)}
+.home-review-intro{margin:0 0 18px;font-size:15px;color:var(--text-muted)}
+.home-steps{display:grid;grid-template-columns:repeat(5,1fr);gap:18px;margin:0;padding:0;list-style:none}
+.home-steps li{display:flex;gap:10px;color:var(--text-muted);opacity:.62;transition:opacity .25s ease,color .25s ease}
+.home-steps li.is-lit{opacity:1;color:var(--text-primary)}
+.home-steps h3{margin:0 0 4px;font-size:15px;font-weight:700}
+.home-steps p{margin:0;font-size:14px;line-height:1.45}
+.home-step-num{flex:0 0 auto;width:26px;height:26px;display:grid;place-items:center;border:2px solid var(--border-strong);border-radius:50%;font-size:14px;font-weight:700;color:var(--text-muted);background:none;transition:color .2s ease,border-color .2s ease,transform .2s ease}
+.home-steps li.is-red .home-step-num{color:var(--home-step-red);border-color:var(--home-step-red)}
+.home-steps li.is-yellow .home-step-num{color:var(--home-step-yellow);border-color:var(--home-step-yellow)}
+.home-steps li.is-green .home-step-num{color:var(--home-step-green);border-color:var(--home-step-green);transform:scale(1.12)}
+
+.home-proof{margin:28px 8px 0;padding:4px 0 8px;border-top:1px solid var(--border-color)}
+.home-proof-grid{display:grid;grid-template-columns:1fr 1fr;gap:24px;margin-top:12px}
+.home-proof h3{margin:0 0 4px;font-size:15px;font-weight:700;color:var(--text-primary)}
+.home-proof p{margin:0 0 8px;font-size:14px;line-height:1.5;color:var(--text-muted)}
+
+/* Nav page transition: fade + slight rise, about 200ms. */
+@keyframes home-page-enter{from{opacity:0;transform:translateY(6px)}to{opacity:1;transform:none}}
+.input-workspace.page-enter{animation:home-page-enter .2s ease}
+@media (prefers-reduced-motion: reduce){
+  .input-workspace.page-enter{animation:none}
+  .home-steps li,.home-step-num{transition:none}
+}
+
+
+/* ═══════════════ Page padding, headings, shadow (2026-12-25) ═══════════════
+   Review, Insights, AI Gov, and Audit share one content padding.
+   Insights, AI Gov, and Audit scroll containers span the full
+   window width so their scrollbar sits at the far right edge;
+   only the content inside is padded. Breadcrumb already names
+   Insights and AI Governance, so the duplicate page headings
+   and the scroll-top shadow strips are removed. Refresh and
+   the last-refreshed stamp stay. */
+[data-view-mode="analytics"] .app-layout-container,
+[data-view-mode="governance"] .app-layout-container,
+[data-view-mode="audit"] .app-layout-container,
+[data-view-mode="analytics"] .sidebar-wrapper,
+[data-view-mode="governance"] .sidebar-wrapper,
+[data-view-mode="audit"] .sidebar-wrapper,
+[data-view-mode="analytics"] .input-workspace,
+[data-view-mode="governance"] .input-workspace,
+[data-view-mode="audit"] .input-workspace{
+  width:100%;max-width:none;margin-left:0;margin-right:0;
+  padding-left:0;padding-right:0;box-sizing:border-box}
+[data-view-mode="analytics"] .input-workspace,
+[data-view-mode="governance"] .input-workspace,
+[data-view-mode="audit"] .input-workspace{flex:1 1 auto;min-width:0}
+[data-view-mode="analytics"] #app-breadcrumbs,
+[data-view-mode="governance"] #app-breadcrumbs,
+[data-view-mode="audit"] #app-breadcrumbs{
+  width:100%;max-width:none;margin-left:0;margin-right:0;
+  padding-left:var(--page-pad-inline);padding-right:var(--page-pad-inline);
+  box-sizing:border-box}
+[data-view-mode="analytics"] #analytics-workspace,
+[data-view-mode="governance"] #governance-workspace,
+[data-view-mode="audit"] #audit-workspace{
+  display:block;flex:1 1 auto;min-height:0;width:100%;max-width:none;
+  margin:0;align-self:stretch;box-sizing:border-box;
+  overflow-y:auto;overflow-x:hidden;
+  padding:8px var(--page-pad-inline) 32px}
+#analytics-workspace .analytics-title,
+#governance-workspace .gov-title{display:none!important}
+#governance-workspace .gov-top{justify-content:flex-end}
+#analytics-workspace::before,
+#governance-workspace::before{
+  content:none!important;display:none!important;background:none!important}
+#audit-workspace .audit-head{margin-top:0}
+
+/* Review sheet: same side padding as the other pages. The sticky
+   head and Back bar bleed to the sheet edges, so their negative
+   margins track the shared padding token. No top padding on the
+   scroll sheet itself: a padded top leaves a see-through strip
+   above the sticky head where scrolled text shows through. The
+   head carries the 24px top spacing inside its opaque background,
+   flush under the top bar. */
+#deck-review-modal .modal-card.deck-review-card{
+  padding:0 var(--page-pad-inline) 24px}
+#deck-review-modal .deck-review-sticky-head{
+  top:0;margin-top:0;background:var(--bg-surface)}
+#deck-review-modal .deck-review-sticky-head{
+  margin-left:calc(-1 * var(--page-pad-inline));
+  margin-right:calc(-1 * var(--page-pad-inline));
+  padding-left:var(--page-pad-inline);
+  padding-right:var(--page-pad-inline)}
+#deck-review-modal .deck-review-back{
+  width:calc(100% + (2 * var(--page-pad-inline)));
+  margin-left:calc(-1 * var(--page-pad-inline));
+  margin-right:calc(-1 * var(--page-pad-inline));
+  padding-left:var(--page-pad-inline);
+  padding-right:var(--page-pad-inline)}
+
+/* Homepage gradient bleeds to the left and top edges of the hero
+   area; only the content inside stays padded. The gradient layer
+   sits on the full-width scroll container, behind the sections. */
+[data-view-mode="home"] .app-layout-container,
+[data-view-mode="home"] .sidebar-wrapper,
+[data-view-mode="home"] .input-workspace{margin-top:0;padding-top:0}
+[data-view-mode="home"] #home-workspace{position:relative;padding-top:0}
+[data-view-mode="home"] #home-workspace::before{
+  content:"";position:absolute;top:0;left:0;right:0;
+  height:min(680px,100%);pointer-events:none;z-index:0;
+  background:radial-gradient(ellipse 60% 55% at 0% 0%,var(--home-hero-glow),transparent 70%)}
+.home-hero::before{content:none}
+[data-view-mode="home"] .home-hero,
+[data-view-mode="home"] .home-review,
+[data-view-mode="home"] .home-proof{position:relative;z-index:1}

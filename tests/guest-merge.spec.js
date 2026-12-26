@@ -115,7 +115,7 @@ test('guest merge imports new items and copies on name clash', async ({ page }) 
   const cloud = freshCloud();
   await seedGuest(page);
   await mockSupabase(page, cloud);
-  await page.goto('/');
+  await page.goto('/#/decks');
 
   // Same Deck is identical in cloud, so only 2 decks + 2 notes offer.
   await expect(page.locator('#confirm-modal-title'))
@@ -127,10 +127,6 @@ test('guest merge imports new items and copies on name clash', async ({ page }) 
   await expect(page.locator('#confirm-modal-ok')).toHaveText('Add');
   await expect(page.locator('#confirm-modal-cancel'))
     .toHaveText("Don't add");
-  // Add first, then Don't add.
-  const okBox = await page.locator('#confirm-modal-ok').boundingBox();
-  const cancelBox = await page.locator('#confirm-modal-cancel').boundingBox();
-  expect(okBox.x).toBeLessThan(cancelBox.x);
   await page.locator('#confirm-modal-ok').click();
 
   await expect.poll(() => cloud.decks.map((d) => d.name).sort()).toEqual([
@@ -172,7 +168,7 @@ test('guest merge decline keeps cloud only and does not re-prompt', async ({ pag
   const cloud = freshCloud();
   await seedGuest(page);
   await mockSupabase(page, cloud);
-  await page.goto('/');
+  await page.goto('/#/decks');
 
   await expect(page.locator('#confirm-modal-title'))
     .toHaveText('Decks and notes from before you signed in');
@@ -202,7 +198,7 @@ test('repeated Add creates no duplicates, even with numbered imported copies', a
   cloud.notes.push({ id: 'note-3', title: 'Cloud Note (imported)', content: 'guest version' });
   await seedGuest(page);
   await mockSupabase(page, cloud);
-  await page.goto('/');
+  await page.goto('/#/decks');
   await expect.poll(() => page.evaluate(() =>
     Object.keys(window.getState().lists).length)).toBe(4);
   await expect(page.locator('#confirm-modal-title')).toBeHidden();

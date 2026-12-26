@@ -134,3 +134,25 @@
   --overlay-bg: rgba(23, 18, 43, 0.65);
 }
 
+
+/* Homepage (2026-12-25): hero blend, review panel, step lights. */
+:root,
+[data-theme="light"] {
+  --home-hero-glow: rgba(148, 152, 170, 0.35);
+  --home-panel-bg: var(--bg-surface);
+  --home-panel-shadow: 0 10px 30px rgba(31, 36, 48, 0.10);
+  --home-step-red: #dc2626;
+  --home-step-yellow: #d97706;
+  --home-step-green: #15803d;
+}
+[data-theme="dark"] {
+  --home-hero-glow: rgba(109, 93, 246, 0.28);
+  --home-panel-bg: #2d2850;
+  --home-panel-shadow: 0 14px 36px rgba(0, 0, 0, 0.45);
+  --home-step-red: #f87171;
+  --home-step-yellow: #fbbf24;
+  --home-step-green: #4ade80;
+}
+
+/* Shared content padding for Review, Insights, AI Gov, and Audit. */
+:root { --page-pad-inline: clamp(20px, 4vw, 64px); }

@@ -68,7 +68,7 @@
         selectedVoiceName: window.storage.get('voiceName', null),
         examMode: window.storage.get('examMode', 'choice'),
         examReverse: window.storage.get('examReverse', false),
-        viewMode: window.storage.get('viewMode', 'lists'),
+        viewMode: (window.location.hash === '#/home' || (!window.location.hash && !window.storage.get('viewMode', null) && !hasSavedSession())) ? 'home' : window.storage.get('viewMode', 'lists'),
         sidebarOpen: window.storage.get('sidebarOpen', window.innerWidth > 700)
       };
       window.setState(saved);
@@ -2231,11 +2231,12 @@ document.addEventListener('click', function (e) {
 })();
 
 // Breadcrumbs for main views and Settings: Home > current view.
-// Clicking Home goes to Decks; clicking the current crumb
+// Clicking Home goes to the homepage; clicking the current crumb
 // re-selects that view. Review sub-screens render their own trail above.
 (function () {
   'use strict';
   var MODES = {
+    home: ['homeNav', 'Home'],
     lists: ['decks', 'Decks'], notes: ['notes', 'Notes'],
     analytics: ['dashboard', 'Insights'], governance: ['aiGovernance', 'AI Governance'],
     audit: ['auditNav', 'Audit'],
@@ -2247,10 +2248,12 @@ document.addEventListener('click', function (e) {
   // view. AI Governance keeps #/ai-governance (ai-governance.js also
   // syncs it; both write the same hash, so they never fight).
   var HASH_BY_MODE = {
+    home: '#/home',
     lists: '#/decks', notes: '#/notes',
     analytics: '#/insights', governance: '#/ai-governance', audit: '#/audit', privacy: '#/privacy-policy'
   };
   var MODE_BY_HASH = {
+    '#/home': 'home',
     '#/decks': 'lists', '#/notes': 'notes',
     '#/insights': 'analytics', '#/ai-governance': 'governance', '#/audit': 'audit', '#/privacy-policy': 'privacy'
   };
@@ -2330,25 +2333,13 @@ document.addEventListener('click', function (e) {
     return (v && v !== key) ? v : fb;
   }
   function goHome() {
-    // Home always leaves the current deck/note tile route: clear
-    // pending item retries and the item hash first, otherwise a
-    // same-mode switch is a no-op and the item stays open.
+    // Home is the governance-first homepage. Clear any deck/note
+    // tile route first so a same-mode switch cannot keep it open.
     if (typeof cancelItemRetries === 'function') cancelItemRetries();
     pendingItem = null;
-    if (window.storage) window.storage.set('viewMode', 'lists');
-    try { window.history.replaceState(null, '', '#/decks'); } catch (e) { /* hash stays */ }
-    if (window.setState) window.setState({ viewMode: 'lists', noteActive: false });
-    goMode('lists');
-    // Mobile: Decks list is the library sidebar; picking an item
-    // collapses it, so Home must reopen it instead of leaving the
-    // open deck/note workspace on screen.
-    var sb = document.getElementById('library-sidebar');
-    if (sb) {
-      sb.classList.remove('library-collapsed');
-      if (window.innerWidth <= 700 && sb.scrollIntoView) {
-        sb.scrollIntoView({ block: 'start' });
-      }
-    }
+    if (window.storage) window.storage.set('viewMode', 'home');
+    try { window.history.replaceState(null, '', '#/home'); } catch (e) { /* hash stays */ }
+    if (window.setState) window.setState({ viewMode: 'home', noteActive: false });
   }
   function goMode(mode) {
     var btn = document.querySelector('.seg-btn[data-mode="' + mode + '"]') ||
@@ -2383,8 +2374,10 @@ document.addEventListener('click', function (e) {
   function renderApp() {
     var mode = (window.getState && window.getState().viewMode) || 'lists';
     if (!MODES[mode]) mode = 'lists';
-    render(document.getElementById('app-breadcrumbs'), [
-      { label: t('breadcrumbHome', 'Home'), mode: 'lists', onClick: function () { goHome(); } },
+    render(document.getElementById('app-breadcrumbs'), mode === 'home' ? [
+      { label: t('breadcrumbHome', 'Home'), mode: 'home', onClick: function () { goHome(); } }
+    ] : [
+      { label: t('breadcrumbHome', 'Home'), mode: 'home', onClick: function () { goHome(); } },
       { label: t(MODES[mode][0], MODES[mode][1]), mode: mode,
         onClick: function () { goMode(mode); } }
     ]);

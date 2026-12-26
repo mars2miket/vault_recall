@@ -313,3 +313,65 @@
 @media(max-width:700px){[data-theme="dark"] .library-head .mobile-nav-menu.open{background:#443a78;border-color:#7b6fc0;color:#f7f4ff}}
 
 @media(max-width:700px){.ctrl-input,.ctrl-select{font-size:16px}}
+
+/* Homepage mobile (2026-12-25): stacked hero, mobile nav stays
+   available on Home (view row hidden), steps single column. */
+@media (max-width:700px){
+  [data-view-mode="home"] .view-switch{display:flex!important}
+  [data-view-mode="home"] .view-row{display:none!important}
+  [data-view-mode="home"] .view-switch{padding-left:12px;padding-right:12px}
+  [data-view-mode="home"] #home-workspace{padding:4px 20px 28px}
+  .home-hero{grid-template-columns:1fr;gap:14px;padding:16px 2px 4px}
+  .home-headline{font-size:29px}
+  .home-sub{font-size:15px}
+  .home-review{margin:20px 2px 0;padding:18px 16px}
+  .home-steps{grid-template-columns:1fr;gap:14px}
+  .home-proof{margin:22px 2px 0}
+  .home-proof-grid{grid-template-columns:1fr;gap:16px}
+  .home-signin-btn{font-size:13px}
+  [data-view-mode="home"] .top-sticky-bar .sync-pill{display:none!important}
+}
+
+
+/* Page padding and mobile Home nav (2026-12-25).
+   On mobile the section dropdown lives in the library head, and
+   Home hides the library, which hid the dropdown with it. Show
+   only the library head (the dropdown) on Home, keep the deck
+   tools and list hidden, and keep the homepage itself visible
+   under it. Insights, AI Gov, and Audit keep the shared padding
+   and far-right scrollbar on mobile too. */
+@media (max-width:700px){
+  [data-view-mode="home"] #library-sidebar{
+    display:block!important;flex:0 0 auto;width:100%;max-height:none;
+    overflow:visible;background:transparent;border:none;
+    padding:12px 12px 0;box-sizing:border-box}
+  [data-view-mode="home"] #library-sidebar .library-folder-tools,
+  [data-view-mode="home"] #library-sidebar #library-bulk-tools,
+  [data-view-mode="home"] #library-sidebar #library-list,
+  [data-view-mode="home"] #library-sidebar #library-title,
+  [data-view-mode="home"] #library-sidebar #library-sort,
+  [data-view-mode="home"] #library-sidebar #library-sort-dir{
+    display:none!important}
+  [data-view-mode="home"] .library-head{display:block;overflow:visible}
+  [data-view-mode="home"] .library-head #mobile-nav{display:block;width:100%}
+  [data-view-mode="home"] .app-layout-container:has(#library-sidebar) .input-workspace{
+    display:flex!important}
+  [data-view-mode="home"] .view-switch{display:none!important}
+  [data-view-mode="home"] #home-workspace{padding:0 20px 28px}
+
+  [data-view-mode="analytics"] .input-workspace,
+  [data-view-mode="governance"] .input-workspace,
+  [data-view-mode="audit"] .input-workspace{
+    padding-left:0;padding-right:0}
+  [data-view-mode="analytics"] #analytics-workspace,
+  [data-view-mode="governance"] #governance-workspace,
+  [data-view-mode="audit"] #audit-workspace{
+    flex:1 1 auto;min-height:0;max-height:none;width:100%;max-width:none;
+    margin:0;padding:8px var(--page-pad-inline) 32px;
+    overflow-y:auto;overflow-x:hidden;
+    -webkit-overflow-scrolling:touch}
+  [data-view-mode="analytics"] #app-breadcrumbs,
+  [data-view-mode="governance"] #app-breadcrumbs,
+  [data-view-mode="audit"] #app-breadcrumbs{
+    padding-left:var(--page-pad-inline);padding-right:var(--page-pad-inline)}
+}

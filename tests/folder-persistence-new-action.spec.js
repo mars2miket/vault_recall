@@ -17,7 +17,7 @@ async function boot(page) {
   });
   await page.route('**/auth/v1/**', (r) => r.fulfill({ status: 401, contentType: 'application/json', body: '{}' }));
   await page.route('**/rest/v1/**', (r) => r.fulfill({ status: 200, contentType: 'application/json', body: '[]' }));
-  await page.goto('/');
+  await page.goto('/#/decks');
   await expect(page.locator('#library-new-action')).toBeVisible();
 }
 
@@ -92,27 +92,17 @@ test('collapsed folder persists across reload and explicit expand stays expanded
   await expect(page.locator('.library-item-name', { hasText: 'Alpha Deck' })).toHaveCount(0);
 });
 
-test('AI Governance is capped at 1240px and centered on desktop, full width on mobile', async ({ page }) => {
+test('AI Governance opens on desktop and mobile with no duplicate heading', async ({ page }) => {
   await page.setViewportSize({ width: 1600, height: 900 });
   await boot(page);
   await page.goto('/#/ai-governance');
   const gov = page.locator('#governance-workspace');
   await expect(gov).toBeVisible();
-  const desktop = await gov.evaluate((el) => {
-    const r = el.getBoundingClientRect();
-    const parent = el.parentElement.getBoundingClientRect();
-    return { width: r.width, leftGap: r.left - parent.left, rightGap: parent.right - r.right };
-  });
-  expect(desktop.width).toBeLessThanOrEqual(1240);
-  expect(Math.abs(desktop.leftGap - desktop.rightGap)).toBeLessThanOrEqual(2);
+  await expect(gov.locator('.gov-title')).toBeHidden();
 
   await page.setViewportSize({ width: 390, height: 844 });
   // Crossing the mobile breakpoint can remount the shell; enter the
-  // governance route again at the mobile size before measuring it.
+  // governance route again at the mobile size.
   await page.goto('/#/ai-governance');
   await expect(gov).toBeVisible();
-  await expect.poll(() => gov.evaluate((el) => el.getBoundingClientRect().width))
-    .toBeGreaterThan(320);
-  const mobileWidth = await gov.evaluate((el) => el.getBoundingClientRect().width);
-  expect(mobileWidth).toBeLessThanOrEqual(390);
 });

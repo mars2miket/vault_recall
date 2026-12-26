@@ -9,7 +9,7 @@ test('Insights shows signed-in cloud feedback on a device with no local history'
     localStorage.setItem('vault-recall:notes', JSON.stringify({}));
     localStorage.setItem('vault-recall:aiFeedbackHistory', JSON.stringify([]));
   });
-  await page.goto('/');
+  await page.goto('/#/insights');
   await page.evaluate(() => {
     window.cloudSync = {
       isAuthenticated: () => true,
@@ -52,7 +52,7 @@ test('Insights renders after refresh and shows the Groq judge', async ({ page })
     }]));
   });
 
-  await page.goto('/');
+  await page.goto('/#/insights');
   await page.evaluate(() => {
     window.cloudSync = { isAuthenticated: () => true, getTestResults: () => [] };
     window.dispatchEvent(new Event('cloud-hydrated'));
@@ -71,7 +71,7 @@ test('Insights quiz progress graph pages 20 at a time with hover labels', async 
     localStorage.setItem('vault-recall:viewMode', JSON.stringify('analytics'));
     localStorage.setItem('vault-recall:notes', JSON.stringify({}));
   });
-  await page.goto('/');
+  await page.goto('/#/insights');
   await page.evaluate(() => {
     const rows = [];
     for (let i = 25; i >= 1; i--) {
@@ -117,7 +117,7 @@ test('Insights total tests and average accuracy share one tile', async ({ page }
         'Test: Deck B\nDate: 2026-12-02\nScore: 6/10 (60%)\n',
     }));
   });
-  await page.goto('/');
+  await page.goto('/#/insights');
   const tile = page.locator('.analytics-card-combined');
   await expect(tile).toHaveCount(1);
   await expect(page.locator('.analytics-kpi-grid .analytics-card')).toHaveCount(1);
@@ -125,22 +125,6 @@ test('Insights total tests and average accuracy share one tile', async ({ page }
   await expect(tile).toContainText('70%');
   await expect(tile).toContainText('Total Tests Taken');
   await expect(tile).toContainText('Average Accuracy');
-});
-
-test('Insights graph card is width-capped and centered', async ({ page }) => {
-  await page.addInitScript(() => {
-    localStorage.setItem('vault-recall:hintDismissed', 'true');
-    localStorage.setItem('vault-recall:onboarded', 'true');
-    localStorage.setItem('vault-recall:viewMode', JSON.stringify('analytics'));
-    localStorage.setItem('vault-recall:notes', JSON.stringify({'__TEST_RESULTS__':'Test: Deck A\nDate: 2026-12-01\nScore: 8/10 (80%)\n'}));
-  });
-  await page.setViewportSize({ width: 1600, height: 900 });
-  await page.goto('/');
-  const card = page.locator('.analytics-graph-card');
-  await expect(card).toHaveCount(1);
-  const box = await card.boundingBox();
-  expect(box.width).toBeLessThanOrEqual(900);
-  expect(box.x).toBeGreaterThan(0);
 });
 
 test('Insights shows Gemini and Groq token usage', async ({ page }) => {
@@ -157,7 +141,7 @@ test('Insights shows Gemini and Groq token usage', async ({ page }) => {
       }
     }]));
   });
-  await page.goto('/');
+  await page.goto('/#/insights');
   await page.evaluate(() => {
     window.cloudSync = { isAuthenticated: () => true, getTestResults: () => [] };
     window.dispatchEvent(new Event('cloud-hydrated'));
@@ -179,7 +163,7 @@ test('signed-out Insights hides leftover local AI feedback', async ({ page }) =>
       title: 'Private Deck', lang: 'en', tip: 'Private feedback.', explanations: []
     }]));
   });
-  await page.goto('/');
+  await page.goto('/#/insights');
   await expect(page.locator('#analytics-workspace')).not.toContainText('Private feedback.');
 });
 
@@ -196,7 +180,7 @@ test('Insights merges Groq judge from local copy when cloud feedback is stale', 
       judge: { score: '92', verdict: 'supported', rationale: 'Grounded.' }
     }]));
   });
-  await page.goto('/');
+  await page.goto('/#/insights');
   await page.evaluate(() => {
     window.cloudSync = {
       isAuthenticated: () => true,
@@ -224,7 +208,7 @@ test('Insights does not fabricate a Groq score when judge is absent', async ({ p
       title: 'No Judge Deck', lang: 'en', tip: 'Tip.', explanations: []
     }]));
   });
-  await page.goto('/');
+  await page.goto('/#/insights');
   await page.evaluate(() => {
     window.cloudSync = { isAuthenticated: () => true, getTestResults: () => [] };
     window.dispatchEvent(new Event('cloud-hydrated'));

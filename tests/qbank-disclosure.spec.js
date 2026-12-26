@@ -26,7 +26,7 @@ test('Q Bank shows a persistent not-verified disclosure and stamps', async ({ pa
   }));
 
   await seedOnboardingDismissed(page);
-  await page.goto('/');
+  await page.goto('/#/decks');
   await expect(page.locator('#settings-toggle')).toBeVisible();
   await openQBank(page);
 

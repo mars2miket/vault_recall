@@ -6,7 +6,7 @@ test('account indicator shows Guest, then profile initials', async ({ page }) =>
     localStorage.setItem('vault-recall:hintDismissed', 'true');
     localStorage.setItem('vault-recall:onboarded', 'true');
   });
-  await page.goto('/');
+  await page.goto('/#/decks');
   await expect(page.locator('#account-indicator')).toHaveText('Guest');
 
   await page.evaluate(() => {

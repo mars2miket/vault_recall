@@ -93,7 +93,7 @@ async function mockSupabase(page, role) {
 }
 
 async function openAdmin(page) {
-  await page.goto('/');
+  await page.goto('/#/decks');
   const dismiss = page.locator('#onboarding-dismiss');
   if (await dismiss.isVisible().catch(() => false)) await dismiss.click();
   await revealWorkspace(page);

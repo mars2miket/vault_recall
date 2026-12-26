@@ -53,6 +53,7 @@
 
       <nav class="desktop-study-nav" aria-label="Study">
         <div class="seg-toggle" id="seg-toggle">
+          <a class="seg-btn" data-mode="home" href="#/home" data-i18n="homeNav">Home</a>
           <a class="seg-btn active" data-mode="lists" href="#/decks" data-i18n="decks">Decks</a>
           <a class="seg-btn" data-mode="notes" href="#/notes" data-i18n="notes">Notes</a>
           <button id="qbank-open-btn" class="seg-btn" type="button" data-i18n="qbankBtn" data-i18n-title="questionBank">Q Bank</button>
@@ -62,7 +63,7 @@
       </nav>
 
       <div class="topbar-actions">
-        <a class="seg-btn governance-nav-btn" data-mode="governance" href="#/ai-governance" data-i18n="aiGovernance">AI Governance</a>
+        <a class="seg-btn governance-nav-btn" data-mode="governance" href="#/ai-governance" data-i18n="homeAiGov">AI Gov</a>
         <a id="audit-nav-btn" class="seg-btn audit-nav-btn" data-mode="audit" href="#/audit" data-i18n="auditNav" hidden>Audit</a>
         <a id="pending-review-badge" class="seg-btn" href="#/review" hidden><span data-i18n="drReviewBtn">Review</span> <span class="pending-review-count" id="pending-review-count">0</span></a>
         <button id="sync-pill" class="sync-pill" type="button" data-i18n="syncNotSynced" data-i18n-title="privacyConsentTitle">Not synced</button>
@@ -70,6 +71,7 @@
         <button id="settings-toggle" class="icon-btn" type="button" aria-label="Settings">
           <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>
         </button>
+        <button id="home-signin-btn" class="home-signin-btn" type="button" data-i18n="homeSignIn">Sign in</button>
         <button id="account-indicator" class="account-indicator" type="button" aria-label="Guest, local only" title="Guest · Local only">Guest</button>
       </div>
     </header>
@@ -128,11 +130,12 @@
                   <span id="mobile-nav-label">Decks</span><span aria-hidden="true">▾</span>
                 </button>
                 <div id="mobile-nav-menu" class="mobile-nav-menu" role="menu">
+                  <a class="mobile-nav-item" data-mode="home" href="#/home" data-i18n="homeNav">Home</a>
                   <a class="mobile-nav-item" data-mode="lists" href="#/decks" data-i18n="decks">Decks</a>
                   <a class="mobile-nav-item" data-mode="notes" href="#/notes" data-i18n="notes">Notes</a>
                   <button class="mobile-nav-item" id="mobile-nav-qbank" type="button" data-i18n="qbankBtn">Q Bank</button>
                   <a class="mobile-nav-item" data-mode="analytics" href="#/insights" data-i18n="dashboard">Insights</a>
-                  <a class="mobile-nav-item" data-mode="governance" href="#/ai-governance" data-i18n="aiGovernance">AI Governance</a>
+                  <a class="mobile-nav-item" data-mode="governance" href="#/ai-governance" data-i18n="homeAiGov">AI Gov</a>
                   <a class="mobile-nav-item" data-mode="audit" href="#/audit" data-i18n="auditNav" hidden>Audit</a>
                 </div>
               </div>
@@ -157,6 +160,87 @@
           </div>
 
           <h2 id="active-item-title" class="active-item-title"></h2>
+          <!-- ═══════════════ HOME WORKSPACE ═══════════════ -->
+          <section id="home-workspace" aria-labelledby="home-headline">
+            <div class="home-hero">
+              <div class="home-hero-copy">
+                <p class="home-kicker" data-i18n="homeKicker">Governed AI, human accountability</p>
+                <h1 id="home-headline" class="home-headline" data-i18n="homeHeadline">AI can advise. A human decides.</h1>
+                <p class="home-sub" data-i18n="homeSub">Vault Recall helps you capture knowledge, verify it with experts and governed AI, and keep a trusted record of every decision.</p>
+                <div class="home-actions">
+                  <a id="home-start-guest" class="home-text-link home-text-link-primary" href="#/decks" data-i18n="homeStartGuest">Start studying as a guest</a>
+                  <a class="home-text-link" href="#/ai-governance" data-mode="governance" data-i18n="homeViewGovernance">View AI governance</a>
+                </div>
+                <ul class="home-trust">
+                  <li data-i18n="homeTrustNoSignup">No sign-up</li>
+                  <li data-i18n="homeTrustLocal">Guest data stays on this device</li>
+                </ul>
+                <p class="home-trust-ai" data-i18n="homeTrustNoAi">Guests never touch an AI endpoint</p>
+              </div>
+              <div class="home-hero-art">
+                <img class="home-hero-img" src="assets/vault-hero.png" alt="" data-i18n-alt="homeHeroAlt" width="1256" height="800">
+                <svg class="home-hero-svg" viewBox="0 0 1256 800" preserveAspectRatio="xMidYMid meet" aria-hidden="true" focusable="false">
+                  <defs>
+                    <clipPath id="home-slot-clip"><polygon points="-35,-232 1940,803 1484,1751 -491,716"/></clipPath>
+                    <!-- Foreground occluders: clipped copies of the artwork
+                         drawn above the documents. Only the FRONT gate
+                         pillar and FRONT press leg are clipped here; the
+                         rear legs stay in the base artwork below the
+                         documents, so each document travels between the
+                         legs: in front of the rear leg, behind the front
+                         leg. The press clip covers the leg's full
+                         silhouette including its side face, so no
+                         document tip shows through the leg. Only the
+                         plinth end cap past the slot is in front; the
+                         slot cover below hides the document as it
+                         shrinks into the slot opening. -->
+                    <clipPath id="home-gate-front-clip"><polygon points="460,318 505,300 545,325 580,365 580,440 612,470 612,610 620,650 560,675 500,620 510,580 510,400 495,375 460,355"/></clipPath>
+                    <clipPath id="home-press-leg-clip"><polygon points="795,270 852,272 868,285 868,480 878,495 878,522 820,542 765,515 765,490 800,475 800,295"/></clipPath>
+                    <clipPath id="home-plinth-clip"><polygon points="985,300 1018,312 1018,342 985,335"/></clipPath>
+                  </defs>
+                  <g clip-path="url(#home-slot-clip)">
+                    <g class="home-doc"><polygon class="home-doc-body" points="-52,2 12,-24 52,-2 -12,24"/><path class="home-doc-lines" d="M-30,-2 L18,-21 M-18,10 L30,-9"/><path class="home-doc-check" d="M-14,8 L-4,16 L18,-2"/></g>
+                    <g class="home-doc"><polygon class="home-doc-body" points="-52,2 12,-24 52,-2 -12,24"/><path class="home-doc-lines" d="M-30,-2 L18,-21 M-18,10 L30,-9"/><path class="home-doc-check" d="M-14,8 L-4,16 L18,-2"/></g>
+                    <g class="home-doc"><polygon class="home-doc-body" points="-52,2 12,-24 52,-2 -12,24"/><path class="home-doc-lines" d="M-30,-2 L18,-21 M-18,10 L30,-9"/><path class="home-doc-check" d="M-14,8 L-4,16 L18,-2"/></g>
+                  </g>
+                  <image class="home-hero-occluder" href="assets/vault-hero.png" x="0" y="0" width="1256" height="800" clip-path="url(#home-gate-front-clip)"/>
+                  <image class="home-hero-occluder" href="assets/vault-hero.png" x="0" y="0" width="1256" height="800" clip-path="url(#home-press-leg-clip)"/>
+                  <image class="home-hero-occluder" href="assets/vault-hero.png" x="0" y="0" width="1256" height="800" clip-path="url(#home-plinth-clip)"/>
+                  <line id="home-scan-line" x1="452" y1="348" x2="452" y2="538"/>
+                  <g id="home-press">
+                    <rect id="home-press-rod" x="732" y="292" width="9" height="58"/>
+                    <g id="home-press-plate">
+                      <polygon class="home-press-side" points="688,372 746,398 746,420 688,394"/>
+                      <polygon class="home-press-side" points="746,398 800,372 800,394 746,420"/>
+                      <polygon class="home-press-top" points="688,372 742,348 800,372 746,398"/>
+                    </g>
+                  </g>
+                  <polygon id="home-slot" points="908,262 992,306 992,322 908,278"/>
+                </svg>
+              </div>
+            </div>
+
+            <section class="home-review" aria-labelledby="home-review-title">
+              <h2 id="home-review-title" data-i18n="homeReviewTitle">AI assisted deck review process</h2>
+              <p class="home-review-intro" data-i18n="homeReviewIntro">AI assists the review. A person stays accountable for the outcome.</p>
+              <ol class="home-steps">
+                <li data-home-step><span class="home-step-num" aria-hidden="true">1</span><div><h3 data-i18n="homeStepGate">Gate</h3><p data-i18n="homeStepGateBody">Consent and input checks run before any AI review.</p></div></li>
+                <li data-home-step><span class="home-step-num" aria-hidden="true">2</span><div><h3 data-i18n="homeStepGenerate">Generate</h3><p data-i18n="homeStepGenerateBody">One AI reviews the deck.</p></div></li>
+                <li data-home-step><span class="home-step-num" aria-hidden="true">3</span><div><h3 data-i18n="homeStepGrade">Grade</h3><p data-i18n="homeStepGradeBody">Two AIs score the review and a wide gap in AI panel review flags the case and escalates it to a human expert.</p></div></li>
+                <li data-home-step><span class="home-step-num" aria-hidden="true">4</span><div><h3 data-i18n="homeStepAudit">Audit</h3><p data-i18n="homeStepAuditBody">The evidence and decision are recorded for audit.</p></div></li>
+                <li data-home-step><span class="home-step-num" aria-hidden="true">5</span><div><h3 data-i18n="homeStepDecide">Decide</h3><p data-i18n="homeStepDecideBody">A human expert makes the final decision.</p></div></li>
+              </ol>
+            </section>
+
+            <section class="home-proof" aria-labelledby="home-proof-title">
+              <h2 id="home-proof-title" data-i18n="homeProofTitle">Public proof. Private records.</h2>
+              <div class="home-proof-grid">
+                <div><h3 data-i18n="homeProofPublic">Public proof</h3><p data-i18n="homeProofPublicBody">Controls, evidence, and verification anyone can check.</p><a class="home-text-link" href="#/ai-governance" data-mode="governance" data-i18n="homeViewGovernance">View AI governance</a></div>
+                <div><h3 data-i18n="homeProofPrivate">Private records</h3><p data-i18n="homeProofPrivateBody">Decision details stay with the people authorized to see them.</p></div>
+              </div>
+            </section>
+          </section>
+
           <!-- ═══════════════ ANALYTICS WORKSPACE ═══════════════ -->
           <div id="analytics-workspace"></div>
 
@@ -847,6 +931,7 @@
   <script src="js/card-study.js"></script>
   
   <!-- Bootstrap -->
+  <script src="js/homepage.js"></script>
   <script src="js/main.js?v=item65"></script>
 
   <script src="js/sw-register.js"></script>

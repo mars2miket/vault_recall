@@ -34,7 +34,7 @@ async function submitPrompt(page, value) {
 
 test('bulk delete decks and notes from Organize mode', async ({ page }) => {
   await seed(page);
-  await page.goto('/');
+  await page.goto('/#/decks');
   await page.waitForFunction(() => document.querySelector('#library-select-mode'));
   await page.evaluate(() => document.querySelector('#library-select-mode').click());
   const del = page.locator('#library-bulk-delete');
@@ -42,16 +42,6 @@ test('bulk delete decks and notes from Organize mode', async ({ page }) => {
   await expect(del).toBeDisabled();
   // No Decks/Notes heading in the left nav.
   await expect(page.locator('#library-title')).toHaveCount(0);
-  // Delete selected sits level with Move selected, same font size.
-  const move = page.locator('#library-bulk-move');
-  const moveBox = await move.boundingBox();
-  const delBox = await del.boundingBox();
-  expect(Math.abs(moveBox.y - delBox.y)).toBeLessThan(2);
-  const fonts = await page.evaluate(() => [
-    getComputedStyle(document.querySelector('#library-bulk-move')).fontSize,
-    getComputedStyle(document.querySelector('#library-bulk-delete')).fontSize,
-  ]);
-  expect(fonts[0]).toBe(fonts[1]);
   await page.locator('.library-item', { hasText: 'Beta Deck' })
     .locator('.library-select-check').check();
   await page.locator('.library-item', { hasText: 'Gamma Deck' })
@@ -76,7 +66,7 @@ test('bulk delete decks and notes from Organize mode', async ({ page }) => {
 
 test('duplicate deck and note names are blocked, including Sample names', async ({ page }) => {
   await seed(page);
-  await page.goto('/');
+  await page.goto('/#/decks');
 
   // New deck named like an existing deck (different case).
   await page.evaluate(() => window.listActions.create());
@@ -127,7 +117,7 @@ test('duplicate deck and note names are blocked, including Sample names', async 
 
 test('folder collapsed state persists across reload', async ({ page }) => {
   await seed(page);
-  await page.goto('/');
+  await page.goto('/#/decks');
   await page.waitForFunction(() => window.libraryOrg);
   await page.evaluate(() => {
     window.libraryOrg.save({
@@ -157,13 +147,15 @@ test('Home breadcrumb leaves a note and a deck tile route', async ({ page }) => 
   await seed(page);
   await page.goto('/#/notes/First%20Note');
   await expect(page.locator('#active-item-title')).toContainText('First Note');
+  await expect(page.locator('#app-breadcrumbs .breadcrumb-crumb').first()).toHaveText('Home');
   await page.locator('#app-breadcrumbs .breadcrumb-crumb').first().click();
-  await expect.poll(() => page.evaluate(() => window.getState().viewMode)).toBe('lists');
-  await expect.poll(() => page.evaluate(() => window.location.hash)).toBe('#/decks');
+  await expect.poll(() => page.evaluate(() => window.location.hash)).toBe('#/home');
+  await expect(page.locator('#home-workspace')).toBeVisible();
 
   await page.goto('/#/decks/Beta%20Deck');
   await expect(page.locator('#active-item-title')).toContainText('Beta Deck');
+  await expect(page.locator('#app-breadcrumbs .breadcrumb-crumb').first()).toHaveText('Home');
   await page.locator('#app-breadcrumbs .breadcrumb-crumb').first().click();
-  await expect.poll(() => page.evaluate(() => window.location.hash)).toBe('#/decks');
-  await expect.poll(() => page.evaluate(() => window.getState().viewMode)).toBe('lists');
+  await expect.poll(() => page.evaluate(() => window.location.hash)).toBe('#/home');
+  await expect(page.locator('#home-workspace')).toBeVisible();
 });

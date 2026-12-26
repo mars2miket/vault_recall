@@ -31,7 +31,7 @@ async function revealWorkspace(page) {
 // Seed onboarding dismissal, load the app, and reveal the workspace on
 // mobile. Pass { reveal: false } for tests that need the mobile library
 // itself open (e.g. clicking a library item).
-async function bootApp(page, path = '/', options = {}) {
+async function bootApp(page, path = '/#/decks', options = {}) {
   await seedOnboardingDismissed(page);
   await page.goto(path);
   await expect(page.locator('#settings-toggle')).toBeVisible();

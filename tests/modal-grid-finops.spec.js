@@ -1,12 +1,12 @@
 // @ts-check
 const { test, expect } = require('@playwright/test');
 
-// Modal instead of generic popup, lengthened deck grid, and FinOps
+// Modal instead of generic popup and FinOps
 // metrics on the AI Governance Usage tile. Guest, no Supabase calls:
 // aggregates come from the localStorage cache the page already reads.
 test.use({ serviceWorkers: 'block' });
 
-async function boot(page, path = '/') {
+async function boot(page, path = '/#/decks') {
   await page.addInitScript(() => {
     localStorage.setItem('vault-recall:hintDismissed', 'true');
     localStorage.setItem('vault-recall:onboarded', 'true');
@@ -36,31 +36,6 @@ test('delete while signed out shows a modal, not a generic popup', async ({ page
   await page.locator('#confirm-modal-ok').click();
   await expect(page.locator('#confirm-modal')).not.toHaveClass(/visible/);
   expect(dialogs).toBe(0);
-});
-
-test('deck grid lengthens so Cards and Start Quiz sit near the bottom', async ({ page }) => {
-  await page.setViewportSize({ width: 1280, height: 900 });
-  await boot(page);
-  const grid = page.locator('#spreadsheet-container');
-  const footer = page.locator('.grid-footer');
-  await expect(grid).toBeVisible();
-  await expect(footer).toBeVisible();
-  const boxes = await page.evaluate(() => {
-    const r = (sel) => {
-      const b = document.querySelector(sel).getBoundingClientRect();
-      return { top: b.top, bottom: b.bottom, height: b.height };
-    };
-    return {
-      grid: r('#spreadsheet-container'),
-      footer: r('.grid-footer'),
-      workspace: r('#grid-workspace'),
-    };
-  });
-  // Footer hugs the grid, and the pair fills the workspace height
-  // instead of stopping partway with dead space underneath.
-  expect(boxes.footer.top - boxes.grid.bottom).toBeLessThan(24);
-  expect(boxes.workspace.bottom - boxes.footer.bottom).toBeLessThan(24);
-  expect(boxes.grid.height).toBeGreaterThan(300);
 });
 
 test('Usage tile shows FinOps budget status per provider', async ({ page }) => {

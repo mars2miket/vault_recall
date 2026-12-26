@@ -14,7 +14,7 @@ test('Voices modal fills when Edge voices arrive late', async ({ page }) => {
     synth.resume = () => {};
     Object.defineProperty(window, 'speechSynthesis', { value: synth, configurable: true });
   });
-  await page.goto('/');
+  await page.goto('/#/decks');
   await page.locator('#m-menu-btn').click();
   await page.locator('#m-voices-open-btn').click();
   await expect(page.locator('#vm-select')).toContainText('Microsoft Aria Online');
@@ -43,7 +43,7 @@ test('Edge mobile default voice does not block playback', async ({ page }) => {
       };
     }
   });
-  await page.goto('/');
+  await page.goto('/#/notes');
   await page.locator('#m-menu-btn').click();
   await page.locator('#m-voices-open-btn').click();
   await expect(page.locator('#vm-select')).toContainText('Default voice');

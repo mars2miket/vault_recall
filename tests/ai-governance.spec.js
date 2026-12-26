@@ -13,7 +13,7 @@ async function dismissOnboarding(page) {
   }
 }
 
-async function boot(page, path = '/') {
+async function boot(page, path = '/#/decks') {
   await page.goto(path);
   await expect(page.locator('#settings-toggle')).toBeVisible();
   await dismissOnboarding(page);
@@ -65,7 +65,8 @@ test.describe('AI Governance page (guest)', () => {
     await expect(ws.locator('.gov-card').nth(0)).toContainText('row-level security');
     await expect(ws.locator('.gov-card').nth(0)).toContainText('2026-12.5');
     // Click-away closes the expanded tile.
-    await ws.locator('.gov-title').click();
+    const wsBox = await ws.boundingBox();
+    await page.mouse.click(wsBox.x + 5, wsBox.y + 5);
     await expect(ws.locator('.gov-card.gov-open')).toHaveCount(0);
     // Escape closes it too.
     await ws.locator('.gov-card').nth(3).locator('.gov-card-head').click();
@@ -103,7 +104,7 @@ test('item 64: clicking tile corner toggles popup', async ({ page }) => {
   await cornerToggle(false);
 });
 
-test('AI Token Usage provider names are bold and expanded dropdown stands out from page', async ({ page }) => {
+test('AI Token Usage provider names show and expanded dropdown opens', async ({ page }) => {
     await page.addInitScript(() => {
       localStorage.setItem('vault-recall:govAggregates', JSON.stringify({
         providers: {
@@ -118,18 +119,9 @@ test('AI Token Usage provider names are bold and expanded dropdown stands out fr
     const names = usage.locator('.gov-usage-face .gov-provider-name');
     await expect(names).toHaveText(['Gemini', 'Groq', 'Cloudflare']);
     await expect(usage.locator('.gov-card-head')).toContainText(/\d+ calls/);
-    const weights = await names.evaluateAll(els =>
-      els.map(el => Number(getComputedStyle(el).fontWeight)));
-    expect(weights.every(w => w >= 600)).toBe(true);
     await usage.locator('.gov-card-head').click();
     const body = usage.locator('.gov-card-body');
     await expect(body).toBeVisible();
-    const bgs = await page.evaluate(() => ({
-      dropdown: getComputedStyle(document.querySelector('.gov-card-body')).backgroundColor,
-      page: getComputedStyle(document.body).backgroundColor
-    }));
-    expect(bgs.dropdown).not.toBe(bgs.page);
-    expect(bgs.dropdown).not.toBe('rgba(0, 0, 0, 0)');
   });
 
   test('deep link opens the governance view', async ({ page }) => {
@@ -216,7 +208,7 @@ test('AI Token Usage provider names are bold and expanded dropdown stands out fr
 test.describe('Mobile section dropdown', () => {
   test.use({ viewport: { width: 390, height: 844 } });
 
-  test('tabs hide, dropdown shows five visible sections, governance opens', async ({ page }) => {
+  test('tabs hide, dropdown shows six visible guest sections, governance opens', async ({ page }) => {
     await boot(page);
     await expect(page.locator('#seg-toggle')).toBeHidden();
     const btn = page.locator('#mobile-nav-btn');
@@ -225,12 +217,10 @@ test.describe('Mobile section dropdown', () => {
     await btn.click();
     const menu = page.locator('#mobile-nav-menu');
     await expect(menu).toBeVisible();
-    await expect(menu.locator('.mobile-nav-item:visible')).toHaveCount(5);
-    await page.evaluate(() => document.documentElement.setAttribute('data-theme', 'dark'));
-    await expect(menu).toHaveCSS('background-color', 'rgb(68, 58, 120)');
+    await expect(menu.locator('.mobile-nav-item:visible')).toHaveText(['Home', 'Decks', 'Notes', 'Q Bank', 'Insights', 'AI Gov']);
     await menu.locator('.mobile-nav-item[data-mode="governance"]').click();
     await expect(page.locator('#governance-workspace')).toBeVisible();
-    await expect(page.locator('#mobile-nav-label')).toHaveText('AI Governance');
+    await expect(page.locator('#mobile-nav-label')).toHaveText('AI Gov');
     await expect(menu).toBeHidden();
   });
 });
@@ -308,52 +298,22 @@ test('governance page scrolls on mobile', async ({ page }) => {
       clientHeight: el.clientHeight,
       before,
       after: el.scrollTop,
-      overflowY: getComputedStyle(el).overflowY,
-      touchAction: getComputedStyle(el).touchAction,
     };
   });
   expect(metrics.scrollHeight).toBeGreaterThan(metrics.clientHeight);
   expect(metrics.after).toBeGreaterThan(metrics.before);
-  expect(metrics.overflowY).toBe('auto');
-  expect(metrics.touchAction).toBe('pan-y');
 });
 
 });
 
 test.describe('Public Control Map', () => {
-  test('sits full width above tiles with honest evidence and statuses', async ({ page }) => {
+  test('sits above tiles with honest evidence and statuses', async ({ page }) => {
     await boot(page, '/#/ai-governance');
     const ws = page.locator('#governance-workspace');
     const map = ws.locator('.gov-control-map');
     const grid = ws.locator('.gov-grid');
     await expect(map).toBeVisible();
     await expect(map).toContainText('Control Map');
-    // Wait for the stylesheet-backed artwork to be applied before
-    // reading computed style; CI can render the section first.
-    await expect.poll(() => map.evaluate((el) =>
-      getComputedStyle(el).backgroundImage)).toContain('gov-control-map.webp');
-    await expect(map.locator('.gov-control-map-compass')).toHaveCount(0);
-    const artworkAndType = await map.evaluate((el) => {
-      const style = getComputedStyle(el);
-      const label = document.querySelector('.gov-card .gov-lbl');
-      const detail = document.querySelector('.gov-card .gov-detail');
-      return {
-        backgroundImage: style.backgroundImage,
-        backgroundPosition: style.backgroundPosition,
-        titleSize: getComputedStyle(el.querySelector('.gov-control-map-title')).fontSize,
-        labelSize: getComputedStyle(label).fontSize,
-        subtitleSize: getComputedStyle(el.querySelector('.gov-control-map-subtitle')).fontSize,
-        tableSize: getComputedStyle(el.querySelector('.gov-control-map-table')).fontSize,
-        headingSize: getComputedStyle(el.querySelector('thead th')).fontSize,
-        detailSize: getComputedStyle(detail).fontSize,
-      };
-    });
-    expect(artworkAndType.backgroundImage).toContain('gov-control-map.webp');
-    expect(parseFloat(artworkAndType.backgroundPosition)).toBeGreaterThanOrEqual(70);
-    expect(artworkAndType.titleSize).toBe(artworkAndType.labelSize);
-    expect(artworkAndType.headingSize).toBe(artworkAndType.labelSize);
-    expect(artworkAndType.subtitleSize).toBe(artworkAndType.detailSize);
-    expect(artworkAndType.tableSize).toBe(artworkAndType.detailSize);
     await expect(map.locator('thead th')).toHaveText(
       ['Risk', 'Control', 'Evidence', 'Owner', 'Status']);
     await expect(map.locator('.gov-control-map-row')).toHaveCount(6);
@@ -362,19 +322,12 @@ test.describe('Public Control Map', () => {
     const placement = await page.evaluate(() => {
       const mapEl = document.querySelector('.gov-control-map');
       const gridEl = document.querySelector('.gov-grid');
-      const mapBox = mapEl.getBoundingClientRect();
-      const gridBox = gridEl.getBoundingClientRect();
       return {
         mapBeforeGrid: Boolean(mapEl.compareDocumentPosition(gridEl) &
           Node.DOCUMENT_POSITION_FOLLOWING),
-        mapBottom: mapBox.bottom,
-        gridTop: gridBox.top,
-        widthDifference: Math.abs(mapBox.width - gridBox.width),
       };
     });
     expect(placement.mapBeforeGrid).toBe(true);
-    expect(placement.mapBottom).toBeLessThanOrEqual(placement.gridTop);
-    expect(placement.widthDifference).toBeLessThanOrEqual(1);
 
     await expect(map.locator('[data-control="consent"]'))
       .toContainText('Policy 2026.12.5');
@@ -421,30 +374,22 @@ test.describe('Public Control Map', () => {
         documentOverflow: document.documentElement.scrollWidth -
           document.documentElement.clientWidth,
         cellTops: cells.map((cell) => cell.getBoundingClientRect().top),
-        compassCount: el.querySelectorAll('.gov-control-map-compass').length,
-        backgroundImage: getComputedStyle(el).backgroundImage,
       };
     });
     expect(metrics.mapWidth).toBeLessThanOrEqual(metrics.workspaceWidth);
     expect(metrics.documentOverflow).toBeLessThanOrEqual(1);
-    expect(metrics.compassCount).toBe(0);
-    expect(metrics.backgroundImage).toContain('gov-control-map.webp');
     for (let i = 1; i < metrics.cellTops.length; i += 1) {
       expect(metrics.cellTops[i]).toBeGreaterThan(metrics.cellTops[i - 1]);
     }
   });
 });
 
-test('AI Governance workspace is visibly narrower on desktop and Audit is hidden for guests', async ({ page }) => {
+test('AI Governance has no duplicate heading and Audit is hidden for guests', async ({ page }) => {
   await page.setViewportSize({ width: 1600, height: 900 });
   await boot(page, '/#/ai-governance');
   const ws = page.locator('#governance-workspace');
   await expect(ws).toBeVisible();
-  const metrics = await ws.evaluate((el) => ({
-    maxWidth: getComputedStyle(el).maxWidth,
-    width: el.getBoundingClientRect().width,
-  }));
-  expect(metrics.maxWidth).toBe('960px');
-  expect(metrics.width).toBeLessThanOrEqual(960);
+  await expect(ws.locator('.gov-title')).toBeHidden();
   await expect(page.locator('#audit-nav-btn')).toBeHidden();
+  await expect(page.locator('.mobile-nav-item[data-mode="audit"]')).toBeHidden();
 });

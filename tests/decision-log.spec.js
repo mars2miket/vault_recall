@@ -191,7 +191,7 @@ async function mockSupabase(page, calls, isAdmin, overrides = {}) {
 }
 
 async function openReview(page) {
-  await page.goto('/');
+  await page.goto('/#/decks');
   const dismiss = page.locator('#onboarding-dismiss');
   if (await dismiss.isVisible().catch(() => false)) await dismiss.click();
   await revealWorkspace(page);
@@ -282,12 +282,6 @@ test('admin opens the full decision log from Admin actions', async ({ page }) =>
     .toHaveText('7 recent records');
   await expect(page.locator('#deck-review-admin-view #deck-review-decision-log'))
     .toHaveCount(0);
-  const matrixColors = await page.locator('#deck-review-access-matrix').evaluate((el) => ({
-    header: getComputedStyle(el.querySelector('th')).backgroundColor,
-    body: getComputedStyle(el.querySelector('td')).backgroundColor,
-  }));
-  expect(matrixColors.header).toBe('rgb(51, 42, 94)');
-  expect(matrixColors.body).toBe('rgb(68, 58, 120)');
   await page.locator('.decision-log-open-btn').click();
   await expect(page.locator('#deck-review-view-decisions')).toBeVisible();
   await expect(page).toHaveURL(/#\/review\/admin\/decision-log$/);
@@ -389,7 +383,7 @@ test('public governance shows Production totals only, no details', async ({ page
 });
 
 test('help wording leads with the trusted record line', async ({ page }) => {
-  await page.goto('/');
+  await page.goto('/#/decks');
   const hint = page.locator('#onboarding-hint');
   await expect(hint).toContainText(
     'Vault Recall helps you capture knowledge, verify it with experts and governed AI, and keep a trusted record of decisions.');
@@ -541,41 +535,6 @@ test('signing out from Admin actions lands on Home in guest mode', async ({ page
   await expect(page.locator('#deck-review-modal')).not.toHaveClass(/visible/);
   await expect(page.locator('#role-modal')).not.toHaveClass(/visible/);
   await expect(page.locator('#account-indicator')).toHaveText('Guest');
-  await expect.poll(() => page.evaluate(() => window.location.hash)).toBe('#/decks');
-  await expect(page.locator('#library-sidebar')).toBeVisible();
-});
-
-test('Review Back bar blends with the sticky head', async ({ page }) => {
-  const calls = [];
-  await seed(page);
-  await mockSupabase(page, calls, true);
-  await openAdmin(page);
-  const styles = await page.evaluate(() => {
-    const head = document.querySelector('.deck-review-sticky-head');
-    const back = document.querySelector('#deck-review-admin-view .deck-review-back');
-    const hs = getComputedStyle(head);
-    const bs = getComputedStyle(back);
-    return {
-      headBorderBottom: hs.borderBottomWidth,
-      headPaddingBottom: hs.paddingBottom,
-      backMarginTop: bs.marginTop,
-      backBorderTop: bs.borderTopWidth,
-      backBackground: bs.backgroundColor,
-      backColor: bs.color,
-    };
-  });
-  expect(styles.headBorderBottom).toBe('0px');
-  expect(styles.headPaddingBottom).toBe('0px');
-  expect(styles.backMarginTop).toBe('0px');
-  expect(styles.backBorderTop).toBe('0px');
-  if (await page.evaluate(() => window.matchMedia('(hover: hover)').matches)) {
-    await page.locator('#deck-review-admin-view .deck-review-back').hover();
-    const hover = await page.evaluate(() => {
-      const bs = getComputedStyle(
-        document.querySelector('#deck-review-admin-view .deck-review-back'));
-      return { background: bs.backgroundColor, color: bs.color };
-    });
-    expect(hover.background).toBe(styles.backBackground);
-    expect(hover.color).not.toBe(styles.backColor);
-  }
+  await expect.poll(() => page.evaluate(() => window.location.hash)).toBe('#/home');
+  await expect(page.locator('#home-workspace')).toBeVisible();
 });

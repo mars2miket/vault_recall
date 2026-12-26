@@ -13,7 +13,7 @@ async function seedLibrary(page) {
     }));
     localStorage.setItem('vault-recall:rows', JSON.stringify([{ a: 'Term', b: 'Definition' }]));
   });
-  await page.goto('/');
+  await page.goto('/#/decks');
   await page.waitForFunction(() => window.libraryOrg && document.querySelector('#library-select-mode'));
   await page.evaluate(() => {
     window.libraryOrg.save({

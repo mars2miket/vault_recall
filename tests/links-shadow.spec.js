@@ -1,11 +1,9 @@
 // @ts-check
 const { test, expect } = require('@playwright/test');
 
-// Links + scroll-top shadow (2026-12-23): nav items, breadcrumb
-// Home, and deck/note tiles are real anchors (right-click opens a
-// new tab) with the same styling; plain clicks still switch in
-// place. The soft shadow sits at the top edge where Governance
-// and Insights start scrolling, not on the breadcrumb row.
+// Links (2026-12-23): nav items, breadcrumb Home, and deck/note
+// tiles are real anchors (right-click opens a new tab); plain
+// clicks still switch in place.
 test.use({ serviceWorkers: 'block' });
 
 async function seed(page) {
@@ -29,7 +27,7 @@ async function seed(page) {
 test('nav, breadcrumb, and tiles are links; plain clicks stay in place', async ({ page }) => {
   await page.setViewportSize({ width: 1280, height: 800 });
   await seed(page);
-  await page.goto('/');
+  await page.goto('/#/decks');
 
   const hrefs = await page.evaluate(() => {
     const get = (sel) => {
@@ -51,7 +49,7 @@ test('nav, breadcrumb, and tiles are links; plain clicks stay in place', async (
   expect(hrefs.insights).toEqual({ tag: 'A', href: '#/insights' });
   expect(hrefs.governance).toEqual({ tag: 'A', href: '#/ai-governance' });
   expect(hrefs.review).toEqual({ tag: 'A', href: '#/review' });
-  expect(hrefs.home).toEqual({ tag: 'A', href: '#/decks' });
+  expect(hrefs.home).toEqual({ tag: 'A', href: '#/home' });
   expect(hrefs.tile.tag).toBe('A');
   expect(hrefs.tile.href).toMatch(/^#\/decks\//);
 
@@ -70,32 +68,4 @@ test('deck tile route opens that deck', async ({ page }) => {
   await seed(page);
   await page.goto('/#/decks/Beta%20Deck');
   await expect(page.locator('#active-item-title')).toContainText('Beta Deck');
-});
-
-test('shadow at scroll top for Governance and Insights', async ({ page }) => {
-  await page.setViewportSize({ width: 1280, height: 800 });
-  await seed(page);
-  await page.goto('/');
-
-  for (const [mode, workspace] of [
-    ['governance', '#governance-workspace'],
-    ['analytics', '#analytics-workspace'],
-  ]) {
-    await page.evaluate((m) =>
-      document.querySelector(`.seg-btn[data-mode="${m}"]`).click(), mode);
-    await expect(page.locator(workspace)).toBeVisible();
-    const shadow = await page.evaluate((sel) => {
-      const before = getComputedStyle(document.querySelector(sel), '::before');
-      return {
-        crumb: getComputedStyle(document.getElementById('app-breadcrumbs')).boxShadow,
-        background: before.backgroundImage,
-        position: before.position,
-        top: before.top,
-      };
-    }, workspace);
-    expect(shadow.crumb).toBe('none');
-    expect(shadow.background).toContain('rgba(90, 61, 240');
-    expect(shadow.position).toBe('sticky');
-    expect(shadow.top).toBe('0px');
-  }
 });

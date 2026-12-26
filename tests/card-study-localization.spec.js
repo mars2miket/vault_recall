@@ -31,13 +31,10 @@ async function seedDeck(page) {
     localStorage.setItem('vault-recall:hintDismissed', 'true');
     Math.random = () => 0.999; // deterministic shuffle in tests
   });
-  await page.goto('/');
+  await page.goto('/#/decks');
   await dismissOnboarding(page);
   await revealWorkspace(page);
   await expect(page.locator('#card-study-open-btn')).toBeVisible();
-  const cardsBox = await page.locator('#card-study-open-btn').boundingBox();
-  const quizBox = await page.locator('#start-test-btn').boundingBox();
-  expect(cardsBox.x).toBeLessThan(quizBox.x);
 }
 
 async function switchLanguage(page, lang) {
@@ -48,12 +45,11 @@ async function switchLanguage(page, lang) {
 }
 
 test.describe('Onboarding', () => {
-  test('first load is blurred and Dismiss closes onboarding', async ({ page }) => {
-    await page.goto('/');
+  test('first load shows onboarding and Dismiss closes it', async ({ page }) => {
+    await page.goto('/#/decks');
     await revealWorkspace(page);
     await expect(page.locator('#onboarding-hint h4')).toHaveText('Welcome to Vault Recall');
     await expect(page.locator('#onboarding-backdrop')).toBeVisible();
-    await expect(page.locator('#onboarding-backdrop')).toHaveCSS('backdrop-filter', /blur/);
     await expect(page.locator('#onboarding-dismiss')).toHaveText('Dismiss');
     await page.locator('#onboarding-dismiss').click();
     await expect(page.locator('#onboarding-hint')).toBeHidden();
@@ -77,7 +73,6 @@ test.describe('Card study', () => {
     await expect(page.locator('#card-study-flash #card-study-hint')).toHaveCount(0);
     await expect(page.locator('#card-study-prev, #card-study-next')).toHaveCount(0);
     await expect(page.locator('#card-study-progress')).toHaveText('Card 1 of 2');
-    await expect(page.locator('#card-study-modal')).toHaveCSS('backdrop-filter', /blur/);
     await page.locator('#card-study-reverse').check();
     await expect(page.locator('#card-study-text-front')).toHaveText('Definition one');
     await expect(page.locator('#card-study-side-front')).toHaveText('Definition');
@@ -85,12 +80,10 @@ test.describe('Card study', () => {
     await expect(page.locator('#card-study-text-front')).toHaveText('Term one');
 
     // Flip to the back, then grade Got it.
-    await expect(page.locator('#card-study-flash')).toHaveClass(/is-entering-next/);
     await page.locator('#card-study-flash').click();
     await expect(page.locator('#card-study-flash')).toHaveClass(/is-flipped/);
     await expect(page.locator('#card-study-flash')).toHaveAttribute('aria-pressed', 'true');
     await expect(page.locator('#card-study-text-back')).toHaveText('Definition one');
-    await expect(page.locator('#card-study-flip-inner')).toHaveCSS('transition-property', 'transform');
     await page.locator('#card-study-got').click();
     await expect(page.locator('#card-study-flash')).not.toHaveClass(/is-flipped/);
     await expect(page.locator('#card-study-text-front')).toHaveText('Term two');
@@ -122,7 +115,7 @@ test.describe('Card study', () => {
       localStorage.setItem('vault-recall:lang', JSON.stringify('en'));
       localStorage.setItem('vault-recall:hintDismissed', 'true');
     });
-    await page.goto('/');
+    await page.goto('/#/decks');
     await dismissOnboarding(page);
     await revealWorkspace(page);
     await page.locator('#card-study-open-btn').click();

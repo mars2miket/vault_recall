@@ -8,15 +8,18 @@
   var toggle, viewSelect, vsBtn, vsList;
   var LOCKED = ['__MISSED_QUESTIONS__', '__TEST_RESULTS__'];
   var PRIVACY_RETURN_KEY = 'vault-recall:privacyReturnMode';
-  var PRIVACY_RETURN_MODES = ['lists', 'notes', 'analytics', 'governance'];
+  var PRIVACY_RETURN_MODES = ['home', 'lists', 'notes', 'analytics', 'governance', 'audit'];
+  var privacyReturnModeValue = null;
 
   function rememberPrivacyReturnMode(mode) {
     if (PRIVACY_RETURN_MODES.indexOf(mode) === -1) mode = 'lists';
+    privacyReturnModeValue = mode;
     try { sessionStorage.setItem(PRIVACY_RETURN_KEY, mode); } catch (e) { /* ignore */ }
     return mode;
   }
 
   function privacyReturnMode() {
+    if (PRIVACY_RETURN_MODES.indexOf(privacyReturnModeValue) !== -1) return privacyReturnModeValue;
     var mode = null;
     try { mode = sessionStorage.getItem(PRIVACY_RETURN_KEY); } catch (e) { /* ignore */ }
     return PRIVACY_RETURN_MODES.indexOf(mode) === -1 ? 'lists' : mode;
@@ -106,8 +109,8 @@
 
   // ─── Mobile section dropdown ─────────────────────────────────────────────
   function mobileNavLabel(mode) {
-    var keys = { lists: 'decks', notes: 'notes', analytics: 'dashboard', governance: 'aiGovernance' };
-    var fallbacks = { lists: 'Decks', notes: 'Notes', analytics: 'Insights', governance: 'AI Governance' };
+    var keys = { home: 'homeNav', lists: 'decks', notes: 'notes', analytics: 'dashboard', governance: 'homeAiGov', audit: 'auditNav', privacy: 'privacyPolicy' };
+    var fallbacks = { home: 'Home', lists: 'Decks', notes: 'Notes', analytics: 'Insights', governance: 'AI Gov', audit: 'Audit', privacy: 'Privacy Policy' };
     var key = keys[mode] || 'decks';
     var v = (window.__i18n__ && window.__i18n__.t) ? window.__i18n__.t(key) : null;
     return (v && v !== key) ? v : (fallbacks[mode] || 'Decks');
@@ -118,12 +121,18 @@
     var btn = document.getElementById('mobile-nav-btn');
     var menu = document.getElementById('mobile-nav-menu');
     if (!label || !btn || !menu) return;
-    var mode = window.getState ? (window.getState().viewMode || 'lists') : 'lists';
+    var hashModes = { '#/home': 'home', '#/decks': 'lists', '#/notes': 'notes', '#/insights': 'analytics', '#/ai-governance': 'governance', '#/audit': 'audit', '#/privacy-policy': 'privacy' };
+    var itemMatch = window.location.hash.match(/^#\/(decks|notes)\//);
+    var mode = itemMatch ? (itemMatch[1] === 'notes' ? 'notes' : 'lists')
+      : (hashModes[window.location.hash] || (window.getState ? (window.getState().viewMode || 'lists') : 'lists'));
     label.textContent = mobileNavLabel(mode);
     var aria = (window.__i18n__ && window.__i18n__.t) ? window.__i18n__.t('govNavLabel') : null;
     btn.setAttribute('aria-label', (aria && aria !== 'govNavLabel') ? aria : 'Section menu');
     menu.querySelectorAll('.mobile-nav-item[data-mode]').forEach(function (item) {
-      item.classList.toggle('active', item.dataset.mode === mode);
+      var selected = item.dataset.mode === mode;
+      item.classList.toggle('active', selected);
+      if (selected) item.setAttribute('aria-current', 'page');
+      else item.removeAttribute('aria-current');
     });
   }
 
@@ -472,6 +481,7 @@
     if(folder)folder.textContent=libraryText('libNewFolder','New Folder');
     if(imp)imp.textContent=libraryText('libImportFile','Import file');
     if(btn.dataset.wired)return;
+    var cleanBtn=btn.cloneNode(true);btn.replaceWith(cleanBtn);btn=cleanBtn;
     btn.dataset.wired='true';
     btn.addEventListener('click',function(e){
       e.stopPropagation();
@@ -536,6 +546,9 @@
     var kind = mode === 'notes' ? 'note' : 'deck';
     org.folders.forEach(function(f){f.kind=folderKind(f);});
     syncExpandedFolders(org,kind);
+    var addSlot=document.getElementById('library-add-folder-slot');
+    if(addSlot && !addSlot.firstChild){var add=document.createElement('button');add.type='button';add.className='library-add-folder';add.title='New folder';add.setAttribute('aria-label','New folder');var icon=document.createElement('span');icon.className='library-folder-icon';icon.appendChild(folderSvg());var plus=document.createElement('span');plus.className='library-folder-plus';plus.textContent='+';icon.appendChild(plus);add.appendChild(icon);add.addEventListener('click',function(){var nf=document.getElementById('library-new-folder');if(nf)nf.click();});addSlot.appendChild(add);}
+    var staleNewItem=document.getElementById('library-new-item');if(staleNewItem)staleNewItem.remove();
     syncLibraryNewAction(mode);
     var moveChoices=document.getElementById('library-move-choices');
     if(moveChoices && !moveChoices.hidden && librarySelected.size > 0){
@@ -1112,7 +1125,17 @@
     if (privacyLink) {
       privacyLink.addEventListener('click', function (e) {
         e.preventDefault();
+        // Capture where the user actually is from the visible mode
+        // and hash, not only state: on Home the two can diverge
+        // (state still 'lists' while data-view-mode is 'home'),
+        // which sent Back to Decks. Remember after setMode so
+        // setMode's state-based capture cannot overwrite this.
+        var visibleMode = document.body.getAttribute('data-view-mode');
+        var fromMode = window.location.hash === '#/home' ? 'home'
+          : (PRIVACY_RETURN_MODES.indexOf(visibleMode) !== -1 ? visibleMode
+            : window.getState().viewMode);
         setMode('privacy');
+        rememberPrivacyReturnMode(fromMode);
       });
     }
 
@@ -1120,7 +1143,20 @@
     var privacyBackBtn = document.getElementById('privacy-back-btn');
     if (privacyBackBtn) {
       privacyBackBtn.addEventListener('click', function () {
-        setMode(privacyReturnMode());
+        var returnMode = privacyReturnMode();
+        setMode(returnMode);
+        if (returnMode === 'home') {
+          if (window.storage) window.storage.set('viewMode', 'home');
+          try { window.history.replaceState(null, '', '#/home'); } catch (e) { /* hash stays */ }
+          if (window.setState) window.setState({ viewMode: 'home', noteActive: false });
+        }
+        applyMode();
+        if (returnMode === 'home') {
+          // Home visibility keys off data-view-mode; force it last
+          // so a state/attribute divergence cannot keep Home hidden.
+          document.documentElement.setAttribute('data-view-mode', 'home');
+          document.body.setAttribute('data-view-mode', 'home');
+        }
       });
     }
 
@@ -1185,7 +1221,7 @@
   // ─── Mode switching ──────────────────────────────────────────────────────
   function setMode(mode) {
     var state = window.getState();
-    if (state.viewMode === mode) return;
+    if (state.viewMode === mode) { applyMode(); return; }
 
     if (mode === 'privacy') rememberPrivacyReturnMode(state.viewMode);
 
@@ -1224,6 +1260,14 @@
 
     document.documentElement.setAttribute('data-view-mode', mode);
     document.body.setAttribute('data-view-mode', mode);
+
+    // The onboarding hint is hidden on Home by CSS; Privacy had no
+    // such rule, so it covered the Back button on mobile.
+    var hint = document.getElementById('onboarding-hint');
+    var hintBackdrop = document.getElementById('onboarding-backdrop');
+    var hideHint = mode === 'home' || mode === 'privacy';
+    if (hint) hint.style.display = hideHint ? 'none' : '';
+    if (hintBackdrop) hintBackdrop.style.display = hideHint ? 'none' : '';
 
     document.querySelectorAll('.seg-btn[data-mode]').forEach(function (b) {
       if (b.dataset.mode) {
@@ -1313,6 +1357,7 @@
   }
 
   // Force dropdown to update text when language changes
+  window.addEventListener('hashchange', syncMobileNav);
   window.addEventListener('language-changed', function() {
     refreshDropdown();
     syncMobileNav();

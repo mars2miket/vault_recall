@@ -44,7 +44,7 @@ async function setup(page, state) {
 test('two warnings then one RPC call', async ({ page }) => {
   const state = { rpc: 0 };
   await setup(page, state);
-  await page.goto('/');
+  await page.goto('/#/decks');
   await page.locator('#settings-toggle').click();
   await expect(page.locator('#delete-my-data')).toBeVisible();
   await page.locator('#delete-my-data').click();
@@ -69,7 +69,7 @@ test('two warnings then one RPC call', async ({ page }) => {
 test('cancelling either warning deletes nothing', async ({ page }) => {
   const state = { rpc: 0 };
   await setup(page, state);
-  await page.goto('/');
+  await page.goto('/#/decks');
   await page.locator('#settings-toggle').click();
   await page.locator('#delete-my-data').click();
   await page.locator('#confirm-modal-ok').click();

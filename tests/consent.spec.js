@@ -78,7 +78,7 @@ async function mockSupabase(page, consentRow, calls) {
 }
 
 async function boot(page) {
-  await page.goto('/');
+  await page.goto('/#/decks');
   // Dismiss first-visit onboarding when reachable. If the consent modal
   // covers it, do not block: consent is the interaction under test.
   const dismissOnboarding = page.locator('#onboarding-dismiss');
