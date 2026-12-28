@@ -217,7 +217,7 @@ test('AI Token Usage provider names show and expanded dropdown opens', async ({ 
     await page.locator('.lang-opt[data-lang="vi"]').click();
 
     await expect(hint.locator('.gov-hint-text')).toContainText('Mới: xem cách AI được quản trị');
-    await expect(hint.locator('.gov-hint-btn')).toHaveText('Xem Quản trị AI');
+    await expect(hint.locator('.gov-hint-btn')).toHaveText('Xem Quản trị');
     await expect(hint.locator('.gov-hint-dismiss')).toHaveText('Không hiện nữa');
   });
 });
@@ -225,7 +225,7 @@ test('AI Token Usage provider names show and expanded dropdown opens', async ({ 
 test.describe('Mobile link row and shield', () => {
   test.use({ viewport: { width: 390, height: 844 } });
 
-  test('tabs hide, row shows five student links, shield holds AI Gov for guests, governance opens', async ({ page }) => {
+  test('tabs hide, row shows five student links, shield holds Governance for guests, governance opens', async ({ page }) => {
     await boot(page);
     await expect(page.locator('#seg-toggle')).toBeHidden();
     const row = page.locator('.mobile-nav-row .mobile-nav-item:visible');
@@ -240,7 +240,7 @@ test.describe('Mobile link row and shield', () => {
     await expect(menu).toBeVisible();
     const menuLabels = (await menu.locator('.mobile-nav-item:visible').allTextContents())
       .map((t) => t.replace('✓', '').trim());
-    expect(menuLabels).toEqual(['AI Gov']);
+    expect(menuLabels).toEqual(['Governance']);
     await expect(page.locator('#mobile-nav-audit')).toBeHidden();
     await expect(page.locator('#mobile-nav-review')).toBeHidden();
     await menu.locator('.mobile-nav-item[data-mode="governance"]').click();

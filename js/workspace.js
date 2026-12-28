@@ -1451,3 +1451,57 @@
   window.initWorkspaceToggle = initWorkspaceToggle;
   window.setViewMode = setMode;
 })();
+// Study-app homepage example: flashcard flip, sample quiz, and
+// See how it works scroll. Step color animation stays in
+// homepage.js via the existing [data-home-step] hooks.
+(function () {
+  'use strict';
+  var card = document.getElementById('home-flashcard');
+  if (card) {
+    card.addEventListener('click', function () {
+      var flipped = card.getAttribute('aria-pressed') === 'true';
+      card.setAttribute('aria-pressed', String(!flipped));
+      card.setAttribute('aria-label', !flipped
+        ? 'Flashcard. Back: Paris. Activate to flip back to the front.'
+        : 'Flashcard. Front: France. Activate to flip and see the back.');
+    });
+  }
+  var options = document.querySelectorAll('#home-quiz-options button');
+  var result = document.getElementById('home-quiz-result');
+  function localeText(key, fallback) {
+    var lang = document.documentElement.lang || 'en';
+    var dict = (window.__LOCALES__ && (window.__LOCALES__[lang] || window.__LOCALES__.en)) || {};
+    return dict[key] || fallback;
+  }
+  Array.prototype.forEach.call(options, function (btn) {
+    btn.addEventListener('click', function () {
+      if (btn.getAttribute('data-correct') === 'true') {
+        Array.prototype.forEach.call(options, function (b) {
+          b.classList.remove('is-wrong');
+          b.disabled = b !== btn;
+        });
+        btn.classList.add('is-right');
+        if (result) result.textContent = localeText('homeQuizRight',
+          'Right — Tokyo. That is the back of the Japan row, checked.');
+      } else {
+        btn.classList.add('is-wrong');
+        if (result) result.textContent = localeText('homeQuizWrong',
+          'Not that one. Try again — the answer is in the list.');
+      }
+    });
+  });
+  var seeHow = document.getElementById('home-see-how');
+  if (seeHow) {
+    seeHow.addEventListener('click', function () {
+      var how = document.getElementById('home-how');
+      if (how) how.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    });
+  }
+  var helpBtn = document.getElementById('home-help-btn');
+  if (helpBtn) {
+    helpBtn.addEventListener('click', function () {
+      var toggle = document.getElementById('help-toggle');
+      if (toggle) toggle.click();
+    });
+  }
+})();

@@ -1723,6 +1723,18 @@ input:focus {
   cursor: pointer;
   border-radius: 8px;
 }
+/* Hide the browser's native password reveal/autofill eyes (Edge
+   ::-ms-reveal, WebKit credentials buttons) so only the app's own
+   eye button shows; sometimes both appeared side by side. */
+.password-field .ctrl-input::-ms-reveal,
+.password-field .ctrl-input::-ms-clear { display: none; }
+.password-field .ctrl-input::-webkit-credentials-auto-fill-button,
+.password-field .ctrl-input::-webkit-strong-password-auto-fill-button {
+  visibility: hidden;
+  pointer-events: none;
+  position: absolute;
+  right: 0;
+}
 .password-eye-btn:hover { color: var(--text-primary); }
 .password-eye-btn .icon-eye-off { display: none; }
 .password-eye-btn[aria-pressed="true"] .icon-eye { display: none; }
@@ -3136,3 +3148,226 @@ a.library-item-main{text-decoration:none;font-family:inherit}
    below the scrolling homepage content. */
 [data-view-mode="home"] .input-workspace{padding-bottom:0}
 [data-view-mode="home"] .workspace-footer-link{margin-top:0;padding:18px clamp(20px,5vw,72px) 20px}
+
+/* ═══════════════ Study-app homepage (2026-12-26) ═══════════════
+   Decks first: list becomes flashcards and a quiz. No governance
+   or AI featured here. Extra side padding on the middle content
+   and hero only; header and footer padding unchanged. */
+[data-view-mode="home"] #home-workspace{padding-left:clamp(32px,7vw,80px);padding-right:clamp(32px,7vw,80px)}
+.home-signin-btn{display:inline-flex;align-items:center;justify-content:center;width:36px;height:36px;padding:0;text-decoration:none;color:var(--text-primary)}
+.home-signin-btn:hover{color:var(--accent-mid)}
+.home-hero{grid-template-columns:1fr 1.08fr;gap:52px;padding-left:clamp(12px,3.5vw,48px);padding-right:clamp(12px,3.5vw,48px);overflow:hidden}
+/* Faint network-head artwork on the LEFT, behind the words only,
+   faded out before the list, flashcard, and quiz on the right.
+   The mask gradient is written pre-flip: scaleX(-1) mirrors it,
+   so the artwork is strongest at the left edge. */
+.home-hero::after{content:"";position:absolute;top:0;bottom:0;left:-8%;width:62%;pointer-events:none;z-index:0;
+  background:url(../assets/hero-network.webp) no-repeat center 56%/cover;
+  transform:scaleX(-1);opacity:.16;
+  -webkit-mask-image:linear-gradient(90deg,transparent 0%,rgba(0,0,0,.35) 42%,#000 78%);
+  mask-image:linear-gradient(90deg,transparent 0%,rgba(0,0,0,.35) 42%,#000 78%)}
+[data-theme="dark"] .home-hero::after{opacity:.42;mix-blend-mode:screen}
+.home-hero-copy,.home-transform{position:relative;z-index:1}
+.home-kicker{letter-spacing:.02em;text-transform:none;font-size:14px;font-weight:600}
+.home-headline{font-size:clamp(26px,2.5vw,34px);line-height:1.22;font-weight:600}
+.home-actions{margin-top:20px}
+button.home-text-link{font:inherit;font-size:15px;font-weight:600}
+.home-trust{margin-top:40px;padding-top:24px;border-top:1px solid var(--border-color)}
+.home-trust li{display:inline-flex;gap:8px;align-items:center}
+.home-trust li::before{content:"✓";color:var(--home-step-green,#087f63);font-weight:700}
+.home-transform{display:grid;grid-template-columns:1fr 34px 1fr;gap:10px;align-items:center;min-width:0}
+.home-panel-label{font-size:12px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;color:var(--accent-mid);margin:0 0 8px}
+.home-sheet{background:var(--bg-surface);color:var(--text-primary);border:1px solid var(--border-color);border-radius:16px;padding:18px 18px 12px;box-shadow:var(--home-panel-shadow)}
+.home-sheet h2{font-size:16px;font-weight:600;margin:0 0 12px}
+.home-sheet table{width:100%;border-collapse:collapse;font-size:15px}
+.home-sheet th{font-size:12px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;color:var(--accent-mid);text-align:left;padding:0 8px 8px 0;border-bottom:2px solid var(--border-color)}
+.home-sheet td{padding:9px 8px 9px 0;border-bottom:1px solid var(--border-color)}
+.home-sheet tr:last-child td{border-bottom:0}
+.home-sheet td:first-child{font-weight:600}
+.home-sheet tr.is-used td{background:var(--home-panel-bg)}
+.home-arrow{display:flex;align-items:center;justify-content:center;color:var(--accent-mid)}
+.home-outputs{display:grid;gap:16px;min-width:0}
+.home-flashcard{position:relative;display:block;width:100%;padding:0;border:0;background:none;perspective:900px;text-align:left;cursor:pointer}
+.home-flash-inner{position:relative;display:block;min-height:128px;transform-style:preserve-3d;transition:transform .55s cubic-bezier(.3,.7,.3,1)}
+.home-flashcard[aria-pressed="true"] .home-flash-inner{transform:rotateY(180deg)}
+.home-flash-face{position:absolute;inset:0;display:flex;flex-direction:column;justify-content:center;gap:6px;border-radius:16px;padding:18px 20px;backface-visibility:hidden;-webkit-backface-visibility:hidden;box-shadow:var(--home-panel-shadow)}
+.home-flash-front{background:linear-gradient(150deg,#7c5ce0,#5b3cc4);color:#fff}
+.home-flash-back{background:#e9f9f2;color:#0b3d2c;transform:rotateY(180deg)}
+.home-face-tag{font-size:12px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;opacity:.75}
+.home-face-word{font-size:25px;font-weight:700;line-height:1.15}
+.home-face-hint{font-size:14px;opacity:.8}
+.home-quiz{background:var(--bg-surface);color:var(--text-primary);border:1px solid var(--border-color);border-radius:16px;padding:18px 20px;box-shadow:var(--home-panel-shadow)}
+.home-quiz p{margin:0 0 12px;font-size:16px;line-height:1.45}
+.home-quiz-options{display:grid;gap:8px}
+.home-quiz-options button{appearance:none;border:1.5px solid var(--border-strong,var(--border-color));background:var(--bg-surface);color:var(--text-primary);border-radius:10px;padding:9px 14px;text-align:left;font:inherit;font-size:15px;font-weight:500;display:flex;align-items:center;gap:10px;cursor:pointer}
+.home-quiz-options button:hover:not(:disabled){border-color:var(--accent-mid)}
+.home-quiz-mark{margin-left:auto;font-weight:700;visibility:hidden}
+.home-quiz-options button.is-right{background:#e2f5ee;border-color:#087f63;color:#0b3d2c}
+.home-quiz-options button.is-right .home-quiz-mark{visibility:visible;color:#087f63}
+.home-quiz-options button.is-wrong{background:#fdecea;border-color:#b42318;color:#5f130d}
+.home-quiz-options button.is-wrong .home-quiz-mark{visibility:visible;color:#b42318}
+.home-quiz .home-quiz-result{margin:12px 0 0;font-size:14px;line-height:1.5;color:var(--text-muted);min-height:1.4em}
+/* One list, two ways to study it: only each Step label and its
+   headline cycle neutral, red, yellow, green; body stays muted. */
+.home-steps{grid-template-columns:repeat(3,1fr);gap:28px}
+.home-steps li{display:block;opacity:1;color:var(--text-muted)}
+.home-steps li.is-lit{color:var(--text-muted)}
+.home-step-num{display:block;width:auto;height:auto;border:0;border-radius:0;background:none;font-size:14px;font-weight:700;letter-spacing:.04em;color:var(--accent-mid);margin:0 0 8px;transition:color .45s ease}
+.home-steps h3{color:var(--text-primary);font-size:17px;margin:0 0 8px;transition:color .45s ease}
+.home-steps p{font-size:15px;line-height:1.6}
+.home-steps li.is-red .home-step-num,.home-steps li.is-red h3{color:var(--home-step-red)}
+.home-steps li.is-yellow .home-step-num,.home-steps li.is-yellow h3{color:var(--home-step-yellow)}
+.home-steps li.is-green .home-step-num,.home-steps li.is-green h3{color:var(--home-step-green)}
+.home-steps li.is-green .home-step-num{transform:none}
+/* Sticky Privacy Policy footer bar on Home. */
+[data-view-mode="home"] .workspace-footer-link{position:sticky;bottom:0;z-index:5;background:var(--bg-surface);border-top:1px solid var(--border-color)}
+@media (prefers-reduced-motion:reduce){.home-flash-inner{transition:none}.home-step-num,.home-steps h3{transition:none}}
+
+/* Study homepage desktop hero fixes (2026-12-26, round 4):
+   Root cause of the vertical line: it was never the gradient
+   tint (that layer, #home-workspace::before, already starts at
+   the left edge of the full-width scroll container). The line
+   was the left edge of the network-head artwork itself. The
+   artwork is a dark rectangle, and its mask was fully opaque
+   at that edge (scaleX(-1) mirrors the mask, so the written
+   fade landed on the right), so the rectangle started abruptly
+   wherever left:% put it. Moving left:% only moved the line.
+   Fix: artwork flush to the hero's left edge (the hero box
+   already starts at viewport x=0 via the negative margin
+   cancelling #home-workspace's side padding, layout.css having
+   no other offset on Home: sidebar hidden, input-workspace
+   padding zeroed), with a radial mask that fades the artwork
+   out on every edge, so there is no rectangle edge anywhere.
+   Mask centre is written pre-flip: 65% mirrors to 35% visually,
+   putting the head behind the headline words. Content position
+   is round 1 exactly; hero still touches the "One list"
+   section. Desktop only; mobile layout unchanged. */
+@media (min-width:921px){
+  [data-view-mode="home"] .home-hero{
+    width:calc(100% + clamp(32px,7vw,80px));
+    max-width:none;
+    margin-left:calc(-1 * clamp(32px,7vw,80px));
+    margin-right:0;
+    padding-left:calc(clamp(32px,7vw,80px) + clamp(12px,3.5vw,48px));
+    padding-bottom:36px}
+  [data-view-mode="home"] .home-review{margin-top:0;scroll-margin-bottom:110px}
+  /* Clearance so the last content scrolls clear of the sticky
+     Privacy Policy footer bar instead of ending underneath it. */
+  [data-view-mode="home"] #home-workspace{padding-bottom:110px}
+  .home-hero::after{left:0;width:62%;
+    -webkit-mask-image:radial-gradient(ellipse 75% 95% at 65% 50%,#000 50%,transparent 98%);
+    mask-image:radial-gradient(ellipse 75% 95% at 65% 50%,#000 50%,transparent 98%)}
+}
+
+/* Study homepage footer single tone (2026-12-26, round 5):
+   Root cause of the two-tone footer: .workspace-footer-link is
+   NOT inside the scrolling #home-workspace; it is a sibling
+   below it in .input-workspace (flex column, gap:12px,
+   background var(--bg-app)). That 12px gap showed the gray app
+   background as a band between the scroll area and the white
+   Privacy Policy bar. Round 4's 110px bottom clearance inside
+   the scroll area added more gray empty space at the end, and
+   was never needed: the footer sits below the scroll container
+   and cannot overlay its content. Fix: no flex gap on Home,
+   footer flush under the scroll area in one surface tone, and
+   normal bottom padding so content ends cleanly above it. */
+[data-view-mode="home"] .input-workspace{gap:0;background:var(--bg-app)}
+[data-view-mode="home"] .workspace-footer-link{margin:0;background:var(--bg-surface)}
+@media (min-width:921px){
+  [data-view-mode="home"] #home-workspace{padding-bottom:32px}
+  [data-view-mode="home"] .home-review{scroll-margin-bottom:32px}
+}
+
+/* Study homepage hero image position (2026-12-26, round 6):
+   Head sat at the left edge with the face profile cut off.
+   Artwork box moved right (left:0 -> 12%, width 62% -> 50%)
+   so the image itself starts at or right of the text
+   column's left edge (about 10% of hero width in Mike's
+   screenshot) and sits behind the words only, head centre
+   behind the headline. Mask centre written pre-flip at 65%
+   mirrors to 35% of the box, about 30% of hero width. Mask also fades
+   out sooner (#000 35%, transparent 85%) so the artwork is
+   fully gone before any box edge: no rectangle edge, no
+   vertical line. Tint gradient widened and softened
+   (ellipse 90% 70%, transparent 85%) to remove the faint
+   vertical tint edge right of the headline. Desktop only;
+   content position, footer, and mobile unchanged. */
+@media (min-width:921px){
+  .home-hero::after{left:12%;width:50%;
+    -webkit-mask-image:radial-gradient(ellipse 68% 92% at 65% 50%,#000 35%,transparent 85%);
+    mask-image:radial-gradient(ellipse 68% 92% at 65% 50%,#000 35%,transparent 85%)}
+  [data-view-mode="home"] #home-workspace::before{
+    background:radial-gradient(ellipse 90% 70% at 0% 0%,var(--home-hero-glow),transparent 85%)}
+}
+
+/* Study homepage hero edge (2026-12-26, round 7, render-verified):
+   Reproduced headless at 1920x1080 from Mike's full styles/assets/
+   index: hero x=0 w=1840, text column x=128, artwork box left=221px
+   w=920px. Pixel scan showed a hard jump at x=221 (e.g. y=350:
+   rgb(229,233,239) -> rgb(207,209,220) in one pixel). Cause: the
+   radial mask alone never reaches transparent before the box edge.
+   Mask centre mirrors to 35% of the box (x=543), radius-x is 68%
+   of 920 = 626px, so at the box's left edge the gradient is only
+   ~51% along, still ~68% opaque; the dark artwork rectangle starts
+   abruptly there. Same at the right edge (box ends x=1141, past
+   the list/card/quiz column starting x=955).
+   Fix: intersect the radial mask with horizontal and vertical
+   linear fades, so artwork alpha is 0 at every box edge. The
+   horizontal fade is written pre-flip (scaleX(-1) mirrors it):
+   written transparent 25% / full 42%-90% / transparent 100%
+   renders as visual full 10%-58%, gone by 75% of the box. Visible
+   artwork starts right of x=221 (right of the text column's left
+   edge x=128, behind the words only) and is fully gone by ~x=911,
+   before the list/flashcard/quiz at x=955. No box move, content,
+   footer, and mobile unchanged. */
+@media (min-width:921px){
+  .home-hero::after{
+    -webkit-mask-image:
+      radial-gradient(ellipse 68% 92% at 65% 50%,#000 35%,transparent 85%),
+      linear-gradient(90deg,transparent 25%,#000 42%,#000 90%,transparent 100%),
+      linear-gradient(180deg,transparent 0%,#000 8%,#000 92%,transparent 100%);
+    -webkit-mask-composite:source-in,source-in;
+    mask-image:
+      radial-gradient(ellipse 68% 92% at 65% 50%,#000 35%,transparent 85%),
+      linear-gradient(90deg,transparent 25%,#000 42%,#000 90%,transparent 100%),
+      linear-gradient(180deg,transparent 0%,#000 8%,#000 92%,transparent 100%);
+    mask-composite:intersect}
+}
+
+/* Study homepage hero image (2026-12-27, round 8, render-verified):
+   Mike: border fine, but dark shadow behind the text unwanted and
+   the network-head image barely visible; make it stand out a
+   little more, move it slightly right, without moving any border
+   over. Two layers made the dark blob: the --home-hero-glow
+   radial tint on #home-workspace::before, and the artwork's own
+   dark navy background (hero-network.webp averages about
+   rgb(16,18,66)) showing through at opacity .16, so raising
+   opacity alone would only darken the blob while its pale lines
+   stayed faint. Fix, desktop only: glow tint removed; artwork
+   inverted and hue-rotated so its background goes pale and its
+   lines go violet-blue, opacity .16 -> .48; box moved right
+   left:12% -> 15% (x=221 -> 276 at 1920, width still 920px).
+   Round 7 mask kept, with the horizontal fade tightened
+   (written transparent 32%, full 48%-90%, transparent 100%;
+   pre-flip, so visually full to 52% of the box and alpha 0 by
+   68%, x~902) so artwork is fully gone before the
+   list/flashcard/quiz column at x=955 and alpha is still 0 at
+   every box edge: no border, no vertical line. Dark theme keeps
+   its round 7 treatment (no invert, screen blend). Content,
+   footer, password eye fix, and mobile unchanged. */
+@media (min-width:921px){
+  [data-view-mode="home"] #home-workspace::before{background:none}
+  .home-hero::after{left:15%;opacity:.48;
+    filter:invert(1) hue-rotate(190deg) saturate(1.3);
+    -webkit-mask-image:
+      radial-gradient(ellipse 68% 92% at 65% 50%,#000 35%,transparent 85%),
+      linear-gradient(90deg,transparent 32%,#000 48%,#000 90%,transparent 100%),
+      linear-gradient(180deg,transparent 0%,#000 8%,#000 92%,transparent 100%);
+    -webkit-mask-composite:source-in,source-in;
+    mask-image:
+      radial-gradient(ellipse 68% 92% at 65% 50%,#000 35%,transparent 85%),
+      linear-gradient(90deg,transparent 32%,#000 48%,#000 90%,transparent 100%),
+      linear-gradient(180deg,transparent 0%,#000 8%,#000 92%,transparent 100%);
+    mask-composite:intersect}
+  [data-theme="dark"] .home-hero::after{opacity:.42;filter:none}
+}

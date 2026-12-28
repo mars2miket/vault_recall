@@ -382,13 +382,13 @@ test('public governance shows Production totals only, no details', async ({ page
   await expect(workspace).not.toContainText('Expert Reviewer');
 });
 
-test('help wording leads with the trusted record line', async ({ page }) => {
+test('help wording leads with the study deck line', async ({ page }) => {
   await page.goto('/#/decks');
   const hint = page.locator('#onboarding-hint');
   await expect(hint).toContainText(
-    'Vault Recall helps you capture knowledge, verify it with experts and governed AI, and keep a trusted record of decisions.');
+    'Create your own deck and Vault Recall automatically converts it into flashcards and a self-paced quiz. Your notes stay alongside your decks.');
   await expect(hint).toContainText(
-    'Build decks, get them expert-reviewed, and study with confidence. Turn any two-column list into a study deck.');
+    'Create a deck in Decks, or import your own two-column list. Add a term and definition to each row.');
 });
 
 

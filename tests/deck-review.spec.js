@@ -747,8 +747,8 @@ test('main header stays usable in Review, Help shows and dismisses', async ({ pa
   await page.locator('#help-toggle').click();
   await expect(page.locator('#onboarding-hint')).toBeVisible();
   await expect(page.locator('#onboarding-hint')).toContainText(
-    'Build decks, get them expert-reviewed, and study with confidence. ' +
-    'Turn any two-column list into a study deck.');
+    'Create your own deck and Vault Recall automatically converts it into ' +
+    'flashcards and a self-paced quiz.');
   await expect.poll(() => page.evaluate(() =>
     document.getElementById('onboarding-hint').parentNode === document.body)).toBe(true);
   await page.locator('#onboarding-dismiss').click();
@@ -880,6 +880,8 @@ test('playback hides in Review, Back and Close are consistent on every screen', 
   await page.locator('#deck-review-open-btn').click();
   await expect(page.locator('#deck-review-modal')).toHaveClass(/visible/);
   await expect(bar).toBeHidden();
+  await closeBtn.evaluate((el) => el.scrollIntoView({ block: 'center' }));
+  await expect(closeBtn).toBeVisible();
   await closeBtn.click();
   await expect(page.locator('#deck-review-modal')).not.toHaveClass(/visible/);
   await expect(bar).toBeVisible();

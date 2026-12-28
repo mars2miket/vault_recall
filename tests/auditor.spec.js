@@ -259,5 +259,5 @@ test('mobile link row and shield popup open with Audit and Review', async ({ pag
   await expect(menu).toBeVisible();
   const menuLabels = (await menu.locator('.mobile-nav-item:visible').allTextContents())
     .map((t) => t.replace('✓', '').replace(/\d+$/, '').trim());
-  expect(menuLabels).toEqual(['AI Gov', 'Audit', 'Review']);
+  expect(menuLabels).toEqual(['Governance', 'Audit', 'Review']);
 });
