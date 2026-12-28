@@ -3371,3 +3371,59 @@ button.home-text-link{font:inherit;font-size:15px;font-weight:600}
     mask-composite:intersect}
   [data-theme="dark"] .home-hero::after{opacity:.42;filter:none}
 }
+
+/* Mobile hero left border + nav underline (2026-12-27, round 9,
+   render-verified): Mike, desktop good, mobile has a dark border
+   on the left of the hero. Reproduced headless 390x844: hero
+   x=20 w=350, copy x=32. Pixel jump at x=20 (y=100: rgb(211,214,223)
+   -> rgb(187,190,204); y=400: rgb(238,241,246) -> rgb(211,214,224)).
+   Cause: round 8 removed the glow tint and inverted the artwork
+   at min-width:921px only. On mobile the artwork box sits at
+   left:-20% (responsive.css, loaded after this file) with the
+   original linear mask, which scaleX(-1) mirrors to fully opaque
+   at the visual left, so the dark navy artwork rectangle is
+   clipped abruptly by the hero's overflow:hidden at x=20; the
+   --home-hero-glow tint also still darkens the top-left.
+   Fix, mobile only, same treatment as desktop round 8: glow
+   removed; artwork inverted and hue-rotated (pale background,
+   violet-blue lines) at opacity .38; box flush left:0 width:85%
+   with radial + horizontal + vertical mask intersect, alpha 0 at
+   every box edge, so no border and no dark blob. Selector carries
+   [data-view-mode="home"] to outrank responsive.css left/width/
+   opacity. Dark theme keeps its screen-blend treatment.
+   Nav underline: desktop sliding bar and Governance/Audit
+   underlines slow from .35s to .55s eased; mobile link and
+   shield underlines now always render at scaleX(0) and grow to
+   scaleX(1) on .active with the same transition, instead of
+   appearing instantly. Absolute-positioned, so nav geometry is
+   unchanged. Reduced motion: no transition. Content, footer,
+   password eye fix, and desktop hero unchanged. */
+@media (max-width:920px){
+  [data-view-mode="home"] #home-workspace::before{background:none}
+  [data-view-mode="home"] .home-hero::after{left:0;width:85%;opacity:.38;
+    filter:invert(1) hue-rotate(190deg) saturate(1.3);
+    -webkit-mask-image:
+      radial-gradient(ellipse 75% 70% at 65% 38%,#000 35%,transparent 85%),
+      linear-gradient(90deg,transparent 25%,#000 45%,#000 90%,transparent 100%),
+      linear-gradient(180deg,transparent 0%,#000 6%,#000 94%,transparent 100%);
+    -webkit-mask-composite:source-in,source-in;
+    mask-image:
+      radial-gradient(ellipse 75% 70% at 65% 38%,#000 35%,transparent 85%),
+      linear-gradient(90deg,transparent 25%,#000 45%,#000 90%,transparent 100%),
+      linear-gradient(180deg,transparent 0%,#000 6%,#000 94%,transparent 100%);
+    mask-composite:intersect}
+  [data-theme="dark"] [data-view-mode="home"] .home-hero::after,
+  [data-view-mode="home"][data-theme="dark"] .home-hero::after{opacity:.3;filter:none}
+}
+.seg-underline.is-ready{
+  transition:left .55s cubic-bezier(.22,1,.36,1),width .55s cubic-bezier(.22,1,.36,1),opacity .3s ease}
+.topbar-actions .seg-btn::after{
+  transition:transform .55s cubic-bezier(.22,1,.36,1)}
+.mobile-nav-link::after,.mobile-nav-shield::after{
+  content:"";position:absolute;left:0;right:0;bottom:0;height:3px;
+  border-radius:3px;background:#8b7cff;transform:scaleX(0);
+  transform-origin:left;transition:transform .55s cubic-bezier(.22,1,.36,1)}
+.mobile-nav-link.active::after,.mobile-nav-shield.active::after{transform:scaleX(1)}
+@media (prefers-reduced-motion:reduce){
+  .seg-underline.is-ready,.topbar-actions .seg-btn::after,
+  .mobile-nav-link::after,.mobile-nav-shield::after{transition:none}}
