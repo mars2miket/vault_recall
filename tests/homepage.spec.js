@@ -7,8 +7,8 @@
 // desktop nav is visible in every project.
 import { test, expect } from '@playwright/test';
 
-const GUEST_NAV = ['Home', 'Decks', 'Notes', 'Q Bank', 'Insights', 'Governance'];
-const MOBILE_ROW = GUEST_NAV.slice(0, 5);
+const GUEST_NAV = ['Home', 'Decks', 'Notes', 'Q Bank', 'Insights'];
+const MOBILE_ROW = GUEST_NAV;
 
 function isMobile(page) {
   const size = page.viewportSize();
@@ -16,22 +16,10 @@ function isMobile(page) {
 }
 
 async function expectMobileGuestNav(page) {
-  // Student links stay in the row; Governance sits behind the shield.
-  // Audit and Review are role-only and stay hidden for guests.
   const row = page.locator('.mobile-nav-row .mobile-nav-item:visible');
   const labels = (await row.allTextContents()).map((t) => t.trim());
   expect(labels).toEqual(MOBILE_ROW);
-  await expect(page.locator('#mobile-nav-menu')).toBeHidden();
-  await page.locator('#mobile-nav-shield').click();
-  await expect(page.locator('#mobile-nav-shield'))
-    .toHaveAttribute('aria-expanded', 'true');
-  const menuItems = page.locator('#mobile-nav-menu .mobile-nav-item:visible');
-  const menuLabels = (await menuItems.allTextContents())
-    .map((t) => t.replace('✓', '').trim());
-  expect(menuLabels).toEqual(['Governance']);
-  await expect(page.locator('#mobile-nav-audit')).toBeHidden();
-  await expect(page.locator('#mobile-nav-review')).toBeHidden();
-  await page.keyboard.press('Escape');
+  await expect(page.locator('#mobile-nav-shield')).toBeHidden();
   await expect(page.locator('#mobile-nav-menu')).toBeHidden();
 }
 
@@ -54,7 +42,7 @@ test.describe('homepage', () => {
     } else {
       const nav = page.locator('.desktop-study-nav .seg-btn:visible, .topbar-actions .seg-btn:visible');
       const labels = (await nav.allTextContents()).map((t) => t.trim());
-      expect(labels.slice(0, 6)).toEqual(GUEST_NAV);
+      expect(labels.slice(0, 5)).toEqual(GUEST_NAV);
       // Audit is role-only: present in the DOM, hidden for guests.
       await expect(page.locator('#audit-nav-btn')).toBeHidden();
     }

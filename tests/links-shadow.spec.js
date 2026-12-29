@@ -38,7 +38,6 @@ test('nav, breadcrumb, and tiles are links; plain clicks stay in place', async (
       decks: get('.seg-btn[data-mode="lists"]'),
       notes: get('.seg-btn[data-mode="notes"]'),
       insights: get('.seg-btn[data-mode="analytics"]'),
-      governance: get('.seg-btn[data-mode="governance"]'),
       review: get('#pending-review-badge'),
       home: get('#app-breadcrumbs .breadcrumb-crumb'),
       tile: get('.library-item-main'),
@@ -47,7 +46,6 @@ test('nav, breadcrumb, and tiles are links; plain clicks stay in place', async (
   expect(hrefs.decks).toEqual({ tag: 'A', href: '#/decks' });
   expect(hrefs.notes).toEqual({ tag: 'A', href: '#/notes' });
   expect(hrefs.insights).toEqual({ tag: 'A', href: '#/insights' });
-  expect(hrefs.governance).toEqual({ tag: 'A', href: '#/ai-governance' });
   expect(hrefs.review).toEqual({ tag: 'A', href: '#/review' });
   expect(hrefs.home).toEqual({ tag: 'A', href: '#/home' });
   expect(hrefs.tile.tag).toBe('A');

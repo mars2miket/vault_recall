@@ -157,7 +157,7 @@ async function openAudit(page) {
   await expect(page.locator('#audit-workspace')).toBeVisible();
 }
 
-test('auditor sees Audit between AI Governance and Review, searches live, and stays read-only', async ({ page }) => {
+test('auditor sees Audit before Review, searches live, and stays read-only', async ({ page }) => {
   const calls = [];
   await seed(page);
   await mockSupabase(page, calls, 'auditor');
@@ -175,12 +175,11 @@ test('auditor sees Audit between AI Governance and Review, searches live, and st
   // On mobile the topbar may wrap; DOM order is the contract there.
   const domOrder = await page.evaluate(() => {
     const nodes = [...document.querySelectorAll(
-      '.topbar-actions .governance-nav-btn, .topbar-actions #audit-nav-btn, .topbar-actions #pending-review-badge')];
+      '.topbar-actions #audit-nav-btn, .topbar-actions #pending-review-badge')];
     return nodes.map((n) => n.id || n.className);
   });
-  expect(domOrder[0]).toContain('governance');
-  expect(domOrder[1]).toBe('audit-nav-btn');
-  expect(domOrder[2]).toBe('pending-review-badge');
+  expect(domOrder[0]).toBe('audit-nav-btn');
+  expect(domOrder[1]).toBe('pending-review-badge');
 
   await openAudit(page);
   // Audit activity is logged but stays out of the default list.
@@ -259,5 +258,5 @@ test('mobile link row and shield popup open with Audit and Review', async ({ pag
   await expect(menu).toBeVisible();
   const menuLabels = (await menu.locator('.mobile-nav-item:visible').allTextContents())
     .map((t) => t.replace('✓', '').replace(/\d+$/, '').trim());
-  expect(menuLabels).toEqual(['Governance', 'Audit', 'Review']);
+  expect(menuLabels).toEqual(['Audit', 'Review']);
 });

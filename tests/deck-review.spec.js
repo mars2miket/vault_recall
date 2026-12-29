@@ -861,8 +861,7 @@ test('playback hides in Review, Back and Close are consistent on every screen', 
   await clickBack(page.locator('#deck-review-view-assigned [data-review-back]'));
   await expectClose();
   // Header-nav exit to AI Governance: bar stays hidden there.
-  await page.evaluate(() =>
-    document.querySelector('.top-sticky-bar .seg-btn[data-mode="governance"]').click());
+  await page.goto('/#/ai-governance');
   await expect(page.locator('#deck-review-modal')).not.toHaveClass(/visible/);
   await expect(bar).toBeHidden();
   // Insights keeps playback; Decks shows it again.
@@ -921,7 +920,7 @@ test('main view hashes track clicks and refresh restores Decks, Notes, Insights'
   await expect(crumbs.last()).toHaveText('Decks');
 
   // AI Governance hash still works alongside the main-view hashes.
-  await clickMode('governance');
+  await page.goto('/#/ai-governance');
   await expect.poll(hash).toBe('#/ai-governance');
   await clickMode('lists');
   await expect.poll(hash).toBe('#/decks');

@@ -106,7 +106,7 @@ test.describe('Desktop library', () => {
     await expect(page.locator('.desktop-study-nav')).toContainText('Decks');
     await expect(page.locator('.desktop-study-nav')).toContainText('Insights');
     await expect(page.locator('.desktop-study-nav')).not.toContainText('AI Governance');
-    await expect(page.locator('.governance-nav-btn')).toBeVisible();
+    await expect(page.locator('.governance-nav-btn')).toHaveCount(0);
     await expect(page.locator('#library-sidebar')).toBeVisible();
     await expect(page.locator('.vs-dd')).toBeHidden();
 
