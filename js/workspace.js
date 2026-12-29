@@ -153,6 +153,12 @@
     }
     var mobileReview = document.getElementById('mobile-nav-review');
     if (mobileReview) mobileReview.hidden = !signedIn;
+    // Governance link removed from Vault Recall: guests would see an
+    // empty shield menu, so shield and divider show signed-in only.
+    if (shield) shield.hidden = !signedIn;
+    var divider = nav.querySelector('.mobile-nav-divider');
+    if (divider) divider.hidden = !signedIn;
+    if (!signedIn) closeMobileNavMenu();
     // Review badge mirrors the desktop pending count.
     var countEl = document.getElementById('pending-review-count');
     var n = countEl ? (parseInt(countEl.textContent, 10) || 0) : 0;
